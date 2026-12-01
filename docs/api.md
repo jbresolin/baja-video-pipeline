@@ -329,6 +329,12 @@ when free:   POST /workers/{id}/next        {accept_kinds: [...]}
   "Top speed under the clock" in §7.1). Without it, `waiting_reason` is
   "waiting for a holder of the raw that can draw the top speed (a worker
   updated to 0.8.0 or later)".
+  Contract 2.15.0 (LIVESTACK-74, installer 0.9.0) adds `general_video`:
+  a task needs it when its job is a general video ("General videos" in
+  §7.1), whose task has `car_number` and `passagem` (and maybe `prova`)
+  null, which an older worker refuses to read. Without it,
+  `waiting_reason` is "waiting for a holder of the raw that can render a
+  general video (a worker updated to 0.9.0 or later)".
   Contract 2.11.0 (LIVESTACK-52, installer 0.7.0) adds two names that are
   abilities rather than render options, declared the same way and never
   in `required_render_features`: `clip_preview` (the worker sends a
@@ -341,7 +347,7 @@ when free:   POST /workers/{id}/next        {accept_kinds: [...]}
 | --- | --- | --- | --- |
 | `download_raw` | master (always, see backfill below), one more worker; never studio | GET `download_url` with your bearer (Caddy inbox), or the `fallback_download_urls` (peers, port 8710, no token), with `shared.http_transfer.download_file`; ffprobe it | `POST /jobs/{id}/holder-confirm` |
 | `make_proxy` | a confirmed holder | Probe (`shared.media_probe`), render thumbnail and proxy with `tone_map_hdr=info.is_hdr`; `PUT …/media-info` (when the task has `media_info_upload_url`), `PUT …/thumbnail`, then chunked `POST …/proxy` | completing chunk of `…/proxy` |
-| `process` | a confirmed holder that declared the task's `required_render_features` | Render the clip (`build_final_render_command`, overlay PNG by the worker, `tone_map_hdr`; `rotation`, `framing`, `crop_position` and `no_audio` through `shared.framing.plan_frame`, below; `pass_result_text`, when set, as a third pill under the other two; `pass_clock`, when set, as the running clock top right: its pill from the largada on, the digits by `drawtext` from the frame time, `shared.ffmpeg_clock`; `pass_speed`, when set, as the top speed's pill under the clock from the speed mark on). Report what it was rendered from (`PUT …/render-inputs`, below). Deliver as the offer's `delivery` says: `direct` → push to `delivery.studio_url` (§7.2), and on failure fall back to the outbox; `outbox` → chunked `POST …/clip` | studio ACK (direct) or completing chunk of `…/clip` (outbox) |
+| `process` | a confirmed holder that declared the task's `required_render_features` | Render the clip (`build_final_render_command`, overlay PNG by the worker, `tone_map_hdr`; `rotation`, `framing`, `crop_position` and `no_audio` through `shared.framing.plan_frame`, below; `pass_result_text`, when set, as a third pill under the other two; `pass_clock`, when set, as the running clock top right: its pill from the largada on, the digits by `drawtext` from the frame time, `shared.ffmpeg_clock`; `pass_speed`, when set, as the top speed's pill under the clock from the speed mark on; a general video, `general_video` true, has the title's lower third instead of a car's (no car chip; the small pill is `general_second_line`, else `prova`, else none) and, with `no_lower_third`, no overlay PNG at all). Report what it was rendered from (`PUT …/render-inputs`, below). Deliver as the offer's `delivery` says: `direct` → push to `delivery.studio_url` (§7.2), and on failure fall back to the outbox; `outbox` → chunked `POST …/clip` | studio ACK (direct) or completing chunk of `…/clip` (outbox) |
 | `deliver` | studio only | GET `download_url` (Caddy outbox) with your bearer, verify SHA-256, store at `clip_relative_path`, rewrite `latest.m3u` | `POST /outbox/{id}/ack` |
 | `upload_original` | a confirmed holder that is online, the master first (LIVESTACK-41 item 15) | A reviewer asked for the original: chunked upload of the held raw to `upload_url` (`POST /jobs/{id}/original-upload`, `Lease-Id`, `Upload-SHA256` = the job's sha256). Offered right after proxies. A failure report never fails the job; that holder is just not asked again for it | completing chunk of `…/original-upload` |
 | `upload_clip` | a PC that has the requested clip and declared `upload_clip` (LIVESTACK-52): the master when it archived (or keeps) that version, else the worker that rendered it (or another keeping it), else the studio, only when it holds no deliver lease and no job is `uploaded` | A reviewer asked for the clip ("Baixar clipe"): find it by `sha256` (kept clips, the archive at `archive_relative_path`, the studio folder under `studio_relative_path` or another version name of that passagem) and upload it, chunked, to `upload_url` (`POST /jobs/{id}/clip-download-upload`, `Lease-Id`, `Upload-SHA256` = `sha256`). Offered right after originals. Not found → `failed` with scope `worker`: the next PC is asked; the job never fails | completing chunk of `…/clip-download-upload` |
@@ -456,6 +462,16 @@ LIVESTACK-68) `speed_mark_s` is the computed start, so moving the cut-out
 lists `cut` and `speed`, and switching the prova between the two ways
 lists `speed` only when the start moves.
 
+General videos (contract 2.15.0, LIVESTACK-74): the inputs also hold
+`general_video`, `general_title`, `general_second_line` and
+`no_lower_third` (null in inputs recorded before 2.15.0, read as a car's
+clip with a lower third; the report carries them too, and its `prova`,
+`car_number` and `passagem` may be null). The box ticked or unticked
+lists `general_video` (alone among the four: the whole lower third
+changes); otherwise, for a general video, the title and the second line
+as typed are compared (not when "Sem tarja" is on both sides: nothing is
+drawn either way) and then `no_lower_third`.
+
 `Job.clip_inputs` (`ClipInputsComparison`) puts the **newest** version's
 inputs (`clip`) next to what a render would use now (`now`: the review as
 saved, the Settings' name choices as they are) and lists in `changed`
@@ -463,7 +479,9 @@ every input that differs: `cut` (in and out together, 0.5 ms tolerance),
 `prova`, `car_number`, `passagem`, `show_pass`, `team_name`,
 `school_name` (the texts, so a name choice that draws the same text is no
 difference), `raw`, `rotation`, `framing` (framing and the crop band's
-place, half a percent tolerance), `audio`, `pass_result` and `clock`. The theme version is recorded, not compared (only
+place, half a percent tolerance), `audio`, `pass_result`, `clock`, `speed`, and for
+general videos `general_video`, `general_title`, `general_second_line`
+and `no_lower_third` (above). The theme version is recorded, not compared (only
 workers know theirs). `clip_inputs` is null without a clip version, for a
 version without recorded inputs and for a discarded job;
 `JobSummary.clip_outdated` is true when `changed` is not empty;
@@ -814,6 +832,28 @@ start, no speed. It goes into `RenderSpeed.speed_mark_s` (so
 none). With a clock, the result hold waits for the speed whenever it
 waits for the clock. `PassResultTestResponse` adds
 `speed_seconds_before_end`.
+
+**General videos** (LIVESTACK-74, contract 2.15.0; design §44). A video
+about no one car (an interview, several cars on the track).
+`ReviewUpdate.general_video: true` ("Vídeo geral" on the job page) stores
+`car_number`, `passagem` and the team as null (whatever the request or the
+job had), makes `prova` optional (one that is set must still be in the
+provas list), and never applies results, the clock or the speed: for
+such a job `Job.pass_result`, `pass_clock` and `pass_speed` are "not
+configured", `wait_for_result` holds nothing, and its prova's table is
+not fetched because of it. `general_title` and `general_second_line`
+(≤ 60 characters each; left out = keep, `""` or blanks = clear) and
+`no_lower_third` ("Sem tarja") are kept when the box is unticked and used
+only while it is ticked. `ready`/`reprocess` need the cuts and
+`general_title` unless `no_lower_third` (422 `missing_review_fields`,
+`missing: ["general_title"]`); unticked, the usual fields again. `Job`
+carries the four fields; `JobSummary` and `ManifestEntry` carry
+`general_video` and `general_title`. The process task has them too, with
+`car_number`, `passagem` (and maybe `prova`) null, and needs the render
+feature `general_video`. Its `clip_relative_path` is
+`geral/<YYYYMMDD-HHMM>-<title slug>.mp4` (§8.1), kept on the job at the
+claim. A general video is never in `GET /review/car-videos`, and a
+contact's default prova is never applied to one.
 
 **Waiting for the official result** (contract 2.12.0, LIVESTACK-62;
 design §38). `ReviewUpdate.wait_for_result: true` with `ready` or
@@ -1182,9 +1222,25 @@ the tailnet, no login. Requests whose `Host` is not `localhost`/`127.0.0.1`
 ```
 <clip root>/                       chosen at studio setup (default C:\BajaClips)
 ├── latest.m3u                     newest first, max 50, relative paths
-└── <prova-slug>/<car>/<prova-slug>-<car, 3 digits>-p<passagem>[-vN].mp4
-    e.g. enduro/42/enduro-042-p3.mp4, suspensao/7/suspensao-007-p1.mp4
+├── <prova-slug>/<car>/<prova-slug>-<car, 3 digits>-p<passagem>[-vN].mp4
+│   e.g. enduro/42/enduro-042-p3.mp4, suspensao/7/suspensao-007-p1.mp4
+└── geral/<YYYYMMDD-HHMM>-<title slug>[-vN].mp4    a general video (LIVESTACK-74)
+    e.g. geral/20261201-1405-entrevista-diretor-de-prova.mp4
 ```
+
+A general video has no car and no passagem: its clip is named after when
+it was filmed (`Job.recorded_at`, São Paulo time, to the minute) and its
+title (`shared.layout.general_clip_relative_path`; "sem-titulo" without a
+title), in the `geral/` folder. When that name is taken (another general
+clip's name, a clip on the studio, or a name promised to another job at
+its claim), the first free `-v2`, `-v3`… is used; a reprocess gets a new
+free name the same way. So every general clip version has a name of its
+own, stored as it is (`ClipVersion.relative_path`, the archive path and the
+download name are that name, `shared.layout.clip_version_relative_path`).
+Its `latest.m3u` title is the title and the prova, "Entrevista · Diretor
+de prova — Enduro" ("Vídeo geral" without a title); a new version
+replaces only its own job's entry, and nothing in `geral/` is deleted by
+the studio.
 
 Built from the prova's **stored slug** (`provas.slug`, made by
 `shared.layout.slugify_prova` when the prova was created: lowercase ASCII,
