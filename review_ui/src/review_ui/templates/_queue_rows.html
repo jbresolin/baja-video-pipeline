@@ -15,7 +15,8 @@
       </span>
       <span class="row-main">
         <span class="row-title">
-          {% if item.prova %}{{ t("queue.row_title", prova=item.prova, car=m.or_unknown(item.car_number), passagem=m.or_unknown(item.passagem)) }}{% else %}{{ t("queue.not_reviewed") }}{% endif %}
+          {% if item.general_video %}{{ m.general_video_title(item) }}
+          {%- elif item.prova %}{{ t("queue.row_title", prova=item.prova, car=m.or_unknown(item.car_number), passagem=m.or_unknown(item.passagem)) }}{% else %}{{ t("queue.not_reviewed") }}{% endif %}
         </span>
         <span class="row-meta">
           {{ t("recorded.label") }} {{ m.recorded(item, now) }} · {{ m.received(item, now) }} · {{ item.sender_name or t("queue.unknown_sender") }} · {{ item.size_bytes|bytes }} · <code>{{ item.id|short_id }}</code>

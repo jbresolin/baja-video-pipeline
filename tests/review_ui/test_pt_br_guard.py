@@ -15,7 +15,11 @@ from pathlib import Path
 import pytest
 
 from orchestrator.testing.scenarios import ensure_prova, send_video
-from review_ui.job_view import NO_HOLDER_ONLINE_REASON, WAITING_FOR_OFFICIAL_RESULT_REASON
+from review_ui.job_view import (
+    NO_HOLDER_CAN_RENDER_GENERAL_VIDEO_REASON,
+    NO_HOLDER_ONLINE_REASON,
+    WAITING_FOR_OFFICIAL_RESULT_REASON,
+)
 from review_ui.templating import STATIC_DIR
 from shared.models import JobState, Lease, PassResultProblem, TaskKind, WorkerRole
 from shared.testing.credentials import PLACEHOLDER_WRONG_PASSWORD
@@ -116,6 +120,27 @@ def every_kind_of_job(fake_orchestrator):
             waiting_reason=WAITING_FOR_OFFICIAL_RESULT_REASON,
             result_hold_until=T0 + timedelta(minutes=15),
             result_wait_minutes=15,
+        )
+    )
+    # General videos (LIVESTACK-74): titled with a second line, and "Sem
+    # tarja" with no title, the latter waiting for a 0.9.0 PC.
+    extra.append(
+        make_job(
+            "job-general",
+            JobState.READY,
+            general_video=True,
+            general_title="Entrevista · Diretor de prova",
+            general_second_line="Organização Baja SAE Brasil",
+            prova="Enduro",
+        )
+    )
+    extra.append(
+        make_job(
+            "job-general-sem-tarja",
+            JobState.READY,
+            general_video=True,
+            no_lower_third=True,
+            waiting_reason=NO_HOLDER_CAN_RENDER_GENERAL_VIDEO_REASON,
         )
     )
     for job in extra:

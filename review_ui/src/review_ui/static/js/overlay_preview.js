@@ -22,6 +22,10 @@
 //     and only when the clip has a clock (LIVESTACK-67, speedShownAt);
 //     for a prova that shows it N s before the clip's end (LIVESTACK-68)
 //     from the form's cut-out minus N (player.speedStart()).
+//   * a general video (LIVESTACK-74, "Vídeo geral" ticked) shows its title
+//     where the team goes, with no car chip, over its second line (else
+//     the prova), all read live from the form; nothing with "Sem tarja",
+//     and never a result, a clock or a speed.
 // Laid out on a 1920×1080 stage like the clip, scaled to the player.
 import { clockText, clockTextAt, resultShownAt, speedShownAt } from "./pass_clock.js";
 
@@ -94,6 +98,17 @@ export function roleParts({ prova, passagem, showPass, school }) {
   if (showPass && Number.isInteger(passagem)) parts.push({ text: `PASSAGEM ${passagem}`, muted: false });
   if (school && school.trim()) parts.push({ text: school.trim().toUpperCase(), muted: true });
   return parts;
+}
+
+// A general video's lower third (LIVESTACK-74), as worker/overlay.py draws
+// it: the title in the name pill with no car chip, the second line, else
+// the prova, in the role pill. null with "Sem tarja": no lower third at all.
+export function generalLowerThird({ title, secondLine, prova, noLowerThird }) {
+  if (noLowerThird) return null;
+  const name = title && title.trim() ? [{ text: title.trim().toUpperCase(), kind: "team" }] : [];
+  const smallLine = [secondLine, prova].find((words) => words && words.trim());
+  const role = smallLine ? [{ text: smallLine.trim().toUpperCase(), muted: false }] : [];
+  return { name, role };
 }
 
 export function setupOverlayPreview({ video, form, player }) {
@@ -233,11 +248,41 @@ export function setupOverlayPreview({ video, form, player }) {
     stage.style.transform = `translate(${left}px, ${top}px) scale(${scale})`;
   }
 
+  // "Vídeo geral" (LIVESTACK-74): the title's lower third, from the form.
+  function drawGeneralVideo() {
+    const lower = generalLowerThird({
+      title: form.elements.general_title?.value,
+      secondLine: form.elements.general_second_line?.value,
+      prova: form.elements.prova.value,
+      noLowerThird: form.elements.no_lower_third?.checked,
+    });
+    lowerThird.hidden = lower === null;
+    namePill.replaceChildren(...(lower?.name ?? []).map((part) => element("span", "ovl-team", part.text)));
+    namePill.hidden = namePill.childElementCount === 0;
+    rolePill.replaceChildren(...(lower?.role ?? []).map((part) => element("span", "ovl-words", part.text)));
+    rolePill.hidden = rolePill.childElementCount === 0;
+    resultPill.hidden = true;
+    clockPill.hidden = true;
+    speedPill.hidden = true;
+  }
+
+  // Back from a general video: the car's name pill as the server sent it.
+  form.addEventListener("general-video-changed", (event) => {
+    if (!event.detail.general) {
+      lowerThird.hidden = false;
+      fillNameAndResult();
+    }
+  });
+
   function draw() {
     const now = video.currentTime;
     const cutIn = player.readMark("in") ?? 0;
     const cutOut = player.readMark("out") ?? Number.POSITIVE_INFINITY;
     stage.hidden = now < cutIn || now > cutOut;
+    if (form.elements.general_video?.checked) {
+      drawGeneralVideo();
+      return;
+    }
     updateRole();
     const largada = fieldNumber("largada_s");
     const clockOn = data.clock && largada !== null && checked("show_clock", false);

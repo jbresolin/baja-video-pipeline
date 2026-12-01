@@ -12,6 +12,12 @@
 {%- endmacro %}
 
 {# Car number 0 is a real number, so test for none instead of truthiness. #}
+{# A general video (LIVESTACK-74) in a list: "Vídeo geral · <title>", with its prova first when it has one. #}
+{% macro general_video_title(item) -%}
+{%- set title = item.general_title or t("general.no_title") -%}
+{%- if item.prova %}{{ t("queue.row_title.general_with_prova", prova=item.prova, title=title) }}{% else %}{{ t("queue.row_title.general", title=title) }}{% endif -%}
+{%- endmacro %}
+
 {% macro or_unknown(value) -%}
 {{ value if value is not none else t("unknown_value") }}
 {%- endmacro %}

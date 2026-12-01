@@ -31,9 +31,10 @@
     <tbody>
       {% for item in outbox_waiting %}
       <tr>
-        <td>{{ item.prova }}</td>
-        <td class="num">{{ m.or_unknown(item.car_number) }}</td>
-        <td class="num">{{ m.or_unknown(item.passagem) }}</td>
+        {# A general video (LIVESTACK-74) is named by its title; it has no car or passagem. #}
+        <td>{% if item.general_video %}{{ m.general_video_title(item) }}{% else %}{{ item.prova }}{% endif %}</td>
+        <td class="num">{% if item.general_video %}—{% else %}{{ m.or_unknown(item.car_number) }}{% endif %}</td>
+        <td class="num">{% if item.general_video %}—{% else %}{{ m.or_unknown(item.passagem) }}{% endif %}</td>
         <td><button type="button" data-clip-download="{{ item.id }}" title="{{ t('clip_download.button.title') }}">{{ t("clip_download.button") }}</button>
             <a href="/review/jobs/{{ item.id }}" title="{{ t('clips.open_job.title') }}">{{ t("clips.open_job") }}</a>
             <span class="hint" data-clip-download-status aria-live="polite"></span></td>
@@ -63,11 +64,19 @@
           </details>
           {% endif %}
         </td>
+        {% if clip.general_video %}
+        {# A general video (LIVESTACK-74): its title where the team goes, no car or passagem. #}
+        <td>{{ clip.prova or t("no_value") }}</td>
+        <td class="num">—</td>
+        <td>{{ t("clips.general_video", title=clip.general_title or t("general.no_title")) }}</td>
+        <td class="num">—</td>
+        {% else %}
         <td>{{ clip.prova }}</td>
         <td class="num">{{ clip.car_number }}</td>
         {# As the clip names them (Settings: full or short names). #}
         <td>{{ clip.clip_team_name or clip.team_name or t("no_value") }}{% if clip.clip_school_name %} <span class="small">({{ clip.clip_school_name }})</span>{% endif %}</td>
         <td class="num">{{ clip.passagem }}</td>
+        {% endif %}
         <td>
           <span class="path">
             <code>{{ path }}</code>
@@ -79,7 +88,7 @@
         <td class="clip-actions">
           {% if clip.preview and clip.preview.url %}
           <button type="button" data-preview-url="{{ media_url(clip.preview.url) }}"
-                  data-preview-title="{{ clip.prova }} · {{ clip.car_number }} · {{ clip.passagem }}{% if clip.version > 1 %} · v{{ clip.version }}{% endif %}"
+                  data-preview-title="{% if clip.general_video %}{{ m.general_video_title(clip) }}{% else %}{{ clip.prova }} · {{ clip.car_number }} · {{ clip.passagem }}{% endif %}{% if clip.version > 1 %} · v{{ clip.version }}{% endif %}"
                   title="{{ t('clip_preview.summary.title') }}">{{ t("clip_preview.title") }}</button>
           {% elif clip.preview %}
           <span class="hint" data-preview-state="{{ clip.preview.state }}" title="{{ t('clip_preview.state.' ~ clip.preview.state) }}">{{ t("clips.no_preview") }}</span>

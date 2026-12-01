@@ -52,6 +52,7 @@ TEXT: dict[str, str] = {
     "script.value.prova": "prova {value}",
     "script.value.car_number": "carro {value}",
     "script.value.passagem": "passagem {value}",
+    "script.value.general_title": "título {value}",
     "script.value.cut_in_s": "início {value}",
     "script.value.cut_out_s": "fim {value}",
     "script.team_looking_up": "Procurando a equipe…",
