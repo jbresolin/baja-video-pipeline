@@ -5,9 +5,12 @@ through one of these, which refuse a wrong one with ConfigError: where
 (`path`, e.g. ["provas", "MAN", "result", "decimals"]) and what (`problem`,
 a code the review UI writes in pt-BR, with its `params`). Moved out of
 pass_results_config.py when the speed block (LIVESTACK-67) made it too long.
+Names by count (PenaltyNames) moved here with the verdict result
+(LIVESTACK-73), which names its count the same way.
 """
 
 import math
+from dataclasses import dataclass
 from typing import Any
 
 MAX_DECIMALS = 3
@@ -15,6 +18,22 @@ MAX_DECIMALS = 3
 # a clip of a run is rarely longer, and a bigger N would just mean "the
 # whole clip", which a typo is more likely to cause than a wish.
 MAX_SECONDS_BEFORE_END = 30
+# The longest name by count ("saídas de pista").
+MAX_NAME_LENGTH = 60
+
+
+@dataclass(frozen=True)
+class PenaltyNames:
+    """Names by count: "one" for exactly 1, "other" for anything else (0, 2, 1,5).
+
+    A penalty's names, an extra's unit, a verdict's count (LIVESTACK-73).
+    """
+
+    one: str
+    other: str
+
+    def for_count(self, count: int) -> str:
+        return self.one if count == 1 else self.other
 
 
 class ConfigError(ValueError):
@@ -65,6 +84,15 @@ def checked_text(value: Any, path: list[str], max_length: int, *, allow_empty: b
             path, "too_long", f"at most {max_length} characters", max_length=max_length
         )
     return value
+
+
+def checked_names_by_count(value: Any, path: list[str]) -> PenaltyNames:
+    """{"one": "cone", "other": "cones"}: both names, text, not empty."""
+    entry = checked_object(value, path, allowed={"one", "other"}, required={"one", "other"})
+    return PenaltyNames(
+        one=checked_text(entry["one"], [*path, "one"], MAX_NAME_LENGTH),
+        other=checked_text(entry["other"], [*path, "other"], MAX_NAME_LENGTH),
+    )
 
 
 def checked_bool(value: Any, path: list[str]) -> bool:

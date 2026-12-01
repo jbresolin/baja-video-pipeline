@@ -30,6 +30,12 @@ one stays in force. Shape (docs/design.md §32 has a commented example):
                     "unit": "km/h",       # default "" (no unit)
                     "decimals": 1,        # 0–3, default 0
                     "seconds_before_end": 3}  # LIVESTACK-68, optional, below
+        },
+        "ST1": {                          # LIVESTACK-73: a word, not a number
+          "resultado": "SUS",
+          "result": {"column": "Passou Obstáculo 1",
+                     "verdict": {"SIM": "Passou", "NÃO": "Não passou"},
+                     "count": {"one": "cone", "other": "cones"}}   # optional
         }
       }
     }
@@ -41,6 +47,14 @@ the speed appears from the frame the reviewer marks ("Velocidade" on the
 job page); with it (a number of seconds, more than 0 and at most 30,
 decimals allowed) it is shown for the last N seconds of the cut clip and
 no mark is used (LIVESTACK-68, docs/design.md §42).
+
+A `verdict` result (LIVESTACK-73, docs/design.md §43) reads the run's
+value as a word with an optional count in brackets, "SIM (1 )", and shows
+the word's text and the count named by `count`, zero left out: "Passou ·
+1 cone", "Passou". Words match ignoring case, accents and spaces. With a
+verdict, `unit`, `decimals`, `penalties`, `corrected_column` and a `clock`
+block are refused (they need a number); `extra` columns still follow.
+The checks are in pass_results_config_verdict.py.
 
 Keys starting with "_" are ignored anywhere, so a "_comment" can say why
 something is set (JSON has no comments). Any other unknown key is an
@@ -55,32 +69,29 @@ from typing import Any
 
 from orchestrator.domain.pass_results_config_values import (
     ConfigError,
+    PenaltyNames,
     checked_bool,
     checked_decimals,
+    checked_names_by_count,
     checked_object,
     checked_seconds_before_end,
     checked_text,
     map_entries,
+)
+from orchestrator.domain.pass_results_config_verdict import (
+    VerdictSpec,
+    checked_verdict,
+    refuse_clock_with_verdict,
 )
 
 PROVA_ID = re.compile(r"^[A-Za-z0-9]{1,3}$")
 # Icon class names as the results API writes them (<img class='cone'>).
 PENALTY_CLASS = re.compile(r"^[A-Za-z0-9_-]{1,40}$")
 MAX_UNIT_LENGTH = 12
-MAX_NAME_LENGTH = 60
 MAX_COLUMN_LENGTH = 100
 # More than this would not fit the pill anyway.
 MAX_EXTRAS = 4
 RUNS_MODES = ("list_columns", "rows")
-
-
-@dataclass(frozen=True)
-class PenaltyNames:
-    one: str
-    other: str
-
-    def for_count(self, count: int) -> str:
-        return self.one if count == 1 else self.other
 
 
 @dataclass(frozen=True)
@@ -99,7 +110,13 @@ class ExtraSpec:
 @dataclass(frozen=True)
 class ResultSpec:
     """What the result line shows: a column's value, its penalties, the corrected value,
-    then the `extra` columns' values."""
+    then the `extra` columns' values.
+
+    With `verdict` (LIVESTACK-73) the value is a word ("SIM (1 )") shown
+    as configured ("Passou · 1 cone") instead of a number; unit, decimals,
+    penalties and corrected_column are then refused, so they keep their
+    defaults.
+    """
 
     column: str
     unit: str = ""
@@ -107,6 +124,7 @@ class ResultSpec:
     penalties: bool = False
     corrected_column: str | None = None
     extra: tuple[ExtraSpec, ...] = ()
+    verdict: VerdictSpec | None = None
 
 
 @dataclass(frozen=True)
@@ -171,7 +189,7 @@ def parse_config(text: str) -> PassResultsConfig:
         ) from error
     top = checked_object(document, [], allowed={"penalties", "provas"}, required={"provas"})
     penalties = {
-        name: _penalty_names(value, ["penalties", name])
+        name: checked_names_by_count(value, ["penalties", name])
         for name, value in map_entries(top.get("penalties", {}), ["penalties"])
     }
     for name in penalties:
@@ -186,14 +204,6 @@ def parse_config(text: str) -> PassResultsConfig:
 
 
 # --- One part each ---
-
-
-def _penalty_names(value: Any, path: list[str]) -> PenaltyNames:
-    entry = checked_object(value, path, allowed={"one", "other"}, required={"one", "other"})
-    return PenaltyNames(
-        one=checked_text(entry["one"], [*path, "one"], MAX_NAME_LENGTH),
-        other=checked_text(entry["other"], [*path, "other"], MAX_NAME_LENGTH),
-    )
 
 
 def _prova(prova_id: str, value: Any, path: list[str]) -> ProvaPassConfig:
@@ -215,6 +225,8 @@ def _prova(prova_id: str, value: Any, path: list[str]) -> ProvaPassConfig:
     clock = _clock(entry["clock"], [*path, "clock"]) if "clock" in entry else None
     if result is None and clock is None:
         raise ConfigError(path, "nothing_to_show", "needs a 'result' or a 'clock' block")
+    if result is not None and result.verdict is not None and clock is not None:
+        refuse_clock_with_verdict([*path, "clock"])
     speed = _speed(entry["speed"], [*path, "speed"]) if "speed" in entry else None
     if speed is not None and clock is None:
         # The speed pill sits under the clock and is drawn only with it.
@@ -236,9 +248,21 @@ def _result(value: Any, path: list[str]) -> ResultSpec:
     entry = checked_object(
         value,
         path,
-        allowed={"column", "unit", "decimals", "penalties", "corrected_column", "extra"},
+        allowed={
+            "column",
+            "unit",
+            "decimals",
+            "penalties",
+            "corrected_column",
+            "extra",
+            "verdict",
+            "count",
+        },
         required={"column"},
     )
+    # First, so a number-only key next to a verdict is refused as that,
+    # not as whatever else may be wrong with its value.
+    verdict = checked_verdict(entry, path)
     corrected = entry.get("corrected_column")
     return ResultSpec(
         column=checked_text(entry["column"], [*path, "column"], MAX_COLUMN_LENGTH),
@@ -253,6 +277,7 @@ def _result(value: Any, path: list[str]) -> ResultSpec:
             else checked_text(corrected, [*path, "corrected_column"], MAX_COLUMN_LENGTH)
         ),
         extra=_extras(entry.get("extra", []), [*path, "extra"]),
+        verdict=verdict,
     )
 
 
@@ -273,7 +298,7 @@ def _extra(value: Any, path: list[str]) -> ExtraSpec:
         column=checked_text(entry["column"], [*path, "column"], MAX_COLUMN_LENGTH),
         # Text, or names by count like a penalty's: {"one": …, "other": …}.
         unit=(
-            _penalty_names(unit, [*path, "unit"])
+            checked_names_by_count(unit, [*path, "unit"])
             if isinstance(unit, dict)
             else checked_text(unit, [*path, "unit"], MAX_UNIT_LENGTH, allow_empty=True)
         ),

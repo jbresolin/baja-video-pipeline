@@ -34,3 +34,21 @@ Do not edit them by hand: replace them with a fresh answer from the API.
 
 These two may be edited by rebuilding them from the snapshots; replace
 them with real API answers once they can be captured.
+
+## Suspensão, obstacle by obstacle (LIVESTACK-73)
+
+* `26SU_SUS.json`: the results table `26SU_SUS` of the 2026 SU event,
+  shared by the three obstacle provas ST1, ST2 and ST3 (and PRS, a
+  tie-break the pipeline ignores). Each car has one list cell per
+  obstacle, "Passou Obstáculo 1/2/3", one value per attempt:
+  `"SIM (1 )"` = passed, touching 1 cone; `"NÃO (0 )"` = not passed,
+  no cone; `null` = an attempt not run yet. The cells have `raw` only,
+  no `display`, as the API sent them.
+* **Derived, not fetched whole**: the column layout and the attempt
+  values of three cars are the real ones (car 14's three obstacles, car
+  11's first attempt at obstacle 1, car 1 with every slot empty), as
+  quoted in the LIVESTACK-73 brief. Car 11's obstacles 2 and 3 are left
+  empty.
+* Changed: the team names, schools and states are **invented** (this
+  repository is public), and the "Passagens" and "Pontos" values are made
+  up (no test reads them).

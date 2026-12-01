@@ -1,0 +1,231 @@
+{
+  "event_id": "26SU",
+  "resultado_id": "26SU_SUS",
+  "name": "Suspensão",
+  "provas": [
+    "ST1",
+    "ST2",
+    "ST3",
+    "PRS"
+  ],
+  "spoilers_active": false,
+  "ranking": {
+    "by": "Pontos",
+    "order": "desc"
+  },
+  "columns": [
+    {
+      "header": "Pos",
+      "kind": "position",
+      "ranking": false
+    },
+    {
+      "header": "#",
+      "kind": "team_number",
+      "ranking": false
+    },
+    {
+      "header": "Equipe",
+      "kind": "team",
+      "ranking": false
+    },
+    {
+      "header": "Passou Obstáculo 1",
+      "kind": "list",
+      "ranking": false
+    },
+    {
+      "header": "Passou Obstáculo 2",
+      "kind": "list",
+      "ranking": false
+    },
+    {
+      "header": "Passou Obstáculo 3",
+      "kind": "list",
+      "ranking": false
+    },
+    {
+      "header": "Passagens",
+      "kind": "formula",
+      "ranking": false
+    },
+    {
+      "header": "Pontos",
+      "kind": "formula",
+      "ranking": true
+    }
+  ],
+  "rows": [
+    {
+      "position": 1,
+      "team": {
+        "number": 14,
+        "name": "Equipe Pampa Baja",
+        "school": "Faculdade de Engenharia do Pampa - FEPA",
+        "state": "RS",
+        "disqualified": false
+      },
+      "cells": [
+        {
+          "raw": 1
+        },
+        {
+          "raw": 14
+        },
+        {
+          "raw": "Equipe Pampa Baja"
+        },
+        {
+          "raw": [
+            "SIM (1 )",
+            "SIM (0 )",
+            null,
+            null,
+            null,
+            null
+          ]
+        },
+        {
+          "raw": [
+            "SIM (1 )",
+            "NÃO (0 )",
+            "NÃO (0 )",
+            "SIM (0 )",
+            null,
+            null
+          ]
+        },
+        {
+          "raw": [
+            "NÃO (1 )",
+            "SIM (0 )",
+            null,
+            null,
+            null,
+            null
+          ]
+        },
+        {
+          "raw": 8
+        },
+        {
+          "raw": 61.5
+        }
+      ]
+    },
+    {
+      "position": 2,
+      "team": {
+        "number": 11,
+        "name": "Serra Azul Baja",
+        "school": "Instituto Tecnológico Serra Azul - ITSA",
+        "state": "SC",
+        "disqualified": false
+      },
+      "cells": [
+        {
+          "raw": 2
+        },
+        {
+          "raw": 11
+        },
+        {
+          "raw": "Serra Azul Baja"
+        },
+        {
+          "raw": [
+            "NÃO (2 )",
+            null,
+            null,
+            null,
+            null,
+            null
+          ]
+        },
+        {
+          "raw": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+          ]
+        },
+        {
+          "raw": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+          ]
+        },
+        {
+          "raw": 1
+        },
+        {
+          "raw": 0
+        }
+      ]
+    },
+    {
+      "position": 3,
+      "team": {
+        "number": 1,
+        "name": "Baja Cerrado Leste",
+        "school": "Universidade do Cerrado Leste - UCL",
+        "state": "GO",
+        "disqualified": false
+      },
+      "cells": [
+        {
+          "raw": 3
+        },
+        {
+          "raw": 1
+        },
+        {
+          "raw": "Baja Cerrado Leste"
+        },
+        {
+          "raw": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+          ]
+        },
+        {
+          "raw": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+          ]
+        },
+        {
+          "raw": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+          ]
+        },
+        {
+          "raw": 0
+        },
+        {
+          "raw": 0
+        }
+      ]
+    }
+  ]
+}
