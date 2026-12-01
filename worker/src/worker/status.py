@@ -71,6 +71,8 @@ class RunningTask:
     job_id: str | None = None
     prova: str | None = None
     car_number: int | None = None
+    # A general video's title (LIVESTACK-74): it has no car.
+    general_title: str | None = None
     # 0–100 when the task knows how far it is; None when it does not.
     percent: float | None = None
 
@@ -131,7 +133,7 @@ class StatusBoard:
         self.set(key, self._clock().strftime("%Y-%m-%d %H:%M:%S UTC"))
 
     def task_started(self, stage: str, description: str, **details) -> None:
-        """`details`: job_id, prova, car_number, percent (all optional)."""
+        """`details`: job_id, prova, car_number, general_title, percent (all optional)."""
         with self._lock:
             self._current_tasks[stage] = RunningTask(str(stage), description, **details)
 

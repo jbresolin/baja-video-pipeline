@@ -113,6 +113,7 @@ def build_status_document(
                 "job_id": task.job_id,
                 "prova": task.prova,
                 "car_number": task.car_number,
+                "general_title": task.general_title,
                 "percent": task.percent,
             }
             for task in facts.tasks

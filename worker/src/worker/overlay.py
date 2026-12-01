@@ -34,6 +34,12 @@ The top speed (worker.overlay_speed, LIVESTACK-67, "Aceleração e
 Velocidade") is a pill of its own under the clock, laid on from the speed
 mark; only a clip with a clock has one.
 
+A general video (LIVESTACK-74, "Vídeo geral": an interview, several cars
+on the track) has no car: the name pill holds its title, with no car chip,
+and the role pill its second line, else its prova, else nothing. No result,
+clock or speed. "Sem tarja" (no lower third at all) draws no PNG at all
+(worker.tasks.process).
+
 Unknown parts are left out (no team → the chip alone in the name pill;
 no school → no school part; show_pass off → no passagem). Bebas Neue has
 no lowercase, so every word is set in capitals. A pill grows with its text
@@ -85,6 +91,11 @@ class OverlayText:
     # The top speed under the clock (LIVESTACK-67); None = no speed pill.
     # Drawn only with a clock.
     speed: RenderSpeed | None = None
+    # A general video (LIVESTACK-74): its title in the name pill, with no
+    # car chip, and its second line in the role pill (else the prova).
+    general_video: bool = False
+    general_title: str | None = None
+    general_second_line: str | None = None
 
     def name(self) -> str | None:
         """The team as shown in the name pill, or None when unknown."""
@@ -102,6 +113,16 @@ class OverlayText:
         if self.school_short and self.school_short.strip():
             parts.append((self.school_short.strip().upper(), True))
         return parts
+
+    def general_role_parts(self) -> list[tuple[str, bool]]:
+        """A general video's role pill: the second line, else the prova, else nothing.
+
+        Set like the role pill's main words (not muted), in capitals.
+        """
+        for words in (self.general_second_line, self.prova):
+            if words and words.strip():
+                return [(words.strip().upper(), False)]
+        return []
 
     def result_line(self) -> str | None:
         """The result pill's text as sent, or None when there is none to draw."""
@@ -147,6 +168,8 @@ def lay_out_overlay(
     text: OverlayText, frame_width: int, frame_height: int = FINAL_FRAME_HEIGHT
 ) -> OverlayLayout:
     """The still overlay for `text`, the clock's place and the result's own image."""
+    if text.general_video:
+        return lay_out_general_video(text, frame_width, frame_height)
     name = text.name()
     name_runs = [TextRun(name, tracking_em=theme.NAME_TRACKING_EM)] if name else []
     result = text.result_line()
@@ -159,6 +182,25 @@ def lay_out_overlay(
         result_runs=result_runs(result) if result else [],
         clock=text.clock,
         speed=text.speed,
+    )
+
+
+def lay_out_general_video(
+    text: OverlayText, frame_width: int, frame_height: int = FINAL_FRAME_HEIGHT
+) -> OverlayLayout:
+    """A general video's lower third (LIVESTACK-74): the title where the team goes.
+
+    The same pills, sizes and capitals as a car's lower third, without the
+    car chip; never a result, a clock or a speed.
+    """
+    title = (text.general_title or "").strip().upper()
+    title_runs = [TextRun(title, tracking_em=theme.NAME_TRACKING_EM)] if title else []
+    return lay_out_lower_third(
+        frame_width,
+        frame_height,
+        chip_text=None,
+        name_runs=title_runs,
+        role_runs=role_runs(text.general_role_parts()),
     )
 
 

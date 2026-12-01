@@ -118,6 +118,9 @@ def describe_task(task: dict) -> str:
         parts.append(str(task["prova"]))
     if task.get("car_number") is not None:
         parts.append(f"carro {task['car_number']}")
+    if task.get("general_title"):
+        # A general video (LIVESTACK-74) has no car: its title says which.
+        parts.append(f"“{task['general_title']}”")
     if not parts and task.get("job_id"):
         parts.append(f"vídeo {str(task['job_id'])[:8]}")
     text = words + (" — " + ", ".join(parts) if parts else "")

@@ -69,7 +69,15 @@ def test_status_reports_facts_for_the_tray(api):
     assert document["held_raws"] == 4
     assert document["storage"]["used_bytes"] == 5 * 1024**3
     assert document["tasks"] == [
-        {"kind": "process", "job_id": "j1", "prova": "Enduro", "car_number": 42, "percent": None}
+        {
+            "kind": "process",
+            "job_id": "j1",
+            "prova": "Enduro",
+            "car_number": 42,
+            # Only for a general video (LIVESTACK-74), which has no car.
+            "general_title": None,
+            "percent": None,
+        }
     ]
     assert document["last_contact_at"].endswith("Z")
     # The clip-archive numbers are not known yet: null, not 0.

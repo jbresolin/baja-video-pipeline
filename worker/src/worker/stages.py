@@ -54,11 +54,13 @@ class ClaimedTask:
 
 
 def task_status_details(task: object) -> dict:
-    """What the status page shows about a task: its job, and prova/car when known."""
+    """What the status page shows about a task: its job, and prova/car (or the
+    general video's title, LIVESTACK-74) when known."""
     return {
         "job_id": getattr(task, "job_id", None),
         "prova": getattr(task, "prova", None),
         "car_number": getattr(task, "car_number", None),
+        "general_title": getattr(task, "general_title", None),
     }
 
 

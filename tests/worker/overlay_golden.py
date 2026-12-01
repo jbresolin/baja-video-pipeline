@@ -178,6 +178,36 @@ SPEED_GOLDEN_CASES: dict[str, tuple[OverlayText, int, bool, Path]] = {
 }
 
 
+# General videos (LIVESTACK-74, "Vídeo geral"): no car, so no car chip. The
+# title goes where the team goes; the small pill holds the second line,
+# else the prova, else nothing. The titles are invented, like an event
+# day's: an interview and the start of the Enduro.
+GENERAL_TITLE = "Entrevista · Diretor de prova"
+GENERAL_TEXT = OverlayText(
+    prova=None,
+    car_number=None,
+    team_name=None,
+    passagem=None,
+    show_pass=True,
+    general_video=True,
+    general_title=GENERAL_TITLE,
+)
+GENERAL_GOLDEN_CASES: dict[str, tuple[OverlayText, Path]] = {
+    "title-and-second-line": (
+        replace(GENERAL_TEXT, general_second_line="Organização Baja SAE Brasil"),
+        GOLDEN_PATH.with_name("overlay-general-title-second-line-1080p.png"),
+    ),
+    "title-and-prova": (
+        replace(GENERAL_TEXT, general_title="Largada do Enduro", prova="Enduro"),
+        GOLDEN_PATH.with_name("overlay-general-title-prova-1080p.png"),
+    ),
+    "title-alone": (
+        GENERAL_TEXT,
+        GOLDEN_PATH.with_name("overlay-general-title-alone-1080p.png"),
+    ),
+}
+
+
 def render_speed_frame(text: OverlayText, units: int, speed_shown: bool) -> Image.Image:
     """A clip frame with the clock at `units` and, when `speed_shown`, the speed under it.
 
@@ -234,7 +264,12 @@ if __name__ == "__main__":
     GOLDEN_PATH.parent.mkdir(parents=True, exist_ok=True)
     render_golden(GOLDEN_PATH)
     print(f"wrote {GOLDEN_PATH}")
-    for text, path in [*GOLDEN_CASES.values(), *RESULT_GOLDEN_CASES.values()]:
+    still_cases = [
+        *GOLDEN_CASES.values(),
+        *RESULT_GOLDEN_CASES.values(),
+        *GENERAL_GOLDEN_CASES.values(),
+    ]
+    for text, path in still_cases:
         render_golden(path, text)
         print(f"wrote {path}")
     for text, units, path in CLOCK_GOLDEN_CASES.values():

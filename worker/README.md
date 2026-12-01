@@ -209,7 +209,8 @@ from it. Partial raws nobody resumed for 24 h are deleted at start.
   `upload_clip`, LIVESTACK-52, installer 0.7.0, abilities rather than
   render options, declared the same way: a preview after each render, and
   "Baixar clipe" uploads; `speed`, LIVESTACK-67, installer 0.8.0, the top
-  speed under the clock). An orchestrator older than contract 2.6.0
+  speed under the clock; `general_video`, LIVESTACK-74, installer 0.9.0,
+  videos with no car or passagem). An orchestrator older than contract 2.6.0
   refuses that field with 400: the beat is resent without it, and it is
   left out for 5 minutes. Acts on `lost` leases, `accepting_new_raws`,
   `deletable_job_ids` and `role`.
@@ -272,7 +273,12 @@ from it. Partial raws nobody resumed for 24 h are deleted at start.
   clip (`shared/ffmpeg_clock.py`, the same microsecond rule as the
   largada). Only under a clock: a speed without one is not drawn. The
   speed is in the sidecar (a sidecar from before 0.8.0, without it, is
-  rendered again) and in the report. Then it tells the orchestrator what the clip was rendered
+  rendered again) and in the report. A general video (LIVESTACK-74,
+  `general_video` in the task) has no car: the name pill holds its title
+  with no car chip, the role pill its second line, else its prova, else
+  nothing (`overlay.lay_out_general_video`); with `no_lower_third` ("Sem
+  tarja") no overlay PNG is made at all. The four general fields are in
+  the sidecar and the report. Then it tells the orchestrator what the clip was rendered
   from (LIVESTACK-43, `PUT /jobs/{id}/render-inputs` under the lease:
   cuts, review fields, the render options, the overlay texts as drawn,
   the SHA-256 of the vendored `overlay_theme/tokens.css` and of the

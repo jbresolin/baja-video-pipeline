@@ -4,6 +4,7 @@
         latest.m3u                  newest first, at most 50, relative paths
         .playlist-index.json        what latest.m3u was built from (hidden)
         <prova>/<car>/<prova>-<car 3 digits>-p<passagem>.mp4   (shared.layout)
+        geral/<YYYYMMDD-HHMM>-<title>.mp4   a general video (LIVESTACK-74)
 
 Clips arrive two ways, both writing a hidden file beside the final path
 and moving it into place when verified (`place_clip`, worker.studio.
@@ -16,6 +17,11 @@ playlist, in place of any older version of the same passagem.
 The playlist titles need the prova's display name and the team, which a
 path like "enduro/42/3.mp4" does not carry. The caller passes them from
 GET /jobs/{id}; when that is unavailable, they are guessed from the path.
+
+A general video (LIVESTACK-74) is listed by its title ("Entrevista ·
+Diretor de prova — Enduro"). Its clips all live in "geral/", and each has
+a name of its own, so a new one replaces only an older version of the
+same job in the playlist, and no file there is ever deleted.
 """
 
 import json
@@ -26,8 +32,11 @@ from pathlib import Path, PurePosixPath
 
 from shared.layout import (
     DEFAULT_PLAYLIST_LENGTH,
+    GENERAL_VIDEO_PLAYLIST_LABEL,
     LATEST_PLAYLIST_NAME,
     PlaylistEntry,
+    general_playlist_title,
+    is_general_clip_path,
     is_safe_relative_path,
     render_latest_playlist,
 )
@@ -116,7 +125,13 @@ class StudioLibrary:
         return entry
 
     def _delete_superseded_versions(self, newest: PlaylistEntry, in_playlist: set[str]) -> None:
-        """Old versions of `newest`'s passagem that nothing holds open any more."""
+        """Old versions of `newest`'s passagem that nothing holds open any more.
+
+        Never in "geral/": a general video's file names do not say which
+        job they belong to, so nothing there is deleted (LIVESTACK-74).
+        """
+        if is_general_clip_path(newest.relative_path):
+            return
         folder = PurePosixPath(newest.relative_path).parent
         for path in self.absolute_path(newest.relative_path).parent.glob("*.mp4"):
             relative = str(folder / path.name)
@@ -147,7 +162,18 @@ class StudioLibrary:
 
 
 def playlist_entry_for(relative_path: str, job: Job | None) -> PlaylistEntry:
-    """Title fields from the job when known, else from "<prova>/<car>/<passagem>.mp4"."""
+    """Title fields from the job when known, else from "<prova>/<car>/<passagem>.mp4".
+
+    A general video (LIVESTACK-74) gets its title line; without the job, a
+    clip in "geral/" is called "Vídeo geral" plus its file name.
+    """
+    if job is not None and job.general_video:
+        title = general_playlist_title(job.general_title, job.prova)
+        return PlaylistEntry(relative_path, job.prova or "", None, None, title=title, job_id=job.id)
+    if is_general_clip_path(relative_path):
+        stem = PurePosixPath(relative_path).stem
+        title = f"{GENERAL_VIDEO_PLAYLIST_LABEL} ({stem})"
+        return PlaylistEntry(relative_path, "", None, None, title=title)
     if job is not None and job.prova and job.car_number is not None and job.passagem:
         return PlaylistEntry(relative_path, job.prova, job.car_number, job.passagem, job.team_name)
     parts = PurePosixPath(relative_path).parts
@@ -167,7 +193,13 @@ def _passagem_from_file_name(file_name: str) -> int:
 
 
 def _same_passagem(a: PlaylistEntry, b: PlaylistEntry) -> bool:
-    """Two versions of one passagem: same prova/car folder and passagem number."""
+    """Two versions of one passagem: same prova/car folder and passagem number.
+
+    General videos (LIVESTACK-74) have no passagem: two entries are
+    versions of one clip only when they belong to the same job.
+    """
+    if is_general_clip_path(a.relative_path) or is_general_clip_path(b.relative_path):
+        return a.job_id is not None and a.job_id == b.job_id
     same_folder = PurePosixPath(a.relative_path).parent == PurePosixPath(b.relative_path).parent
     return same_folder and a.passagem == b.passagem
 
@@ -179,4 +211,6 @@ def _entry_to_dict(entry: PlaylistEntry) -> dict:
         "car_number": entry.car_number,
         "passagem": entry.passagem,
         "team_name": entry.team_name,
+        "title": entry.title,
+        "job_id": entry.job_id,
     }
