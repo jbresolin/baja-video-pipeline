@@ -8,6 +8,7 @@ from shared.models.common import (
     ByteCount,
     CarNumber,
     CropPosition,
+    GeneralText,
     PassNumber,
     ReadByClients,
     ReceivedByServer,
@@ -107,7 +108,9 @@ class ReviewUpdate(ReceivedByServer):
 
     Fields left out (None) keep their current value. With action "ready" or
     "reprocess", the job must end up with prova, car_number, passagem and
-    both cuts set, otherwise the answer is 422 missing_review_fields.
+    both cuts set, otherwise the answer is 422 missing_review_fields. A
+    general video (LIVESTACK-74) needs only its title (none with
+    "Sem tarja") and the cuts; its car and passagem are stored as null.
 
     Received by the orchestrator: unknown fields are refused.
     """
@@ -149,6 +152,18 @@ class ReviewUpdate(ReceivedByServer):
     # that is already there or nothing would be drawn from it. Left out or
     # false: rendered at once, as before (scripts are not held by surprise).
     wait_for_result: bool | None = None
+    # "Vídeo geral (entrevista, vários carros…)" (LIVESTACK-74). True: car
+    # and passagem are stored as null (any typed before are cleared), the
+    # prova is optional, results and the clock never apply. False: a car's
+    # video again, with the usual required fields. Left out = keep.
+    general_video: bool | None = None
+    # "Título" and "Segunda linha", up to 60 characters each. Left out =
+    # keep; an empty (or blank) text clears it.
+    general_title: GeneralText | None = None
+    general_second_line: GeneralText | None = None
+    # "Sem tarja": the general video goes out with no lower third at all
+    # (and then needs no title). Left out = keep.
+    no_lower_third: bool | None = None
 
     @model_validator(mode="after")
     def _cuts_in_order(self) -> "ReviewUpdate":

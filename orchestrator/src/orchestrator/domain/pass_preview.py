@@ -9,7 +9,8 @@ The answer is computed by the very functions that make Job.pass_result
 and Job.pass_clock, on the saved job with the asked values put in, so it
 is exactly what the job would show after saving them. Nothing is stored.
 A value left out keeps the saved one, as PATCH …/review does with a field
-left out.
+left out. The job is taken as a car's video (the page has these blocks
+only then), even when it is saved as a general video (LIVESTACK-74).
 
 The first video of a prova finds its table never fetched (the background
 loop only fetches tables of provas with saved jobs). The preview then
@@ -49,6 +50,10 @@ def pass_preview(
         # A dict of the job's columns: both functions read a row or a dict.
         columns = dict(require_job_row(connection, job_id))
         columns.update({name: value for name, value in asked.items() if value is not None})
+        # The page shows these blocks only for a car's video, so they are
+        # worked out as one, even while the saved job is a general video
+        # (LIVESTACK-74) whose "Vídeo geral" box was just unticked.
+        columns["general_video"] = 0
         resultado_ids = _configured_tables(connection, columns["prova"])
     for resultado_id in resultado_ids:
         # Outside any transaction: it may wait for the API.

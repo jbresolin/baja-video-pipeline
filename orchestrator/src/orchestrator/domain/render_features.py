@@ -10,7 +10,8 @@ the old narrow clip with its sound, ignoring task fields it does not know.
 
 To add a feature (LIVESTACK-47 did, for pass results in the overlay,
 LIVESTACK-48 for the running clock, LIVESTACK-53 for its new look,
-LIVESTACK-67 for the top speed under the clock):
+LIVESTACK-67 for the top speed under the clock, LIVESTACK-74 for general
+videos):
 
 1. add it to RenderFeature and to the list the worker declares
    (worker/render_features.py);
@@ -63,9 +64,15 @@ NO_HOLDER_CAN_RENDER_SPEED = (
     "waiting for a holder of the raw that can draw the top speed"
     " (a worker updated to 0.8.0 or later)"
 )
+# The same when the job is a general video (LIVESTACK-74): 0.9.0 renders it.
+NO_HOLDER_CAN_RENDER_GENERAL_VIDEO = (
+    "waiting for a holder of the raw that can render a general video"
+    " (a worker updated to 0.9.0 or later)"
+)
 # The features newer than LIVESTACK-50's, newest first, with the sentence
 # that says a worker is missing exactly that one (process_waiting_reason).
 NEWER_FEATURE_REASONS = [
+    (RenderFeature.GENERAL_VIDEO, NO_HOLDER_CAN_RENDER_GENERAL_VIDEO),
     (RenderFeature.SPEED, NO_HOLDER_CAN_RENDER_SPEED),
     (RenderFeature.CLOCK_TOP_RIGHT, NO_HOLDER_CAN_RENDER_CLOCK_TOP_RIGHT),
     (RenderFeature.CLOCK, NO_HOLDER_CAN_RENDER_CLOCK),
@@ -99,6 +106,8 @@ def required_render_features(
     speed:       the render carries the top speed under the clock
                  (ProcessTask.pass_speed, LIVESTACK-67; pass it here). A
                  worker before 0.8.0 would leave it out.
+    general_video: the job is a general video (LIVESTACK-74): no car and
+                 no passagem, which a worker before 0.9.0 cannot read.
     """
     needed = []
     if needs_framing(job_row["display_width"], job_row["display_height"], job_row["rotation"]):
@@ -113,6 +122,8 @@ def required_render_features(
         needed.append(RenderFeature.CLOCK_TOP_RIGHT.value)
     if pass_speed is not None:
         needed.append(RenderFeature.SPEED.value)
+    if job_row["general_video"]:
+        needed.append(RenderFeature.GENERAL_VIDEO.value)
     return needed
 
 
@@ -151,7 +162,8 @@ def process_waiting_reason(connection: sqlite3.Connection, job_row, now: datetim
     No confirmed holder online (and not paused) → NO_HOLDER_ONLINE; holders
     online but none declared the features the job needs → NO_HOLDER_CAN_RENDER,
     or the sentence of the newest feature a holder is missing when that is
-    all that stops it (NO_HOLDER_CAN_RENDER_SPEED for the top speed, 0.8.0;
+    all that stops it (NO_HOLDER_CAN_RENDER_GENERAL_VIDEO for a general
+    video, 0.9.0; NO_HOLDER_CAN_RENDER_SPEED for the top speed, 0.8.0;
     NO_HOLDER_CAN_RENDER_CLOCK_TOP_RIGHT for the new result and clock look,
     0.7.0; NO_HOLDER_CAN_RENDER_CLOCK for the clock, 0.6.0;
     NO_HOLDER_CAN_RENDER_PASS_RESULT for the result pill, 0.5.0).

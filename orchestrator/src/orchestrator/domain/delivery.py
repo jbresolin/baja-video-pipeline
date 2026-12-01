@@ -206,7 +206,10 @@ def acknowledge_outbox_pull(
 def build_manifest(
     context: OrchestratorContext, since: datetime | None, prova: str | None
 ) -> ManifestResponse:
-    """Delivered clips, newest first, only the latest per (prova, car, passagem)."""
+    """Delivered clips, newest first, only the latest per (prova, car, passagem).
+
+    A general video (LIVESTACK-74) has a name of its own, so each is listed.
+    """
     try:
         wanted_slug = slugify_prova(prova) if prova else None
     except ValueError as error:
@@ -238,7 +241,7 @@ def _manifest_from_rows(context, connection, rows, since, wanted_slug) -> Manife
         in_outbox = context.layout.outbox_path(row["id"]).exists()
         if since is not None and delivered_at <= since:
             continue
-        if wanted_slug is not None and slugify_prova(row["prova"]) != wanted_slug:
+        if wanted_slug is not None and not _of_prova(row, wanted_slug):
             continue
         names = clip_names_for_job(styles, row)
         version = _current_version_number(connection, row)
@@ -267,6 +270,15 @@ def _manifest_from_rows(context, connection, rows, since, wanted_slug) -> Manife
                 clip_inputs=compare_newest_clip(connection, row, styles),
                 # "Ver clipe" on the clips page (LIVESTACK-52).
                 preview=preview_status(context.layout, connection, row, context.clock.now()),
+                # A general video (LIVESTACK-74): listed by its title.
+                general_video=bool(row["general_video"]),
+                general_title=row["general_title"],
             )
         )
     return ManifestResponse(clips=entries, generated_at=context.clock.now())
+
+
+def _of_prova(row: sqlite3.Row, wanted_slug: str) -> bool:
+    """The clip's job is of the prova asked for; a general video without a
+    prova (LIVESTACK-74) is of none."""
+    return row["prova"] is not None and slugify_prova(row["prova"]) == wanted_slug

@@ -45,7 +45,7 @@ from orchestrator.repositories import events as events_repo
 from orchestrator.repositories import jobs as jobs_repo
 from orchestrator.repositories import leases as leases_repo
 from orchestrator.storage import VpsLayout, delete_file_and_partials
-from shared.layout import archive_relative_path, versioned_clip_relative_path
+from shared.layout import archive_relative_path, clip_version_relative_path
 from shared.models import (
     ChunkAccepted,
     ClipDownload,
@@ -282,7 +282,7 @@ def evaluate_upload_clip(
             sha256=version_row["sha256"],
             size_bytes=version_row["size_bytes"],
             archive_relative_path=archive_relative_path(first_name, version_row["version"]),
-            studio_relative_path=versioned_clip_relative_path(first_name, version_row["version"]),
+            studio_relative_path=clip_version_relative_path(first_name, version_row["version"]),
             upload_url=layout.api_url(f"/jobs/{job_id}/clip-download-upload"),
         )
     )

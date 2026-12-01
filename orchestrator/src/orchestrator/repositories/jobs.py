@@ -31,6 +31,8 @@ UPDATABLE_JOB_COLUMNS = frozenset(
         "display_width", "display_height", "rotation", "framing", "crop_position", "no_audio",
         "show_pass_result", "largada_s", "show_clock", "duplicate_of",
         "result_hold_until", "speed_mark_s",
+        "general_video", "general_title", "general_second_line", "no_lower_third",
+        "general_clip_path",
     }
 )  # fmt: skip
 
@@ -120,12 +122,32 @@ def list_car_job_rows(connection: sqlite3.Connection, car_number: int) -> list[s
     """Every job of one car that has a prova and is not discarded, in filming order.
 
     The caller keeps those of one prova (by clip folder, domain/car_videos.py).
+    A general video (LIVESTACK-74) has no car, so it is never one of them;
+    the last condition only says so out loud.
     """
     return connection.execute(
         "SELECT * FROM jobs WHERE car_number = ? AND prova IS NOT NULL AND state != 'discarded'"
+        " AND general_video = 0"
         " ORDER BY COALESCE(recorded_at, created_at), created_at, id",
         (car_number,),
     ).fetchall()
+
+
+def list_general_clip_names_in_use(connection: sqlite3.Connection, job_id: str) -> set[str]:
+    """Studio paths in the "geral/" folder already used or promised (LIVESTACK-74).
+
+    Every clip version's name, every job's current clip, and the names
+    promised to jobs other than `job_id` at their process claims
+    (jobs.general_clip_path). The caller keeps only real general paths.
+    """
+    rows = connection.execute(
+        "SELECT relative_path AS name FROM clip_versions WHERE relative_path LIKE 'geral/%'"
+        " UNION SELECT clip_relative_path FROM jobs WHERE clip_relative_path LIKE 'geral/%'"
+        " UNION SELECT general_clip_path FROM jobs"
+        " WHERE general_clip_path IS NOT NULL AND id != ?",
+        (job_id,),
+    ).fetchall()
+    return {row["name"] for row in rows}
 
 
 def list_held_job_rows(connection: sqlite3.Connection) -> list[sqlite3.Row]:

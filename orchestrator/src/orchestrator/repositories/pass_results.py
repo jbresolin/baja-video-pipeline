@@ -70,10 +70,15 @@ def record_failure(
 
 
 def prova_names_with_jobs_needing_results(connection: sqlite3.Connection) -> set[str]:
-    """Prova names (as stored on jobs) of jobs in STATES_NEEDING_RESULTS."""
+    """Prova names (as stored on jobs) of jobs in STATES_NEEDING_RESULTS.
+
+    General videos (LIVESTACK-74) are left out: they never show a result,
+    so their prova's table is not fetched for them.
+    """
     states = ", ".join("?" for _ in STATES_NEEDING_RESULTS)
     rows = connection.execute(
-        f"SELECT DISTINCT prova FROM jobs WHERE prova IS NOT NULL AND state IN ({states})",
+        "SELECT DISTINCT prova FROM jobs WHERE prova IS NOT NULL AND general_video = 0"
+        f" AND state IN ({states})",
         tuple(str(state) for state in STATES_NEEDING_RESULTS),
     ).fetchall()
     return {row["prova"] for row in rows}

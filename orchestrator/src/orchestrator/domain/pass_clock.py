@@ -69,8 +69,11 @@ def pass_clock_for_job(connection: sqlite3.Connection, job_row: Any) -> PassCloc
     """Job.pass_clock: the toggle, the largada, the official time, and what a render draws.
 
     `job_row` is a jobs row, or a dict of its columns (a reprocess checks
-    the fields it is about to save before they are stored).
+    the fields it is about to save before they are stored). A general
+    video (LIVESTACK-74) never has a clock: "not configured" for it.
     """
+    if job_row["general_video"]:
+        return PassClock(problem=PassResultProblem.NOT_CONFIGURED)
     config = current_config(connection)
     prova_config = config.for_prova(api_prova_id(connection, job_row["prova"]))
     if prova_config is None or prova_config.clock is None:

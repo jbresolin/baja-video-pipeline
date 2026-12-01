@@ -174,8 +174,12 @@ def pass_result_for_job(connection: sqlite3.Connection, job_row: Any) -> PassRes
     """Job.pass_result: the line the overlay would show now, the toggle, or why there is none.
 
     `job_row` is a jobs row, or a dict of its columns (a reprocess checks
-    the fields it is about to save before they are stored).
+    the fields it is about to save before they are stored). A general
+    video (LIVESTACK-74) never has a result: its prova is "not configured"
+    for it, whatever the configuration says, and nothing is looked up.
     """
+    if job_row["general_video"]:
+        return PassResult(problem=PassResultProblem.NOT_CONFIGURED)
     config = current_config(connection)
     prova_config = config.for_prova(api_prova_id(connection, job_row["prova"]))
     if prova_config is None or prova_config.result is None:

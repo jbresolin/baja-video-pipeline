@@ -27,6 +27,7 @@ from pydantic import Field
 from shared.models.common import (
     CarNumber,
     CropPosition,
+    GeneralText,
     PassNumber,
     PassResultText,
     ReadByClients,
@@ -73,6 +74,15 @@ class RenderInputField(StrEnum):
     # moved, the official speed published or corrected, or the speed pill
     # added or gone (no mark, no clock).
     SPEED = "speed"
+    # A general video (LIVESTACK-74): the "Vídeo geral" box ticked or
+    # unticked since the clip was made (a car's lower third or the title's).
+    GENERAL_VIDEO = "general_video"
+    # The general video's title, in the big pill.
+    GENERAL_TITLE = "general_title"
+    # Its second line, in the small pill.
+    GENERAL_SECOND_LINE = "general_second_line"
+    # "Sem tarja": the clip goes out with no lower third at all.
+    NO_LOWER_THIRD = "no_lower_third"
 
 
 class RenderInputs(ReadByClients):
@@ -123,6 +133,14 @@ class RenderInputs(ReadByClients):
     # None = no speed pill, which is also what inputs recorded before
     # LIVESTACK-67 mean.
     pass_speed: RenderSpeed | None = None
+    # A general video (LIVESTACK-74, "Vídeo geral"): no car or passagem;
+    # the title and second line drawn, or no lower third ("Sem tarja").
+    # None for inputs recorded before LIVESTACK-74, which the comparison
+    # reads as a car's clip (False) with a lower third.
+    general_video: bool | None = None
+    general_title: GeneralText | None = None
+    general_second_line: GeneralText | None = None
+    no_lower_third: bool | None = None
     # True when the rendering worker reported these itself; False for the
     # orchestrator's snapshot of the task it handed out (older workers).
     reported_by_worker: bool = False
@@ -144,9 +162,11 @@ class RenderInputsReport(ReceivedByServer):
     raw_sha256: Sha256Hex
     cut_in_s: Seconds
     cut_out_s: Seconds
-    prova: str
-    car_number: CarNumber
-    passagem: PassNumber
+    # None for a general video (LIVESTACK-74): no car and no passagem, and
+    # maybe no prova.
+    prova: str | None = None
+    car_number: CarNumber | None = None
+    passagem: PassNumber | None = None
     show_pass: bool
     # ProcessTask.team_name and .school_short as drawn (None = left out).
     overlay_team_name: str | None = None
@@ -169,6 +189,12 @@ class RenderInputsReport(ReceivedByServer):
     # The speed as drawn (ProcessTask.pass_speed; LIVESTACK-67). Left out by
     # workers before 0.8.0, which never get a task carrying one.
     pass_speed: ReportedSpeed | None = None
+    # A general video as drawn (ProcessTask.general_*; LIVESTACK-74). Left
+    # out by workers before 0.9.0, which never get a general video.
+    general_video: bool | None = None
+    general_title: GeneralText | None = None
+    general_second_line: GeneralText | None = None
+    no_lower_third: bool | None = None
 
 
 class ClipInputsComparison(ReadByClients):

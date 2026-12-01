@@ -364,6 +364,11 @@ class RenderFeature(StrEnum):
     # speed-trap mark to the end of the clip (ProcessTask.pass_speed). A
     # worker before 0.8.0 would ignore it and leave it out. Installer 0.8.0.
     SPEED = "speed"
+    # A general video (LIVESTACK-74, "Vídeo geral"): no car and no passagem;
+    # the lower third is the title (no car chip) and a second line, or no
+    # lower third at all ("Sem tarja"). A worker before 0.9.0 reads car and
+    # passagem as required and would refuse the task. Installer 0.9.0.
+    GENERAL_VIDEO = "general_video"
 
 
 class PassResultProblem(StrEnum):
