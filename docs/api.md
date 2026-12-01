@@ -833,6 +833,24 @@ none). With a clock, the result hold waits for the speed whenever it
 waits for the clock. `PassResultTestResponse` adds
 `speed_seconds_before_end`.
 
+**Passed / not passed results** (LIVESTACK-73, contract 2.16.0; design
+§43). A prova's `result` block may have `verdict`, a map from the word at
+the start of the run's value to the text shown (`{"SIM": "Passou", "NÃO":
+"Não passou"}`; words match ignoring case, accents and spaces), and
+`count`, names by count for the whole number in brackets (`{"one":
+"cone", "other": "cones"}`). `"SIM (1 )"` → `"Passou · 1 cone"`, `"NÃO (2
+)"` → `"Não passou · 2 cones"`, `"SIM (0 )"` → `"Passou"` (zero, no
+brackets or no `count`: the word alone); `extra` columns follow as for a
+time. Null and the "no result" texts are `no_result_yet`; any other value
+is `problem: not_a_verdict`, with a `problem_detail` quoting it. With
+`verdict`, the keys `unit`, `decimals`, `penalties`, `corrected_column`
+and a `clock` block are refused (422 `not_with_verdict`, `refused_key`);
+`count` without `verdict` is `count_needs_verdict`, an empty map
+`empty_verdict`, two words equal once compared that way
+`same_verdict_word` (`word`). The line travels as
+`ProcessTask.pass_result_text` like any other: same render feature, same
+render input, same hold.
+
 **General videos** (LIVESTACK-74, contract 2.15.0; design §44). A video
 about no one car (an interview, several cars on the track).
 `ReviewUpdate.general_video: true` ("Vídeo geral" on the job page) stores

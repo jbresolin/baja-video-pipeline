@@ -77,6 +77,12 @@ def test_no_box_at_all_for_a_prova_without_results_or_an_older_orchestrator():
         ("no_such_run", "1 run(s) in the table", "ainda não tem esta passagem deste carro"),
         ("no_result_yet", "'-'", "Ainda sem resultado oficial para esta passagem."),
         ("not_a_number", "'DNF'", "não é um número, então não vai na tarja"),
+        # LIVESTACK-73: a Suspensão value whose word is not configured.
+        (
+            "not_a_verdict",
+            "the word 'TALVEZ' is not in the verdict map (value 'TALVEZ (1 )')",
+            "não é uma das palavras configuradas para esta prova",
+        ),
     ],
 )
 def test_every_reason_for_no_result_has_a_pt_br_sentence(problem, detail, sentence):
@@ -104,6 +110,7 @@ def test_every_problem_value_is_covered_above():
         "no_such_run",
         "no_result_yet",
         "not_a_number",
+        "not_a_verdict",
     }
 
 
