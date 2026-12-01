@@ -13,6 +13,7 @@ from pathlib import Path
 from orchestrator.context import OrchestratorContext
 from orchestrator.domain import provas_catalog
 from orchestrator.domain.clip_archive import record_clip_version
+from orchestrator.domain.general_video import general_clip_path_for, is_general_video
 from orchestrator.domain.job_view import require_job_row
 from orchestrator.domain.leases import require_active_lease, sweep_expired_leases
 from orchestrator.domain.transitions import end_lease, move_job
@@ -20,7 +21,7 @@ from orchestrator.errors import ApiError
 from orchestrator.repositories import events as events_repo
 from orchestrator.repositories import jobs as jobs_repo
 from shared.http_transfer import partial_path_for
-from shared.layout import clip_relative_path_in_folder, versioned_clip_relative_path
+from shared.layout import clip_relative_path_in_folder, clip_version_relative_path
 from shared.models import ChunkAccepted, DeliveryRoute, ErrorCode, JobState, TaskKind
 from shared.upload_receiver import (
     ChunkedUploadReceiver,
@@ -188,6 +189,24 @@ def store_thumbnail(
         jobs_repo.update_job(connection, job_id, context.clock.now(), {"thumbnail_available": 1})
 
 
+def outbox_clip_first_name(connection: sqlite3.Connection, job_row: sqlite3.Row) -> str:
+    """The name a clip uploaded to the outbox is filed under (its version's name comes from it).
+
+    A car's clip: built from prova, car and passagem. A general video
+    (LIVESTACK-74): the very name its process claim handed out
+    (jobs.general_clip_path), which is already free of every other clip's.
+    """
+    if is_general_video(job_row) and job_row["general_clip_path"] is not None:
+        return job_row["general_clip_path"]
+    if is_general_video(job_row):
+        return general_clip_path_for(connection, job_row)
+    return clip_relative_path_in_folder(
+        provas_catalog.clip_folder_for(connection, job_row["prova"]),
+        job_row["car_number"],
+        job_row["passagem"],
+    )
+
+
 def accept_clip_chunk(
     context: OrchestratorContext,
     worker_row: sqlite3.Row,
@@ -212,11 +231,7 @@ def accept_clip_chunk(
         return accepted
 
     def clip_is_in_outbox(connection: sqlite3.Connection, job_row: sqlite3.Row) -> None:
-        first_name = clip_relative_path_in_folder(
-            provas_catalog.clip_folder_for(connection, job_row["prova"]),
-            job_row["car_number"],
-            job_row["passagem"],
-        )
+        first_name = outbox_clip_first_name(connection, job_row)
         version = record_clip_version(
             connection,
             job_id,
@@ -228,7 +243,7 @@ def accept_clip_chunk(
         )
         # The studio stores it under its version's name (LIVESTACK-43):
         # a reprocess never writes over the clip on air.
-        relative_path = versioned_clip_relative_path(first_name, version)
+        relative_path = clip_version_relative_path(first_name, version)
         move_job(
             connection,
             job_row,

@@ -14,6 +14,7 @@ from shared.models.common import (
     ByteCount,
     CarNumber,
     CropPosition,
+    GeneralText,
     PassNumber,
     PassResultText,
     ReadByClients,
@@ -94,8 +95,12 @@ class ProcessTask(ReadByClients):
     low_res: bool
     cut_in_s: Seconds
     cut_out_s: Seconds
-    prova: str
-    car_number: CarNumber
+    # None only for a general video (LIVESTACK-74) without a prova; car
+    # and passagem are None for every general video. Only sent to workers
+    # that declared RenderFeature.GENERAL_VIDEO (0.9.0 and later read them
+    # as optional; older ones would refuse the task).
+    prova: str | None
+    car_number: CarNumber | None
     # The name the overlay shows for the team: its full or short name, as
     # the admin chose on the Settings page (default short; LIVESTACK-42),
     # the other one when that is missing. None when the car is unknown.
@@ -105,9 +110,10 @@ class ProcessTask(ReadByClients):
     # the Settings page; kept under this name so workers need no change.
     # None when unknown; the overlay then leaves it out.
     school_short: str | None = None
-    passagem: PassNumber
+    passagem: PassNumber | None
     show_pass: bool
-    # Where the studio stores the clip, e.g. "enduro/42/3.mp4" (shared.layout).
+    # Where the studio stores the clip, e.g. "enduro/42/enduro-042-p3.mp4",
+    # or "geral/20261201-1405-entrevista.mp4" for a general video (shared.layout).
     clip_relative_path: str
     # Fallback route if the direct push to the studio fails.
     outbox_upload_url: str
@@ -146,6 +152,16 @@ class ProcessTask(ReadByClients):
     # offers it only to a worker that declared every one of them; empty =
     # any worker. For the record: a worker does not need to check it.
     required_render_features: list[RenderFeatureName] = Field(default_factory=list)
+    # A general video (LIVESTACK-74, "Vídeo geral": an interview, several
+    # cars on the track): no car chip, the title in the big pill and, in
+    # the small one, the second line, else the prova, else nothing. With
+    # `no_lower_third` ("Sem tarja") no lower third is drawn at all. Only
+    # sent to workers that declared RenderFeature.GENERAL_VIDEO; never
+    # with a result line, a clock or a speed.
+    general_video: bool = False
+    general_title: GeneralText | None = None
+    general_second_line: GeneralText | None = None
+    no_lower_third: bool = False
     # Where to upload a 480p preview of the finished clip (LIVESTACK-52),
     # chunked, without a lease, after the delivery, with the Clip-SHA256
     # header naming the clip it was made from. None = make no preview

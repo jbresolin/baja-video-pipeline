@@ -51,6 +51,16 @@ order broken) show under the field and above the buttons; "Pronto" and
 `GET /review/api/jobs/{id}/passagem-help` (debounced, no reload); the
 rules are in `passagem_help_view.py`.
 
+**General videos** (LIVESTACK-74, design §44). "Vídeo geral (entrevista,
+vários carros…)" on the job page: ticked, `static/js/general_video.js`
+hides every `[data-car-only]` part (car, passagem, team, "Mostrar o
+número da passagem", the result and clock blocks, "Outros vídeos", the
+wait for the result) and shows "Título", "Segunda linha" and "Sem tarja";
+`js/review_form.js` then sends those and none of the car's fields, and
+the overlay preview draws the title's lower third (or none). The queue
+and the clips page name such a video by its title
+(`macros.general_video_title`); `catalog/general_video.py` has its texts.
+
 **Watch and download the clip** (LIVESTACK-52). Once a job has a clip,
 the job page has a closed "Ver clipe" block (`_clip_preview.html`): a
 player for the newest clip's 480p preview (`Job.clip_preview.url`, served

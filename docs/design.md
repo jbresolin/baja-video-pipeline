@@ -1958,3 +1958,122 @@ bump, no migration**.
   browser (the scripts are tested in Node on stand-ins, the pages against
   the real orchestrator); real AVF footage with the speed 3 s before the
   end.
+
+## 44. General videos: no team or passagem (LIVESTACK-74, 2026-12-01)
+
+During the event João had videos about no one car: interviews with staff,
+several cars on the track. The job page required a car and a passagem, and
+the clip's file name and lower third were built from them, so these could
+not go out properly (brief "19 — General videos: no team or passagem").
+Contract 2.15.0, installer 0.9.0, migration 0022.
+
+* **"Vídeo geral (entrevista, vários carros…)"** on the job page
+  (`jobs.general_video`). Ticked, every car-only part of the form is
+  hidden (car, passagem, team, "Mostrar o número da passagem", the result
+  and clock blocks, "Outros vídeos deste carro", the wait for the result:
+  `[data-car-only]`, `js/general_video.js`) and "Título", "Segunda linha"
+  and "Sem tarja" are shown; the page sends those and none of the car's
+  fields. Unticked, it is a car's video again, with its usual fields.
+* **Review rules** (`orchestrator/domain/general_video.py`). Saved ticked,
+  `car_number`, `passagem` and the team columns are stored as NULL,
+  whatever the request or the job had (a car typed before the box was
+  ticked does not stay). The prova is optional; one that is set must
+  still be in the provas list (`unknown_prova`). "Pronto" and "Salvar e
+  reprocessar" need the cuts and the title, unless "Sem tarja" (then
+  nothing but the cuts): `missing_review_fields` names `general_title`.
+  Title and second line: ≤ 60 characters (`GeneralText`), trimmed, blank =
+  NULL; the page sends `""` to clear one, since left out means keep. The
+  three general fields stay stored when the box is unticked and count only
+  while it is ticked.
+* **Results and the clock never apply.** `pass_result_for_job`,
+  `pass_clock_for_job` and `pass_speed_for_job` answer "not configured"
+  for a general video before looking anything up, so the render task, the
+  job page, the render inputs and the hold (§38: nothing to wait for, so
+  never held) all see none. Its prova's results table is not fetched
+  because of it (`prova_names_with_jobs_needing_results` leaves general
+  videos out). The live blocks (`GET /jobs/{id}/pass-preview`) are worked
+  out as for a car's video even when the saved job is general: the page
+  shows them only when the box is unticked.
+* **Not in the brief, decided here:** a contact's default prova is never
+  applied to a general video waiting for review (§34's "Aplicar Enduro aos
+  N vídeos…"): a reviewer ticked the box and left the prova empty on
+  purpose. `GET /review/car-videos` already found none (no car); it now
+  says so in its query too.
+* **On the clip** (`worker/overlay.py`, `lay_out_general_video`). The name
+  pill holds the title with no car chip; the role pill the second line,
+  else the prova's name, else there is none. Same tokens, sizes, tracking
+  and capitals as a car's pills; never a result, a clock or a speed. "Sem
+  tarja" makes no overlay PNG at all (`overlay_png=None`, the command
+  without the overlay step); framing, rotation, "Sem áudio" and the cuts
+  still apply. Golden images: title and second line, title and prova,
+  title alone (`tests/worker/golden/overlay-general-*.png`). With no small
+  pill the title's pill sits on the bottom line (y 940), as the lowest
+  pill of a car's lower third does.
+* **Render feature `general_video`** (§29 mechanism, installer 0.9.0): a
+  general video's task has `car_number` and `passagem` (and maybe
+  `prova`) null, which an older worker refuses to read, so only workers
+  that declared it are offered the render. The job says "Esperando um PC
+  … Baja Worker 0.9.0" meanwhile (newest in `NEWER_FEATURE_REASONS`).
+* **The clip's name** (`shared.layout`): `geral/<YYYYMMDD-HHMM>-<title
+  slug>.mp4`, the minute from `Job.recorded_at` (else the job's arrival),
+  São Paulo time like raw names; the slug by `slugify`, cut at 60
+  characters; "sem-titulo" for "Sem tarja" without a title. A folder of
+  its own: `geral/<file>` (two parts) is never a prova called "Geral",
+  whose clips are `geral/<car>/…`.
+  * **"-v2 when a different clip would take the same name"**: the first
+    free name of `…`, `…-v2`, `…-v3` (up to 99) among the names of every
+    general clip version, every job's current clip and the names promised
+    to *other* jobs at their process claims. The promise is kept on the job
+    (`jobs.general_clip_path`, set at every claim of a general video), so
+    two general videos of the same minute and title claimed before either
+    is delivered still get different names; a claim lost before delivery
+    gets its own name back.
+  * **A reprocess** gets a new name by the same rule (the old version may
+    be on air). So a general clip version is not "first name + -vN" like a
+    car's: each version is stored under its own name
+    (`ClipVersion.relative_path`), and that is also its archive path and
+    download name (`clip_version_relative_path`,
+    `unversioned_clip_relative_path` leaves `geral/` names alone). An
+    outbox upload is filed under the promised name.
+* **The studio** (`worker/studio/library.py`). The playlist title is the
+  title and the prova, "Entrevista · Diretor de prova — Enduro"
+  (`general_playlist_title`; "Vídeo geral" without a title, "Vídeo geral
+  (<file stem>)" when `GET /jobs/{id}` could not be read). A new general
+  clip replaces only an older version **of the same job** in
+  `latest.m3u` (the index keeps `job_id` and `title`), and the studio never
+  deletes a file in `geral/`: the names do not say which job they belong to.
+* **Render inputs** (§25): `general_video`, `general_title`,
+  `general_second_line`, `no_lower_third` on `RenderInputs`, the claim
+  snapshot and the worker's report (whose `prova`, `car_number`,
+  `passagem` may now be null). Ticking or unticking the box lists
+  `general_video` alone among the four (the whole lower third changes;
+  car and passagem are listed too, as for any car change). Otherwise the
+  title and the second line are compared as typed (not while "Sem tarja"
+  is on in the clip and now: nothing is drawn either way), then "Sem
+  tarja". Inputs from before 2.15.0 have them null: a car's clip with a
+  lower third, never flagged by the upgrade. pt-BR sentences in
+  `clip_inputs_view.py`. `render_inputs.py` passed 300 lines, so the
+  comparison moved to `render_inputs_changes.py` unchanged.
+* **Every place that reads car or passagem, checked for NULL**: the review
+  queue row and the clips page (by title: "Vídeo geral · Entrevista" or
+  "Enduro · vídeo geral · Largada"; the clips page's prova filter and the
+  manifest's `?prova=` skip a general video without a prova), the job
+  page (team lookup, passagem panel, blocks), `car_videos`, the manifest
+  (`ManifestEntry` fields nullable, plus `general_video`, `general_title`),
+  render inputs, the archive, download and upload-clip paths, the outbox
+  upload's path, the studio's playlist, the worker's status page and local
+  API (the title instead of "carro N"), `waiting_prova`. **The bot**: none
+  of its texts names a car, a team or a passagem (§22's reaction and the
+  fixed replies), so a general video gets the same ✅ and nothing else;
+  tested, nothing to change.
+* **Deployment order: the VPS first, then 0.9.0 on the PCs.** The
+  orchestrator and the review UI go together (the page always sends
+  `general_video`, which an older orchestrator refuses). Until a holder
+  runs 0.9.0, a general video waits ready and says so; car videos are
+  unaffected. Update the studio PC too: a 0.8.0 studio stores a general
+  clip correctly but titles it by its path in `latest.m3u`, and each new
+  general clip there takes the previous one's place in the playlist (the
+  files stay).
+* **Not checked without a browser**: the box hiding and showing the parts,
+  the overlay preview of the title (the decisions are tested in Node on
+  stand-ins, the pages against the real orchestrator).

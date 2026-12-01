@@ -5,7 +5,9 @@ Intake fills a contact's default prova into each *new* video. A default set
 also apply it to that sender's videos still waiting for review that have
 no prova yet: received, proxy_ready or awaiting_review, `prova` empty. A
 prova a reviewer already chose is never replaced, and a video already
-reviewed is left alone.
+reviewed is left alone. Neither is a general video (LIVESTACK-74): a
+reviewer ticked "Vídeo geral", whose prova is optional, so having none
+was a choice.
 
 Jobs are matched to the contact by their sender JID through the same phone
 rule as contacts (domain/phones.py), so a JID without the 9th digit counts.
@@ -31,7 +33,7 @@ def _waiting_rows_without_prova(connection: sqlite3.Connection) -> list[sqlite3.
     placeholders = ", ".join("?" for _ in WAITING_STATES)
     return connection.execute(
         f"SELECT id, sender_jid FROM jobs WHERE (prova IS NULL OR prova = '')"
-        f" AND state IN ({placeholders}) ORDER BY created_at, id",
+        f" AND general_video = 0 AND state IN ({placeholders}) ORDER BY created_at, id",
         [str(state) for state in WAITING_STATES],
     ).fetchall()
 

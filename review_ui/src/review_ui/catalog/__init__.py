@@ -27,6 +27,7 @@ from review_ui.catalog import (
     clips_and_fleet,
     common,
     duplicates,
+    general_video,
     job,
     messages,
     pass_clock,
@@ -70,6 +71,7 @@ CATALOG: dict[str, str] = _merge(
     duplicates.TEXT,
     presence.TEXT,
     result_hold.TEXT,
+    general_video.TEXT,
     scripts.TEXT,
 )
 

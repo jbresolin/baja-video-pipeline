@@ -13,9 +13,10 @@ from shared.models import Event, FleetResponse, FleetWorker, ManifestEntry, Work
 
 
 def filter_clips_by_prova(clips: list[ManifestEntry], prova: str) -> list[ManifestEntry]:
+    """The clips of one prova; a general video without a prova (LIVESTACK-74) is of none."""
     if not prova:
         return clips
-    return [clip for clip in clips if same_prova(clip.prova, prova)]
+    return [clip for clip in clips if clip.prova and same_prova(clip.prova, prova)]
 
 
 def studio_path(relative_path: str, studio_clip_root: str) -> str:

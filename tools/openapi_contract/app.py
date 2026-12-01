@@ -113,7 +113,19 @@ from tools.openapi_contract import (
 # (problem `more_than_and_at_most`, `wrong_type` expected `number`). The
 # start goes into RenderSpeed.speed_mark_s, so the render task, the render
 # feature and the worker are unchanged: VPS only, 0.8.0 workers draw it.
-CONTRACT_VERSION = "2.14.0"
+# 2.15.0: general videos, with no team or passagem (LIVESTACK-74, design
+# §44). ReviewUpdate.general_video, general_title, general_second_line and
+# no_lower_third; the same on Job, plus JobSummary.general_video and
+# general_title, and ManifestEntry.general_video and general_title.
+# ProcessTask.general_video, general_title, general_second_line and
+# no_lower_third, and its prova, car_number and passagem may be null
+# (only for a general video, only to workers that declared the new render
+# feature "general_video", installer 0.9.0); RenderInputs and
+# RenderInputsReport gain the four fields (the report's prova, car and
+# passagem may be null), RenderInputField gains them too.
+# ManifestEntry.prova, car_number and passagem may be null. Deploy the VPS
+# first; general videos wait for a 0.9.0 PC until the PCs are updated.
+CONTRACT_VERSION = "2.15.0"
 
 DESCRIPTION = """\
 Orchestrator API of the Baja video pipeline v2. Generated from

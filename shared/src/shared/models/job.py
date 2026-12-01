@@ -9,6 +9,7 @@ from shared.models.common import (
     ByteCount,
     CarNumber,
     CropPosition,
+    GeneralText,
     PassNumber,
     ReadByClients,
     Rotation,
@@ -308,6 +309,18 @@ class Job(ReadByClients):
     # The top speed under the clock (LIVESTACK-67): where the car crosses
     # the speed trap, in raw-video seconds (None = not marked, no speed pill).
     speed_mark_s: Seconds | None = None
+    # "Vídeo geral" (LIVESTACK-74): a video about no one car (an interview,
+    # several cars on the track). Car and passagem are then None, the prova
+    # is optional, results and the clock never apply, and the clip's lower
+    # third is `general_title` (required for "Pronto" unless
+    # `no_lower_third`) over `general_second_line` (else the prova).
+    # "Sem tarja" (`no_lower_third`): no lower third at all. The three
+    # general fields are kept when the box is unticked, and only used while
+    # it is ticked.
+    general_video: bool = False
+    general_title: GeneralText | None = None
+    general_second_line: GeneralText | None = None
+    no_lower_third: bool = False
     # The team and school as a render would draw them now (the Settings'
     # name choices applied; ProcessTask.team_name and school_short), for the
     # job page's overlay preview (LIVESTACK-48). None = left out (unknown).
@@ -421,6 +434,10 @@ class JobSummary(ReadByClients):
     prova: str | None
     car_number: CarNumber | None
     passagem: PassNumber | None
+    # A general video (Job.general_video, LIVESTACK-74): lists show its title
+    # instead of a car and a passagem.
+    general_video: bool = False
+    general_title: str | None = None
     waiting_reason: str | None
     # The worker's error message when state is "failed", else None.
     failure_message: str | None
@@ -468,6 +485,8 @@ class JobSummary(ReadByClients):
             prova=job.prova,
             car_number=job.car_number,
             passagem=job.passagem,
+            general_video=job.general_video,
+            general_title=job.general_title,
             waiting_reason=job.waiting_reason,
             failure_message=job.failure.message if job.failure else None,
             clip_download_url=job.clip.download_url if job.clip else None,

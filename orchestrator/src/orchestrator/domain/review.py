@@ -7,6 +7,12 @@ from orchestrator.context import OrchestratorContext
 from orchestrator.db.database import to_db_time
 from orchestrator.domain import provas_catalog
 from orchestrator.domain.discard import discard_job, restore_job
+from orchestrator.domain.general_video import (
+    CAR_COLUMNS_CLEARED,
+    GENERAL_REVIEW_FIELDS,
+    missing_fields_to_render,
+    tidy_general_fields,
+)
 from orchestrator.domain.job_view import load_job, require_job_row
 from orchestrator.domain.render_features import process_waiting_reason
 from orchestrator.domain.result_hold import apply_result_wait_choice
@@ -44,6 +50,8 @@ EDITABLE_FIELDS = (
     "largada_s", "show_clock",
     # The top speed under the clock (LIVESTACK-67): the speed-trap mark.
     "speed_mark_s",
+    # "Vídeo geral", its title and second line, "Sem tarja" (LIVESTACK-74).
+    *GENERAL_REVIEW_FIELDS,
 )  # fmt: skip
 CLEARED_CLIP_COLUMNS = {
     "clip_sha256": None,
@@ -118,6 +126,9 @@ def _merged_fields(job_row: sqlite3.Row, update: ReviewUpdate) -> dict[str, Any]
         merged["largada_s"] = None
     if update.clear_speed_mark:
         merged["speed_mark_s"] = None
+    # A general video (LIVESTACK-74): blank texts stored as NULL, and no car
+    # or passagem, even ones typed before the box was ticked.
+    tidy_general_fields(merged)
     return merged
 
 
@@ -194,8 +205,12 @@ def _default_missing_cuts_to_whole_video(job_row: sqlite3.Row, merged: dict[str,
 
 
 def _check_ready_to_render(connection: sqlite3.Connection, merged: dict[str, Any]) -> None:
-    """Before a job becomes ready: every field set, and a prova from the provas table."""
-    missing = [name for name in REQUIRED_REVIEW_FIELDS if merged[name] is None]
+    """Before a job becomes ready: every field set, and a prova from the provas table.
+
+    A general video (LIVESTACK-74) needs only its title (none "Sem tarja")
+    and the cuts; its prova is optional, but one that is set must be known.
+    """
+    missing = missing_fields_to_render(merged, REQUIRED_REVIEW_FIELDS)
     if missing:
         raise ApiError(
             422,
@@ -203,7 +218,8 @@ def _check_ready_to_render(connection: sqlite3.Connection, merged: dict[str, Any
             "these fields must be set: " + ", ".join(missing),
             {"missing": missing},
         )
-    if not provas_catalog.is_known_prova(connection, merged["prova"]):
+    no_prova_is_fine = merged["general_video"] and merged["prova"] is None
+    if not no_prova_is_fine and not provas_catalog.is_known_prova(connection, merged["prova"]):
         raise ApiError(
             422,
             ErrorCode.UNKNOWN_PROVA,
@@ -238,7 +254,10 @@ def update_review(
             "reviewed_by": reviewer,
             "reviewed_at": to_db_time(now),
         }
-        if update.car_number is not None:
+        if merged["general_video"]:
+            # No car, so no team on the job either (LIVESTACK-74).
+            changes.update(CAR_COLUMNS_CLEARED)
+        elif update.car_number is not None:
             changes.update(_team_names(connection, update.car_number))
         actor = events_repo.reviewer_actor(reviewer)
         _apply_action(context, connection, job_row, update.action, changes, merged, actor)

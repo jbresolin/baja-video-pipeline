@@ -22,8 +22,8 @@ from orchestrator.storage import VpsLayout
 from shared.framing import display_size, is_vertical
 from shared.layout import (
     archive_relative_path,
+    clip_version_relative_path,
     unversioned_clip_relative_path,
-    versioned_clip_relative_path,
 )
 from shared.models import (
     ClipInfo,
@@ -86,10 +86,11 @@ def clip_download_file_name(relative_path: str, version: int) -> str:
     """ "enduro-042-p3.mp4" for version 1, "enduro-042-p3-v2.mp4" after a reprocess.
 
     `relative_path` may already be the version's name (the studio path of
-    a reprocess, LIVESTACK-43); the version suffix is never doubled.
+    a reprocess, LIVESTACK-43); the version suffix is never doubled. A
+    general video's clip (LIVESTACK-74) is called by its own name.
     """
     first_name = unversioned_clip_relative_path(relative_path)
-    return PurePosixPath(versioned_clip_relative_path(first_name, version)).name
+    return PurePosixPath(clip_version_relative_path(first_name, version)).name
 
 
 def stored_result_wait_minutes(connection: sqlite3.Connection) -> int | None:
@@ -202,6 +203,11 @@ def job_from_row(
         largada_s=row["largada_s"],
         show_clock=_optional_bool(row["show_clock"]),
         speed_mark_s=row["speed_mark_s"],
+        # "Vídeo geral" (LIVESTACK-74).
+        general_video=bool(row["general_video"]),
+        general_title=row["general_title"],
+        general_second_line=row["general_second_line"],
+        no_lower_third=bool(row["no_lower_third"]),
         clip_team_name=names.team,
         clip_school_name=names.school,
         reviewed_by=row["reviewed_by"],

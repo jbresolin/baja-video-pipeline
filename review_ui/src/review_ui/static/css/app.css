@@ -242,6 +242,10 @@ video { width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: var(
 #cut-length.invalid { color: var(--error-ink); font-weight: 600; }
 .unit { font-weight: 400; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+/* "Vídeo geral" (LIVESTACK-74): its fields, set off from the car's. */
+.general-video-toggle { margin-top: 1rem; }
+.general-fields { margin: 0.25rem 0 0.5rem; padding: 0 0.75rem 0.5rem; border-left: 3px solid var(--accent); }
+.general-fields .hint { margin: 0.2rem 0 0; }
 .team { min-height: 1.4em; margin: 0.35rem 0 0; font-size: 0.9rem; }
 .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--line); }
 

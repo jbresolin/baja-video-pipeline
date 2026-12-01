@@ -6,8 +6,9 @@ framing for a picture that is not 16:9, shared.framing), draw the overlay
 PNG bottom-left and the running clock over it (LIVESTACK-48, its pill
 and drawtext: shared.ffmpeg_clock) with the top speed under it from its
 mark (LIVESTACK-67, worker.overlay_speed), loudnorm (or no sound at all:
-"Sem áudio"), tone-map HDR. Delivery is in worker.tasks.clip_delivery (direct push to the
-studio, else the outbox).
+"Sem áudio"), tone-map HDR. A general video (LIVESTACK-74) has the title's
+lower third instead of a car's, or none at all ("Sem tarja"). Delivery is
+in worker.tasks.clip_delivery (direct push to the studio, else the outbox).
 
 Before delivering, the worker tells the orchestrator what the clip was
 rendered from (PUT /jobs/{id}/render-inputs, LIVESTACK-43), so the review
@@ -98,6 +99,8 @@ def render_inputs(task: ProcessTask) -> dict:
         "pass_clock",
         # The top speed under it (LIVESTACK-67), likewise.
         "pass_speed",
+        # A general video's lower third (LIVESTACK-74), likewise.
+        "general_video", "general_title", "general_second_line", "no_lower_third",
     )  # fmt: skip
     # As JSON values: the sidecar is a JSON file (the clock is an object).
     return task.model_dump(mode="json", include=set(fields))
@@ -138,6 +141,11 @@ def render_inputs_report(task: ProcessTask, clip_sha256: str) -> RenderInputsRep
             if task.pass_speed is None or task.pass_clock is None
             else ReportedSpeed(**task.pass_speed.model_dump())
         ),
+        # A general video as drawn (LIVESTACK-74): the task's values.
+        general_video=task.general_video,
+        general_title=task.general_title,
+        general_second_line=task.general_second_line,
+        no_lower_third=task.no_lower_third,
     )
 
 
@@ -169,7 +177,18 @@ def overlay_text_for(task: ProcessTask) -> OverlayText:
         pass_result=task.pass_result_text,
         clock=task.pass_clock,
         speed=task.pass_speed,
+        general_video=task.general_video,
+        general_title=task.general_title,
+        general_second_line=task.general_second_line,
     )
+
+
+def draws_a_lower_third(task: ProcessTask) -> bool:
+    """False only for a general video "Sem tarja" (LIVESTACK-74): no overlay PNG at all.
+
+    Framing, the turn, "Sem áudio" and the cuts still apply.
+    """
+    return not (task.general_video and task.no_lower_third)
 
 
 def frame_plan_for(task: ProcessTask, info: MediaInfo) -> FramePlan:
@@ -217,9 +236,13 @@ def _reuse_or_render(
         info = probe_input(env.media, raw_path)
         plan = frame_plan_for(task, info)
         overlay = overlay_text_for(task)
-        layout = render_overlay(overlay_path, overlay, OUTPUT_WIDTH)
+        overlay_png = None
+        layout = None
+        if draws_a_lower_third(task):
+            layout = render_overlay(overlay_path, overlay, OUTPUT_WIDTH)
+            overlay_png = overlay_path
         clock = None
-        if layout.clock is not None and task.pass_clock is not None:
+        if layout is not None and layout.clock is not None and task.pass_clock is not None:
             # The top speed under the clock, from its mark (LIVESTACK-67).
             speed = None
             if layout.speed is not None and task.pass_speed is not None:
@@ -242,7 +265,7 @@ def _reuse_or_render(
             render_path,
             cut_in_s=task.cut_in_s,
             cut_out_s=task.cut_out_s,
-            overlay_png=overlay_path,
+            overlay_png=overlay_png,
             info=info,
             cancel=cancel,
             frame_plan=plan,

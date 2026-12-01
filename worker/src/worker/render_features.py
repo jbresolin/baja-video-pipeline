@@ -32,4 +32,7 @@ DECLARED_RENDER_FEATURES = [
     # Installer 0.8.0, LIVESTACK-67: the top speed under the clock, from the
     # speed-trap mark to the end of the clip (worker.overlay_speed).
     RenderFeature.SPEED.value,
+    # Installer 0.9.0, LIVESTACK-74: general videos, with no car and no
+    # passagem: the title's lower third, or none ("Sem tarja").
+    RenderFeature.GENERAL_VIDEO.value,
 ]

@@ -26,6 +26,7 @@ from orchestrator.domain.fleet_snapshot import (
     on_shared_tailnet,
     peer_raw_url,
 )
+from orchestrator.domain.general_video import is_general_video
 from orchestrator.domain.originals import evaluate_upload_original
 from orchestrator.domain.pass_clock import clock_for_render
 from orchestrator.domain.pass_results import pass_text_for_render
@@ -199,6 +200,7 @@ def _evaluate_process(
     job_id = job_row["id"]
     # The overlay text, by the Settings' name choices (full or short).
     names = clip_names_for_job(name_styles(connection), job_row)
+    general = is_general_video(job_row)
     return TaskDecision(
         ProcessTask(
             job_id=job_id,
@@ -227,6 +229,11 @@ def _evaluate_process(
             pass_clock=pass_clock,
             pass_speed=pass_speed,
             required_render_features=required,
+            # "Vídeo geral" (LIVESTACK-74): the title instead of car and team.
+            general_video=general,
+            general_title=job_row["general_title"] if general else None,
+            general_second_line=job_row["general_second_line"] if general else None,
+            no_lower_third=general and bool(job_row["no_lower_third"]),
             # "Ver clipe" (LIVESTACK-52): only while the Settings switch is on.
             preview_upload_url=(
                 layout.api_url(f"/jobs/{job_id}/clip-preview") if previews_enabled else None

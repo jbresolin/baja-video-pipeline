@@ -27,22 +27,61 @@ export function collectReviewBody(form, version, action) {
   const body = { expected_version: version, action };
   const prova = form.elements.prova.value.trim();
   if (prova) body.prova = prova;
+  // "Vídeo geral" (LIVESTACK-74): the box and its fields, and none of the
+  // car's (the orchestrator stores car and passagem as empty; the result,
+  // the clock and the wait never apply, so they are left as they are).
+  if (form.elements.general_video) {
+    body.general_video = form.elements.general_video.checked;
+    if (body.general_video) {
+      Object.assign(body, generalVideoFields(form));
+      return body;
+    }
+  }
+  return Object.assign(body, carVideoFields(form, action));
+}
+
+// The general video's fields as typed; an empty text is sent as "" (clear it),
+// since a field left out means "keep".
+function generalVideoFields(form) {
+  return {
+    general_title: form.elements.general_title.value.trim(),
+    general_second_line: form.elements.general_second_line.value.trim(),
+    no_lower_third: form.elements.no_lower_third.checked,
+    ...pictureFields(form),
+    ...cutFields(form),
+  };
+}
+
+function cutFields(form) {
+  const fields = {};
+  const cutIn = numberOrNull(form.elements.cut_in_s.value, parseFloat);
+  if (cutIn !== null) fields.cut_in_s = cutIn;
+  const cutOut = numberOrNull(form.elements.cut_out_s.value, parseFloat);
+  if (cutOut !== null) fields.cut_out_s = cutOut;
+  return fields;
+}
+
+// "Imagem e som" (LIVESTACK-50): always sent, like show_pass.
+function pictureFields(form) {
+  const fields = { rotation: Number(form.elements.rotation.value) || 0 };
+  const framing = form.elements.framing?.value;
+  if (framing) fields.framing = framing;
+  const cropPosition = Number(form.elements.crop_position?.value);
+  if (Number.isFinite(cropPosition)) fields.crop_position = cropPosition;
+  fields.no_audio = form.elements.no_audio.checked;
+  return fields;
+}
+
+// A car's video: car, passagem, the toggles, the result, the clock and the wait.
+function carVideoFields(form, action) {
+  const body = {};
   const carNumber = numberOrNull(form.elements.car_number.value, (t) => parseInt(t, 10));
   if (carNumber !== null) body.car_number = carNumber;
   const passagem = numberOrNull(form.elements.passagem.value, (t) => parseInt(t, 10));
   if (passagem !== null) body.passagem = passagem;
-  const cutIn = numberOrNull(form.elements.cut_in_s.value, parseFloat);
-  if (cutIn !== null) body.cut_in_s = cutIn;
-  const cutOut = numberOrNull(form.elements.cut_out_s.value, parseFloat);
-  if (cutOut !== null) body.cut_out_s = cutOut;
+  Object.assign(body, cutFields(form));
   body.show_pass = form.elements.show_pass.checked;
-  // "Imagem e som" (LIVESTACK-50): always sent, like show_pass.
-  body.rotation = Number(form.elements.rotation.value) || 0;
-  const framing = form.elements.framing?.value;
-  if (framing) body.framing = framing;
-  const cropPosition = Number(form.elements.crop_position?.value);
-  if (Number.isFinite(cropPosition)) body.crop_position = cropPosition;
-  body.no_audio = form.elements.no_audio.checked;
+  Object.assign(body, pictureFields(form));
   // "Mostrar resultado da passagem" (LIVESTACK-47): the box is only on the
   // page for a prova with results configured; left out, the orchestrator
   // keeps the job's value (or the prova's default).
@@ -93,7 +132,7 @@ export function setupReviewForm({ form, jobElement, confirmForward = () => true 
   // "Os valores que você tinha digitado: prova Enduro, carro 42." (or nothing).
   function describeValues(body) {
     const parts = [];
-    for (const key of ["prova", "car_number", "passagem", "cut_in_s", "cut_out_s"]) {
+    for (const key of ["prova", "car_number", "passagem", "general_title", "cut_in_s", "cut_out_s"]) {
       if (body[key] !== undefined) parts.push(t(`script.value.${key}`, { value: body[key] }));
     }
     return parts.length ? ` ${t("script.your_values", { values: parts.join(", ") })}` : "";

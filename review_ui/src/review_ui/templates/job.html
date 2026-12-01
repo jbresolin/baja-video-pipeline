@@ -13,7 +13,8 @@
   <a class="back" href="/review/">{{ t("job.back") }}</a>
   <h1>{{ t("job.title", id=job.id|short_id) }} {{ m.state_badge(job.state) }}
     {% if job.low_res %}<span class="badge flag">{{ t("badge.low_res") }}</span>{% endif %}
-    {% if job.vertical %}<span class="badge flag" title="{{ t('badge.vertical.title') }}">{{ t("badge.vertical") }}</span>{% endif %}</h1>
+    {% if job.vertical %}<span class="badge flag" title="{{ t('badge.vertical.title') }}">{{ t("badge.vertical") }}</span>{% endif %}
+    {% if job.general_video %}<span class="badge" title="{{ t('badge.general_video.title') }}">{{ t("badge.general_video") }}</span>{% endif %}</h1>
   {# Side by side: when it was filmed and how sure that is (LIVESTACK-45),
      when the bot received it, and who sent it (LIVESTACK-49). #}
   <div class="job-origin hint">
@@ -133,6 +134,25 @@
         <p class="cut-length">{{ t("job.cut_length") }} <span id="cut-length">—</span></p>
       </div>
 
+      {# "Vídeo geral" (LIVESTACK-74): no car and no passagem. Ticked, the
+         car-only parts below ([data-car-only]) are hidden and these fields
+         shown; js/general_video.js keeps that current without a reload. #}
+      <label class="check general-video-toggle"><input type="checkbox" id="general_video" name="general_video"{% if job.general_video %} checked{% endif %}>
+        {{ t("job.general_video") }}</label>
+      <div class="general-fields" id="general-fields"{% if not job.general_video %} hidden{% endif %}>
+        <p class="hint">{{ t("job.general_video.hint") }}</p>
+        <label for="general_title">{{ t("job.general_title") }}</label>
+        <input id="general_title" name="general_title" type="text" maxlength="60"
+               placeholder="{{ t('job.general_title.placeholder') }}" value="{{ job.general_title or '' }}">
+        <p class="hint">{{ t("job.general_title.hint") }}</p>
+        <label for="general_second_line">{{ t("job.general_second_line") }}</label>
+        <input id="general_second_line" name="general_second_line" type="text" maxlength="60"
+               value="{{ job.general_second_line or '' }}">
+        <p class="hint">{{ t("job.general_second_line.hint") }}</p>
+        <label class="check"><input type="checkbox" name="no_lower_third"{% if job.no_lower_third %} checked{% endif %}>
+          {{ t("job.no_lower_third") }}</label>
+      </div>
+
       <label for="prova">{{ t("job.prova") }}</label>
       {# The list is kept on the admin Provas page; ready/reprocess need one of these. #}
       <select id="prova" name="prova">
@@ -142,7 +162,10 @@
         {% endfor %}
       </select>
       {% if not prova_choices %}<p class="hint">{{ t("job.no_provas") }}</p>{% endif %}
+      <p class="hint" id="prova-optional"{% if not job.general_video %} hidden{% endif %}>{{ t("job.prova.optional") }}</p>
 
+      {# A car's video only: car, passagem, team, the result and the clock. #}
+      <div class="car-only" data-car-only{% if job.general_video %} hidden{% endif %}>
       <div class="pair">
         <div>
           <label for="car_number">{{ t("job.car_number") }}</label>
@@ -177,9 +200,13 @@
       <div class="slot" id="pass-clock-slot">
         {%- if clock_box %}{% include "_pass_clock.html" %}{% endif -%}
       </div>
+      </div>
 
       {% include "_render_options.html" %}
 
+      {# A car's video only (LIVESTACK-74): the passagem help, its warnings and
+         the wait for the official result. #}
+      <div class="car-only" data-car-only{% if job.general_video %} hidden{% endif %}>
       {# "Outros vídeos de <prova>, carro <n>": refreshed in place while prova,
          car or passagem change, saved or not (no page reload). #}
       <section class="passagem-help" id="passagem-help" aria-label="{{ t('passagens.label') }}" aria-live="polite"
@@ -201,6 +228,7 @@
         <input type="checkbox" name="wait_for_result" checked{% if not wait_box.shown %} disabled{% endif %}>
         {{ wait_box.label }}</label>
       {% endif %}
+      </div>
       <div class="actions">
         {# Primary first ("Salvar e reprocessar" once a clip exists, LIVESTACK-43). #}
         {% for button in actions %}

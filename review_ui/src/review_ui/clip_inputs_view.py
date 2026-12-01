@@ -150,6 +150,42 @@ def _speed_sentence(clip: RenderSpeed | None, now: RenderSpeed | None) -> str:
     return text("outdated.speed.changed", clip=_speed_text(clip), now=_speed_text(now))
 
 
+# A general video's inputs (LIVESTACK-74): the box, title, second line, "Sem tarja".
+GENERAL_VIDEO_FIELDS = (
+    RenderInputField.GENERAL_VIDEO,
+    RenderInputField.GENERAL_TITLE,
+    RenderInputField.GENERAL_SECOND_LINE,
+    RenderInputField.NO_LOWER_THIRD,
+)
+
+
+def _quoted(value: str | None) -> str:
+    """ "“Entrevista”", or "nenhum" when there is no text."""
+    return text("outdated.no_value") if not value else text("outdated.quoted", value=value)
+
+
+def _general_video_sentence(field: RenderInputField, clip: RenderInputs, now: RenderInputs) -> str:
+    """A general video's lower third changed (LIVESTACK-74)."""
+    if field == RenderInputField.GENERAL_VIDEO:
+        return text(
+            "outdated.general_video.general_now"
+            if now.general_video
+            else "outdated.general_video.car_now"
+        )
+    if field == RenderInputField.NO_LOWER_THIRD:
+        return text(
+            "outdated.no_lower_third.removed_now"
+            if now.no_lower_third
+            else "outdated.no_lower_third.added_now"
+        )
+    # The title or the second line, quoted as typed.
+    return text(
+        f"outdated.{field.value}",
+        clip=_quoted(getattr(clip, field.value)),
+        now=_quoted(getattr(now, field.value)),
+    )
+
+
 def difference_sentence(field: RenderInputField, clip: RenderInputs, now: RenderInputs) -> str:
     """One sentence for one differing input."""
     if field == RenderInputField.CUT:
@@ -181,6 +217,8 @@ def difference_sentence(field: RenderInputField, clip: RenderInputs, now: Render
         return _clock_sentence(clip.pass_clock, now.pass_clock)
     if field == RenderInputField.SPEED:
         return _speed_sentence(clip.pass_speed, now.pass_speed)
+    if field in GENERAL_VIDEO_FIELDS:
+        return _general_video_sentence(field, clip, now)
     if field in (RenderInputField.TEAM_NAME, RenderInputField.SCHOOL_NAME):
         attribute = (
             "overlay_team_name" if field == RenderInputField.TEAM_NAME else "overlay_school_name"

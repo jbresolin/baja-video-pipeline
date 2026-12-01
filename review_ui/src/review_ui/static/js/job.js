@@ -3,6 +3,7 @@
 import { errorMessage, isTyping, localizeTimes, sendJson, showFlash } from "./common.js";
 import { setupClipDownloads } from "./clip_review.js";
 import { setupClockLate } from "./clock_late.js";
+import { isGeneralVideo, setupGeneralVideo } from "./general_video.js";
 import { setupOverlayPreview } from "./overlay_preview.js";
 import { setupPassBlocks } from "./pass_blocks.js";
 import { setupPlayer } from "./player.js";
@@ -24,6 +25,8 @@ const form = document.getElementById("review-form");
 const video = document.getElementById("player");
 const player = setupPlayer({ video, form, jobElement });
 const passagemHelp = setupPassagemHelp({ form });
+// "Vídeo geral" (LIVESTACK-74): the title's fields instead of the car's.
+setupGeneralVideo({ form });
 setupRenderOptions({ form, video });
 // "Resultado da passagem" and "Cronômetro" follow prova, car and passagem (LIVESTACK-53).
 setupPassBlocks({ form });
@@ -40,7 +43,8 @@ setupPresence({ form, jobElement });
 const review = setupReviewForm({
   form,
   jobElement,
-  confirmForward: () => passagemHelp.confirmForward(),
+  // A general video has no passagem, so no passagem warning to confirm.
+  confirmForward: () => isGeneralVideo(form) || passagemHelp.confirmForward(),
 });
 
 document.addEventListener("keydown", (event) => {

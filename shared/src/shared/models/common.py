@@ -37,6 +37,12 @@ CropPosition = Annotated[float, Field(ge=0, le=1)]
 # a newer worker may declare one an older orchestrator does not know.
 RenderFeatureName = Annotated[str, Field(pattern=r"^[a-z0-9_]{1,40}$")]
 
+# A general video's title or second line (LIVESTACK-74, "Vídeo geral"), as
+# typed on the job page: "Entrevista · Diretor de prova". One pill of the
+# lower third each; 60 characters fit at the pills' full size or a step smaller.
+GENERAL_TEXT_MAX_LENGTH = 60
+GeneralText = Annotated[str, Field(max_length=GENERAL_TEXT_MAX_LENGTH)]
+
 # The official result of a passagem as the overlay draws it ("66 s · 4 cones
 # → 86 s", LIVESTACK-47). Penalty names come from the admin's configuration,
 # so a long line is possible; the overlay shrinks or cuts what does not fit.

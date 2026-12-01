@@ -8,6 +8,7 @@ from orchestrator.domain import clip_archive
 from orchestrator.domain.archive_rules import offer_archive_clip
 from orchestrator.domain.discard import discard_grace_is_over
 from orchestrator.domain.fleet_snapshot import FleetSnapshot, accepts_new_raws, is_paused
+from orchestrator.domain.general_video import remember_promised_clip_path
 from orchestrator.domain.job_view import require_job_row
 from orchestrator.domain.leases import renew_lease, require_active_lease, sweep_expired_leases
 from orchestrator.domain.render_features import store_render_features
@@ -265,6 +266,7 @@ def claim_task(
             # Claiming again (e.g. the first answer was lost) renews the same lease.
             if kind == TaskKind.PROCESS:
                 remember_claimed_inputs(connection, job_id, decision.task, now)
+                remember_promised_clip_path(connection, job_id, decision.task, now)
             return ClaimResponse(
                 lease=renew_lease(connection, existing[0], now), task=decision.task
             )
@@ -286,6 +288,8 @@ def claim_task(
             leases_repo.add_assigned_holder(connection, job_id, worker_id, now)
         if kind == TaskKind.PROCESS:
             remember_claimed_inputs(connection, job_id, decision.task, now)
+            # A general video's studio name (LIVESTACK-74), so no other clip gets it.
+            remember_promised_clip_path(connection, job_id, decision.task, now)
             # Whether this render will bring a preview (LIVESTACK-52).
             jobs_repo.set_preview_wanted(
                 connection, job_id, decision.task.preview_upload_url is not None

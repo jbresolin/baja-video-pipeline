@@ -26,15 +26,19 @@ exactly like an edited cut. Reprocessing stays the reviewer's decision.
 The running clock (LIVESTACK-48) likewise: its largada, its official time
 (from the latest fetch) and its decimals. And the top speed under it
 (LIVESTACK-67): its mark and the official speed as written, with its unit.
+A general video (LIVESTACK-74) adds four: the "Vídeo geral" box, its title
+and second line, and "Sem tarja".
 """
 
 import sqlite3
 from datetime import datetime
 
 from orchestrator.domain.clip_names import NameStyles, clip_names_for_job, name_styles
+from orchestrator.domain.general_video import is_general_video
 from orchestrator.domain.pass_clock import clock_for_render
 from orchestrator.domain.pass_results import pass_text_for_render
 from orchestrator.domain.pass_speed import speed_for_render
+from orchestrator.domain.render_inputs_changes import changed_inputs
 from orchestrator.repositories import clips as clips_repo
 from orchestrator.repositories import jobs as jobs_repo
 from shared.framing import effective_framing
@@ -44,17 +48,10 @@ from shared.models import (
     JobState,
     ProcessTask,
     RenderClock,
-    RenderInputField,
     RenderInputs,
     RenderInputsReport,
     RenderSpeed,
 )
-
-# Cuts are floats typed in a form; anything closer than half a millisecond
-# is the same cut (a frame is 33 ms).
-SAME_CUT_TOLERANCE_S = 0.0005
-# The crop band's place comes from a slider; half a percent is the same place.
-SAME_CROP_TOLERANCE = 0.005
 
 
 def picture_inputs(
@@ -116,6 +113,10 @@ def inputs_from_task(task: ProcessTask, styles: NameStyles, job_row: sqlite3.Row
         pass_result_text=task.pass_result_text,
         pass_clock=task.pass_clock,
         pass_speed=task.pass_speed,
+        general_video=task.general_video,
+        general_title=task.general_title,
+        general_second_line=task.general_second_line,
+        no_lower_third=task.no_lower_third,
         reported_by_worker=False,
     )
 
@@ -169,6 +170,10 @@ def inputs_from_report(
         pass_speed=(
             None if report.pass_speed is None else RenderSpeed(**report.pass_speed.model_dump())
         ),
+        general_video=report.general_video,
+        general_title=report.general_title,
+        general_second_line=report.general_second_line,
+        no_lower_third=report.no_lower_third,
         reported_by_worker=True,
     )
 
@@ -220,98 +225,24 @@ def inputs_now(
         pass_result_text=pass_text_for_render(connection, job_row),
         pass_clock=clock_for_render(connection, job_row),
         pass_speed=speed_for_render(connection, job_row),
+        **general_inputs_now(job_row),
     )
 
 
-def _same_cut(first: float | None, second: float | None) -> bool:
-    if first is None or second is None:
-        return first is second
-    return abs(first - second) <= SAME_CUT_TOLERANCE_S
+def general_inputs_now(job_row: sqlite3.Row) -> dict:
+    """The general video's inputs as a render would use them now (LIVESTACK-74).
 
-
-def changed_inputs(clip: RenderInputs, now: RenderInputs) -> list[RenderInputField]:
-    """Every input that would make a new render look different, in a fixed order.
-
-    The name choices themselves are not compared, only the names they give:
-    switching "short" to "full" for a team whose two names are equal
-    changes nothing on screen, so the clip is not out of date.
+    The title, second line and "Sem tarja" count only while the job is a
+    general video: they stay stored when the box is unticked, but a car's
+    clip draws none of them (the process task carries none either).
     """
-    changed = []
-    same_cut = _same_cut(clip.cut_in_s, now.cut_in_s) and _same_cut(clip.cut_out_s, now.cut_out_s)
-    if not same_cut:
-        changed.append(RenderInputField.CUT)
-    plain_fields = [
-        (RenderInputField.PROVA, clip.prova, now.prova),
-        (RenderInputField.CAR_NUMBER, clip.car_number, now.car_number),
-        (RenderInputField.PASSAGEM, clip.passagem, now.passagem),
-        (RenderInputField.SHOW_PASS, clip.show_pass, now.show_pass),
-        (RenderInputField.TEAM_NAME, clip.overlay_team_name, now.overlay_team_name),
-        (RenderInputField.SCHOOL_NAME, clip.overlay_school_name, now.overlay_school_name),
-        (RenderInputField.RAW, clip.raw_sha256, now.raw_sha256),
-    ]
-    for field, clip_value, now_value in plain_fields:
-        if clip_value != now_value:
-            changed.append(field)
-    # Render options (LIVESTACK-50). Inputs recorded before them have
-    # rotation and no_audio None: what was rendered then, 0 and False.
-    if (clip.rotation or 0) != (now.rotation or 0):
-        changed.append(RenderInputField.ROTATION)
-    if not _same_framing(clip, now):
-        changed.append(RenderInputField.FRAMING)
-    if bool(clip.no_audio) != bool(now.no_audio):
-        changed.append(RenderInputField.AUDIO)
-    # The result line (LIVESTACK-47); None on both sides = no pill either way.
-    if clip.pass_result_text != now.pass_result_text:
-        changed.append(RenderInputField.PASS_RESULT)
-    # The running clock (LIVESTACK-48); None on both sides = no clock either way.
-    if not _same_clock(clip.pass_clock, now.pass_clock):
-        changed.append(RenderInputField.CLOCK)
-    # The top speed under it (LIVESTACK-67); None on both sides = no speed pill.
-    if not _same_speed(clip.pass_speed, now.pass_speed):
-        changed.append(RenderInputField.SPEED)
-    return changed
-
-
-def _same_clock(clip: RenderClock | None, now: RenderClock | None) -> bool:
-    """Same official time, decimals and unit, and the largada at (nearly) the same moment.
-
-    A clip recorded before the unit existed (2.10.0, LIVESTACK-53) has none
-    (None): the bigger clock with its unit is a new look, like a theme
-    change, not a change of the review, so it never flags those clips.
-    """
-    if clip is None or now is None:
-        return clip is now
-    same_unit = clip.unit is None or clip.unit == now.unit
-    return (
-        clip.official_units == now.official_units
-        and clip.decimals == now.decimals
-        and same_unit
-        and _same_cut(clip.largada_s, now.largada_s)
-    )
-
-
-def _same_speed(clip: RenderSpeed | None, now: RenderSpeed | None) -> bool:
-    """Same speed as written, same unit, and the speed mark at (nearly) the same moment.
-
-    The text is compared, not the number: the pill shows the text, so a
-    correction that rounds to the same "37,2" changes nothing on screen.
-    """
-    if clip is None or now is None:
-        return clip is now
-    return (
-        clip.text == now.text
-        and clip.unit == now.unit
-        and _same_cut(clip.speed_mark_s, now.speed_mark_s)
-    )
-
-
-def _same_framing(clip: RenderInputs, now: RenderInputs) -> bool:
-    """Same framing as it shows, and for "crop" the band in (nearly) the same place."""
-    if clip.framing != now.framing:
-        return False
-    if clip.framing != Framing.CROP:
-        return True
-    return abs((clip.crop_position or 0.5) - (now.crop_position or 0.5)) <= SAME_CROP_TOLERANCE
+    general = is_general_video(job_row)
+    return {
+        "general_video": general,
+        "general_title": job_row["general_title"] if general else None,
+        "general_second_line": job_row["general_second_line"] if general else None,
+        "no_lower_third": general and bool(job_row["no_lower_third"]),
+    }
 
 
 def compare_newest_clip(

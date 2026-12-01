@@ -115,8 +115,11 @@ def pass_speed_for_job(
 
     `job_row` is a jobs row, or a dict of its columns (the pass preview puts
     unsaved values in). `clock` is Job.pass_clock for the same job when the
-    caller has it already; otherwise it is worked out here.
+    caller has it already; otherwise it is worked out here. A general
+    video (LIVESTACK-74) never has a speed: "not configured" for it.
     """
+    if job_row["general_video"]:
+        return PassSpeed(problem=PassResultProblem.NOT_CONFIGURED)
     config = current_config(connection)
     prova_config = config.for_prova(api_prova_id(connection, job_row["prova"]))
     if prova_config is None or prova_config.speed is None:

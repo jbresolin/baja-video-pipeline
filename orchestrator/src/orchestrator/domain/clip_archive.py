@@ -18,6 +18,7 @@ from datetime import datetime
 from orchestrator.context import OrchestratorContext
 from orchestrator.db.database import from_db_time
 from orchestrator.domain import provas_catalog
+from orchestrator.domain.general_video import general_clip_path_for, is_general_video
 from orchestrator.domain.job_view import require_job_row
 from orchestrator.domain.leases import require_active_lease, sweep_expired_leases
 from orchestrator.domain.render_inputs import inputs_json_for_clip
@@ -88,8 +89,12 @@ def next_clip_relative_path(connection: sqlite3.Connection, job_row: sqlite3.Row
     The first rendering gets the plain name ("enduro/42/enduro-042-p3.mp4");
     a reprocess gets its version name ("…-p3-v2.mp4", LIVESTACK-43), so the
     clip on air is never written over: the studio puts the new version
-    beside it and at the top of latest.m3u.
+    beside it and at the top of latest.m3u. A general video (LIVESTACK-74)
+    gets "geral/<YYYYMMDD-HHMM>-<title>.mp4", or the first free "-vN"
+    name: every version, and every other general video, has its own.
     """
+    if is_general_video(job_row):
+        return general_clip_path_for(connection, job_row)
     first_name = clip_relative_path_in_folder(
         provas_catalog.clip_folder_for(connection, job_row["prova"]),
         job_row["car_number"],

@@ -179,11 +179,14 @@ class ManifestEntry(ReadByClients):
     """Read by clients: unknown fields are ignored."""
 
     job_id: str
-    prova: str
-    car_number: CarNumber
+    # None for a general video (LIVESTACK-74): no car and no passagem, and
+    # the prova only when one was chosen.
+    prova: str | None
+    car_number: CarNumber | None
     team_name: str | None
-    passagem: PassNumber
-    # Relative to the clip root on the studio box: "<prova>/<car>/<passagem>.mp4".
+    passagem: PassNumber | None
+    # Relative to the clip root on the studio box:
+    # "<prova>/<car>/<prova>-<car>-p<passagem>.mp4", or "geral/<…>.mp4".
     relative_path: str
     sha256: Sha256Hex
     size_bytes: ByteCount
@@ -206,6 +209,10 @@ class ManifestEntry(ReadByClients):
     # This clip's preview, or why there is none (LIVESTACK-52): the clips
     # page's "Ver clipe". None from an orchestrator older than 2.11.0.
     preview: ClipPreview | None = None
+    # A general video (LIVESTACK-74): the clips page shows its title
+    # instead of a car, a team and a passagem.
+    general_video: bool = False
+    general_title: str | None = None
 
 
 class ManifestResponse(ReadByClients):
