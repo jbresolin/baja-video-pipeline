@@ -10,6 +10,8 @@ Settings page's "Testar" all ask build_pass_text(), so they always agree.
     car 26, passagem 1 (a clean run)               → "59 s"
     car 1, passagem 2 of a Suspensão with an extra → "37,81 s · 8 obstáculos"
                                                       (or "· 1 obstáculo", names by count)
+    car 14, attempt 1 at a Suspensão obstacle      → "Passou · 1 cone"
+                                                      (a `verdict` result, LIVESTACK-73)
 
 The time, then its penalties by their configured names, then "→" and the
 corrected value when it differs from the time (as shown, i.e. after
@@ -17,13 +19,24 @@ rounding to the configured decimals), then each `extra` column's value
 for the same run. An extra with no value for the run is left out; the
 time alone is still the result. Numbers are written the Brazilian way
 (decimal comma), with exactly the configured decimals.
+
+A `verdict` result (LIVESTACK-73) starts with the run's word as
+configured and its count instead of the time ("Passou · 1 cone"; read by
+pass_verdict.py), then the `extra` columns as above. It has no unit,
+penalties or corrected value (the configuration refuses them).
 """
 
 import logging
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
 
-from orchestrator.domain.pass_results_config import ExtraSpec, PenaltyNames, ProvaPassConfig
+from orchestrator.domain.pass_results_config import (
+    ExtraSpec,
+    PenaltyNames,
+    ProvaPassConfig,
+    VerdictSpec,
+)
+from orchestrator.domain.pass_verdict import read_verdict
 from orchestrator.domain.results_table import (
     ResultsTable,
     RunNumber,
@@ -110,6 +123,12 @@ def build_pass_text(
     lookup = find_run(table, config.runs, spec.column, car_number, passagem)
     if lookup.cell is None:
         return PassText(problem=lookup.problem, detail=lookup.detail)
+    if spec.verdict is not None:
+        start = _verdict_start(lookup.cell.raw, spec.verdict)
+        if start.text is None:
+            return start
+        text = start.text + _extras_text(table, config, car_number, passagem)
+        return PassText(text=_shortened(text))
     time = run_number(lookup.cell.raw)
     if time.value is None:
         return PassText(problem=time.problem, detail=time.detail)
@@ -137,13 +156,37 @@ def build_pass_text(
             shown_corrected = format_number(corrected.value, spec.decimals)
             if shown_corrected != shown_time:
                 text += CORRECTED_ARROW + with_unit(shown_corrected, spec.unit)
-    for extra in spec.extra:
+    text += _extras_text(table, config, car_number, passagem)
+    return PassText(text=_shortened(text), unknown_penalties=tuple(unknown))
+
+
+def _verdict_start(raw, verdict: VerdictSpec) -> PassText:
+    """A verdict result's start, "Passou · 1 cone", or why there is none (LIVESTACK-73)."""
+    words = read_verdict(raw, verdict)
+    if words.shown is None:
+        return PassText(problem=words.problem, detail=words.detail)
+    if words.count_words is None:
+        return PassText(text=words.shown)
+    return PassText(text=words.shown + PART_SEPARATOR + words.count_words)
+
+
+def _extras_text(
+    table: ResultsTable, config: ProvaPassConfig, car_number: int, passagem: int
+) -> str:
+    """ "· <value> <unit>" for each `extra` column with a value for the run; "" for none."""
+    text = ""
+    for extra in config.result.extra:
         value = run_value(table, config, extra.column, car_number, passagem)
         if value.value is not None:
             text += PART_SEPARATOR + extra_text(value.value, extra)
+    return text
+
+
+def _shortened(text: str) -> str:
+    """The line cut to MAX_TEXT_LENGTH, ending in "…" when it was cut."""
     if len(text) > MAX_TEXT_LENGTH:
-        text = text[: MAX_TEXT_LENGTH - 1].rstrip() + ELLIPSIS
-    return PassText(text=text, unknown_penalties=tuple(unknown))
+        return text[: MAX_TEXT_LENGTH - 1].rstrip() + ELLIPSIS
+    return text
 
 
 def _log_unknown_kind(kind: str, prova_id: str) -> None:

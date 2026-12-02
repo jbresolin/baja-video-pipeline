@@ -1959,6 +1959,97 @@ bump, no migration**.
   the real orchestrator); real AVF footage with the speed 3 s before the
   end.
 
+## 43. Suspensão: passed / not passed and cones (LIVESTACK-73, 2026-12-01)
+
+João wanted a result line on Suspensão videos (brief "18 — Suspensão
+result line: passed / not passed and cones"). Suspensão is three obstacle
+provas, ST1, ST2 and ST3 ("Suspensão 1/2/3"), sharing one results table,
+`<event>_SUS`. Each obstacle has a list column, "Passou Obstáculo 1/2/3",
+one value per attempt (attempt n = passagem n, the `list_columns` way):
+`"SIM (1 )"` passed touching 1 cone, `"NÃO (0 )"` not passed, null not
+run yet. The line had to start with a number, so these were
+`not_a_number`. Contract 2.16.0; orchestrator and review UI only, **no
+worker change, no installer bump, no migration, no new render feature**.
+The table's tie-break prova PRS and its "Passagens" and "Pontos" columns
+are not used.
+
+* **Configuration** (`orchestrator/domain/pass_results_config_verdict.py`).
+  A `result` block may have `verdict`, word → text shown, and `count`,
+  names by count for the number in brackets:
+
+  ```jsonc
+  "ST1": {
+    "resultado": "SUS",
+    "show_by_default": true,
+    "result": {
+      "column": "Passou Obstáculo 1",
+      "verdict": {"SIM": "Passou", "NÃO": "Não passou"},
+      "count": {"one": "cone", "other": "cones"}   // optional
+    }
+  }
+  ```
+
+  Refused with a `problem` the Settings page writes in pt-BR:
+  `not_with_verdict` (`refused_key`) for `unit`, `decimals`, `penalties`
+  or `corrected_column` in the same block, and for a `clock` block in the
+  prova (a word has no time to stop a clock on), **even when they hold
+  their default value**: a key there would say something the line will
+  not do; `count_needs_verdict`; `empty_verdict` (a map of only `_`
+  comments is empty too); `same_verdict_word` (`word`) when two words are
+  the same once compared as below, since the second could never be used.
+  The shown texts and the words: text, not empty, at most 60 characters.
+  `extra` columns stay allowed and follow the verdict as they follow a
+  time ("Passou · 1 cone · 8 passagens").
+* **The text** (`orchestrator/domain/pass_verdict.py`, called by
+  `pass_text.build_pass_text`, so the job page, "Testar", the render task,
+  the hold (§38) and the outdated flag (§25) all agree). The value's
+  spaces are collapsed, then it is read as a word (anything without
+  brackets, so "NÃO PASSOU" is one word) and an optional bracketed part.
+  The word's text, then `·` and the count with its name; zero, no brackets
+  or no `count` leave the word alone: `"SIM (0 )"` → "Passou", `"SIM (1 )"`
+  → "Passou · 1 cone", `"NÃO (2 )"` → "Não passou · 2 cones".
+  **Words match ignoring case, accents and surrounding or repeated
+  spaces** (`verdict_word_key`: Unicode NFKD with the accents dropped,
+  casefold): "Nao", "não " and "NÃO" are one word.
+* **No result yet**: null and the texts that mean it for a time (`"-"`,
+  `"---"`, empty, `"SPOILERS"`, `"?"`, through the shared
+  `results_table.means_no_result`) are `no_result_yet`, so a held render
+  waits for the attempt and the clip is flagged when it arrives.
+* **`not_a_verdict`** (new `PassResultProblem` value): a word not in the
+  map, brackets that do not hold one whole number (`"SIM (x )"`, `"SIM (1
+  /2 )"`), text after the brackets, or a raw list/object. Never shown,
+  never a crash. The pt-BR sentence is fixed ("…não é uma das palavras
+  configuradas para esta prova (verdict)…"); **the word found is in the
+  English `problem_detail`** ("the word 'TALVEZ' is not in the verdict map
+  (value 'TALVEZ (1 )')"), which the job page and "Testar" already show
+  beside it, marked as English. The brackets are checked even without
+  `count`: an unexpected shape is reported rather than half shown.
+* **The worker** draws the line as text, as any other: the result pill
+  splits "Não passou · 2 cones" into the words, a muted "·" and "2 CONES",
+  all full size (only a part *starting with a number* right at the start
+  or after "→" is read as a time with a smaller unit), and Bebas Neue has
+  every character (`tests/worker/test_overlay_verdict_line.py`, no worker
+  code changed). The task needs `pass_result` and `clock_top_right`, as
+  any result line: 0.7.0 workers and newer render it.
+* **Code**: `PenaltyNames` (names by count) moved to
+  `pass_results_config_values.py` with `checked_names_by_count`, shared by
+  penalties, extra units and `count`; it is still importable from
+  `pass_results_config`. The 422 detail is `refused_key`, not `key`: the
+  review UI fills sentences with `markup(key, **values)`, where `key` is
+  taken.
+* **Data**: `tests/fixtures/results_api/26SU_SUS.json` holds the brief's
+  real attempt values (cars 14, 11 and 1) with invented team names and
+  made-up "Passagens"/"Pontos" (its README says what is derived).
+* **Deployment: VPS only**, orchestrator and review UI together (a review
+  UI before this one cannot read `not_a_verdict` in `Job.pass_result`).
+  Workers are unchanged. An orchestrator before 2.16.0 refuses `verdict`
+  and `count` (`unknown_key`), so paste the ST1–ST3 configuration after
+  the update.
+* **Not checked**: a whole real API answer of the SU table (only the
+  brief's values were seen; whether the API ever writes the word without
+  brackets, or with other text, is not known: both are handled); a
+  rendered clip with the line.
+
 ## 44. General videos: no team or passagem (LIVESTACK-74, 2026-12-01)
 
 During the event João had videos about no one car: interviews with staff,

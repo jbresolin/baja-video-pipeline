@@ -125,7 +125,13 @@ from tools.openapi_contract import (
 # passagem may be null), RenderInputField gains them too.
 # ManifestEntry.prova, car_number and passagem may be null. Deploy the VPS
 # first; general videos wait for a 0.9.0 PC until the PCs are updated.
-CONTRACT_VERSION = "2.15.0"
+# 2.16.0: Suspensão's passed / not passed line (LIVESTACK-73, design §43).
+# PassResultProblem gains `not_a_verdict`; the configuration's `result`
+# block may have `verdict` and `count` (problems `not_with_verdict` with
+# `refused_key`, `count_needs_verdict`, `empty_verdict`, `same_verdict_word`
+# with `word`). The line is still ProcessTask.pass_result_text: the render
+# task, the render feature and the worker are unchanged; VPS only.
+CONTRACT_VERSION = "2.16.0"
 
 DESCRIPTION = """\
 Orchestrator API of the Baja video pipeline v2. Generated from

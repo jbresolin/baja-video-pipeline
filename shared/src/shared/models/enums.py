@@ -394,3 +394,7 @@ class PassResultProblem(StrEnum):
     NO_RESULT_YET = "no_result_yet"
     # The value is text that is not a number (e.g. "DNF"); never shown.
     NOT_A_NUMBER = "not_a_number"
+    # A verdict result (LIVESTACK-73) whose value does not start with a
+    # configured word ("TALVEZ (1 )"), or whose brackets do not hold one
+    # whole number; never shown. The detail quotes what was found.
+    NOT_A_VERDICT = "not_a_verdict"

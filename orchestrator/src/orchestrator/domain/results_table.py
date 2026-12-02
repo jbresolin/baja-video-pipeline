@@ -156,6 +156,15 @@ def _no_such_run(found: int) -> Lookup:
     return Lookup(problem=PassResultProblem.NO_SUCH_RUN, detail=f"{found} run(s) in the table")
 
 
+def means_no_result(text: str) -> bool:
+    """A run's text that means "nothing to show yet": "", "SPOILERS", "?", or dashes.
+
+    `text` has its spaces already collapsed. Shared by numbers and verdicts
+    (LIVESTACK-73), so both wait for the same things.
+    """
+    return text.upper() in NO_RESULT_TEXTS or DASHES.match(text) is not None
+
+
 def run_number(raw: Any) -> RunNumber:
     """A run's raw value as a number: 59, "66 (4 )" → 66, "66,5" → 66.5; else why not."""
     if raw is None:
@@ -165,7 +174,7 @@ def run_number(raw: Any) -> RunNumber:
     if isinstance(raw, int | float):
         return RunNumber(value=Decimal(str(raw)))
     text = " ".join(str(raw).split())
-    if text.upper() in NO_RESULT_TEXTS or DASHES.match(text):
+    if means_no_result(text):
         return RunNumber(problem=PassResultProblem.NO_RESULT_YET, detail=repr(text))
     match = NUMBER_TEXT.match(text)
     if match is None:
