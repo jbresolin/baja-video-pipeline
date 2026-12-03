@@ -106,6 +106,14 @@ function carVideoFields(form, action) {
     if (seconds === null) body.clear_speed_mark = true;
     else body.speed_mark_s = seconds;
   }
+  // The "Resultado" mark (LIVESTACK-75): only in the result block of a prova
+  // whose result appears from it; like the largada, empty removes the mark.
+  const resultMark = form.elements.result_mark_s;
+  if (resultMark) {
+    const seconds = numberOrNull(resultMark.value, parseFloat);
+    if (seconds === null) body.clear_result_mark = true;
+    else body.result_mark_s = seconds;
+  }
   // "Esperar o resultado oficial" (LIVESTACK-62): only with "Pronto" and
   // "Salvar e reprocessar", and only while the box is shown (js/result_wait.js
   // disables a hidden one). Left out, the clip is rendered at once.

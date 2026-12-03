@@ -166,6 +166,26 @@ checked against the vectors' `speed_before_end_cases`); the overlay
 preview draws the speed from there (`player.speedStart()`). "Testar" adds
 "(entra 3 s antes do fim do clipe)".
 
+**The result line from a mark or the clip's end** (LIVESTACK-75, design
+§45). For a prova without a clock whose `result` block has `from_mark`
+(`Job.pass_result.from_mark`), the result block has the **Resultado**
+mark: where the car crosses the line or gets stuck, set like the largada
+("Marcar" or the <kbd>r</kbd> key, rounded down to the millisecond;
+<kbd>-</kbd>/<kbd>=</kbd>; a line on the cut bar in its own colour,
+`#result-mark`; "Limpar"), and, while its field is empty, "Sem marca de
+resultado: o resultado aparece no clipe todo." (`js/player.js` follows the
+field). `js/review_form.js` sends `result_mark_s` (an empty field as
+`clear_result_mark`). With `seconds_before_end` the block has one line
+instead, "Resultado: aparece 3 s antes do fim do clipe.", carries N
+(`data-result-seconds-before-end`) and the line on the cut bar is drawn
+at the form's cut-out minus N (`startBeforeClipEnd`). `player.resultStart()`
+is where the result starts (null = the whole clip, and always for a
+general video), and the overlay preview shows the result from there
+(`resultShownNow` in `js/overlay_preview.js`). Both come with the live
+blocks. "Testar" adds "(aparece 3 s antes do fim do clipe)" or "(aparece
+na marca de resultado)"; a clip whose result now starts elsewhere says "O
+resultado (…) aparece em outro momento: …" (`catalog/result_from_time.py`).
+
 **The blocks follow the form** (LIVESTACK-53). The result and clock
 blocks sit in two slots (`#pass-result-slot`, `#pass-clock-slot`);
 `js/pass_blocks.js` asks `GET /review/api/jobs/{id}/pass-blocks` (which

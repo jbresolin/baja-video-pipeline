@@ -7,13 +7,20 @@ goes. This module turns that into what the job page shows under
 "Mostrar resultado da passagem", and the fetch sentences the Settings
 page shares with it. Plain functions over the API models, so they are
 tested without a server.
+
+When the result appears (LIVESTACK-75), for a prova without a clock: in
+the mark mode the block has a "Resultado" mark (set like the largada:
+"Marcar", the r key, -/=, a line on the cut bar, "Limpar") and, while it
+is empty, "Sem marca de resultado: o resultado aparece no clipe todo.";
+in the end mode one line, "Resultado: aparece 3 s antes do fim do
+clipe.", and the block carries N for the page scripts.
 """
 
 from dataclasses import dataclass
 from datetime import datetime
 
 from review_ui.catalog import text
-from review_ui.formatting import recorded_time_text
+from review_ui.formatting import recorded_time_text, short_number
 from shared.models import PassResult, PassResultFetch, PassResultProblem
 
 # One sentence per reason the job has no result line; a reason this UI does
@@ -41,6 +48,14 @@ class PassResultBox:
     # appears when the clock stops, so the clock block warns when the cut
     # ends before that (LIVESTACK-53, js/clock_late.js).
     has_text: bool = False
+    # LIVESTACK-75, the mark mode: the block offers the "Resultado" mark;
+    # its field's value ("6.200", "" when not marked).
+    from_mark: bool = False
+    mark_value: str = ""
+    # LIVESTACK-75, the end mode: N (put on the block for js/player.js) and
+    # the line that says so; both None otherwise.
+    seconds_before_end: float | None = None
+    before_end_line: str | None = None
 
 
 def problem_sentence(problem: PassResultProblem | None) -> str:
@@ -82,6 +97,11 @@ def pass_result_box(result: PassResult | None, now: datetime) -> PassResultBox |
         detail = result.problem_detail
     fetch = result.fetch
     warning = fetch_warning(fetch, now)
+    before_end_line = None
+    if result.seconds_before_end is not None:
+        before_end_line = text(
+            "pass_result.before_end", seconds=short_number(result.seconds_before_end)
+        )
     return PassResultBox(
         show=result.show,
         status=status,
@@ -89,4 +109,8 @@ def pass_result_box(result: PassResult | None, now: datetime) -> PassResultBox |
         fetch_warning=warning,
         fetch_error=fetch.last_error if warning and fetch is not None else None,
         has_text=result.text is not None,
+        from_mark=result.from_mark,
+        mark_value="" if result.result_mark_s is None else f"{result.result_mark_s:.3f}",
+        seconds_before_end=result.seconds_before_end,
+        before_end_line=before_end_line,
     )

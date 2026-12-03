@@ -2,11 +2,34 @@
    pass-results configuration. `pass_box` is a pass_result_view.PassResultBox:
    the line that will be burned in, or why there is none, and whether the
    results API is failing. js/review_form.js sends show_pass_result only
-   when this checkbox is on the page. #}
+   when this checkbox is on the page.
+   When the result appears (LIVESTACK-75), for a prova without a clock:
+   with `from_mark` the block has the "Resultado" mark, set like the
+   largada (js/player.js: "Marcar", the r key, -/= nudge it, a line on the
+   cut bar in its own colour, "Limpar"; js/review_form.js sends
+   result_mark_s, or clear_result_mark when the field is empty), and
+   #pass-result-no-mark while the field is empty (js/player.js follows
+   it). With `seconds_before_end` one line says so and the block carries N
+   (data-result-seconds-before-end), so js/player.js draws the line on the
+   cut bar at the cut-out minus N and the overlay preview the result from
+   there; no mark field, so the r key marks nothing. #}
 {% import "macros.html" as m with context %}
-<div class="pass-result" id="pass-result"{% if pass_box.has_text %} data-has-text{% endif %}>
+<div class="pass-result" id="pass-result"{% if pass_box.has_text %} data-has-text{% endif %}
+     {%- if pass_box.before_end_line %} data-result-seconds-before-end="{{ pass_box.seconds_before_end }}"{% endif %}>
   <label class="check"><input type="checkbox" name="show_pass_result" {% if pass_box.show %}checked{% endif %}>
     {{ t("pass_result.show") }}</label>
+  {% if pass_box.from_mark %}
+  <div class="cut" data-mark-box="result">
+    <label for="result_mark_s">{{ t("pass_result.mark") }} <span class="unit">{{ t("job.seconds_unit") }}</span></label>
+    <input id="result_mark_s" name="result_mark_s" type="number" step="0.001" min="0" inputmode="decimal"
+           value="{{ pass_box.mark_value }}">
+    <button type="button" data-set-mark="result" title="{{ t('pass_result.set_mark.title') }}">{{ t("job.set_mark") }} <kbd>r</kbd></button>
+    <button type="button" class="subtle" data-clear-result-mark title="{{ t('pass_result.clear_mark.title') }}">{{ t("pass_result.clear_mark") }}</button>
+  </div>
+  <p class="hint" id="pass-result-no-mark"{% if pass_box.mark_value %} hidden{% endif %}>{{ t("pass_result.no_mark") }}</p>
+  {% elif pass_box.before_end_line %}
+  <p class="result-before-end" id="pass-result-before-end">{{ pass_box.before_end_line }}</p>
+  {% endif %}
   <p class="hint" id="pass-result-status">{{ pass_box.status }}
     {%- if pass_box.detail %} {{ m.english(pass_box.detail) }}{% endif %}</p>
   {% if pass_box.fetch_warning %}

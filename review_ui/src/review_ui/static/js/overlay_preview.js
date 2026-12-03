@@ -22,6 +22,10 @@
 //     and only when the clip has a clock (LIVESTACK-67, shownFromMarkAt);
 //     for a prova that shows it N s before the clip's end (LIVESTACK-68)
 //     from the form's cut-out minus N (player.speedStart()).
+//   * without a clock, a result that starts at a moment of the clip
+//     (LIVESTACK-75: the "Resultado" mark, or N s before the form's
+//     cut-out) is drawn from there to the end (player.resultStart(),
+//     shownFromMarkAt), before a save; otherwise on the whole cut.
 //   * a general video (LIVESTACK-74, "Vídeo geral" ticked) shows its title
 //     where the team goes, with no car chip, over its second line (else
 //     the prova), all read live from the form; nothing with "Sem tarja",
@@ -70,6 +74,16 @@ export function resultParts(line) {
   });
   if (parts.length && parts[parts.length - 1].kind !== "words") parts.pop();
   return parts;
+}
+
+// Whether the result pill is on at `now` (raw-video seconds), as in the clip.
+// With a running clock (`clock` = the preview's clock data, null without one)
+// from the clock's freeze (LIVESTACK-53); without one from `resultStart`
+// (LIVESTACK-75: the "Resultado" mark, or N s before the cut-out), or on the
+// whole cut when that is null.
+export function resultShownNow({ now, clock, largada, resultStart }) {
+  if (clock) return resultShownAt(now, largada, clock.official_units, clock.decimals);
+  return resultStart === null || shownFromMarkAt(now, resultStart);
 }
 
 // The name pill's parts: the car number chip and the team, as the clip shows them.
@@ -291,9 +305,12 @@ export function setupOverlayPreview({ video, form, player }) {
       fixClockWidth();
       clock = clockTextAt(now, largada, data.clock.official_units, data.clock.decimals);
     }
-    // With a clock, the result only from its freeze on, as in the clip.
-    const resultNow =
-      !clockOn || resultShownAt(now, largada, data.clock.official_units, data.clock.decimals);
+    const resultNow = resultShownNow({
+      now,
+      clock: clockOn ? data.clock : null,
+      largada,
+      resultStart: player.resultStart(),
+    });
     resultPill.hidden = !(data.result_text && checked("show_pass_result", false) && resultNow);
     clockPill.hidden = clock === null;
     if (clock !== null) clockDigits.textContent = clock;

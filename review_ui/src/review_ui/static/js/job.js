@@ -16,9 +16,9 @@ import { setupReviewForm } from "./review_form.js";
 import { setupSpeedOrder } from "./speed_order.js";
 import { t } from "./text.js";
 
-// Player keys that change the form (cut marks, the largada and the speed
-// mark, and their nudges).
-const MARK_KEYS = new Set(["i", "o", "l", "v", "-", "_", "=", "+"]);
+// Player keys that change the form (cut marks, the largada, the speed mark
+// and the result mark, and their nudges).
+const MARK_KEYS = new Set(["i", "o", "l", "v", "r", "-", "_", "=", "+"]);
 
 const jobElement = document.getElementById("job");
 const form = document.getElementById("review-form");
