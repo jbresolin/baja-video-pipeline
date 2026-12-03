@@ -20,6 +20,7 @@ from orchestrator.counters import TaskCounters
 from orchestrator.db.database import Database
 from orchestrator.domain.app_settings import AdminSettingsStore
 from orchestrator.domain.presence import PresenceBoard
+from orchestrator.domain.results_tables_cache import ResultsTablesCache
 from orchestrator.security import SlidingWindowRateLimiter
 from orchestrator.storage import VpsLayout
 
@@ -60,3 +61,5 @@ class OrchestratorContext:
     task_counters: TaskCounters = field(default_factory=TaskCounters)
     # Who has which job page open (LIVESTACK-51), in memory only.
     presence: PresenceBoard = field(default_factory=PresenceBoard)
+    # The event's results tables for the Settings form (LIVESTACK-77), in memory only.
+    results_tables_cache: ResultsTablesCache = field(default_factory=ResultsTablesCache)

@@ -3,17 +3,21 @@
 POST /admin/enrollment-tokens (issuing a token) is in routes_intake_enrollment.
 """
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Path, Query
 
 from shared.models import (
     AdminArea,
     EnrollmentTokenInfo,
     EnrollmentTokensResponse,
     EventsResponse,
+    PassResultsConfigCheckRequest,
+    PassResultsConfigCheckResponse,
     PassResultsSettings,
     PassResultTestRequest,
     PassResultTestResponse,
     ResultsSyncReport,
+    ResultsTableColumnsResponse,
+    ResultsTablesResponse,
     SettingsResponse,
     UpdatePassResultsConfigRequest,
     UpdateSettingsRequest,
@@ -209,6 +213,63 @@ def test_pass_result(body: PassResultTestRequest) -> PassResultTestResponse:
     and builds the text exactly as a render would, with the car's row as the
     API sent it. `config_text`, when given, is tried instead of the saved
     configuration (422 as for PUT …/config when it is not valid)."""
+    not_implemented()
+
+
+@router.post(
+    "/admin/pass-results/check",
+    tags=["admin"],
+    summary="Check a pass-results configuration without saving it, one problem per part",
+    response_model=PassResultsConfigCheckResponse,
+    dependencies=ADMIN_ONLY,
+    responses=error_responses(400, 401, 403),
+)
+def check_pass_results_config(
+    body: PassResultsConfigCheckRequest,
+) -> PassResultsConfigCheckResponse:
+    """LIVESTACK-77, the Settings form. Runs the check a save runs (PUT
+    …/config) on each part of the document: the top level, `penalties`, then
+    each prova in order. `problems` holds each part's first problem as
+    {`path`, `problem`, `message` (English), `details`} where `details` is
+    exactly what a save's 422 would carry for it; `valid` is true exactly
+    when a save of the same text is accepted, and the problem a save would
+    report is always among `problems`. Nothing is stored."""
+    not_implemented()
+
+
+@router.get(
+    "/admin/pass-results/tables",
+    tags=["admin"],
+    summary="The event's results tables, as the results API lists them",
+    response_model=ResultsTablesResponse,
+    dependencies=ADMIN_ONLY,
+    responses=error_responses(401, 403),
+)
+def list_results_tables() -> ResultsTablesResponse:
+    """LIVESTACK-77. evento.php's `resultados` for the Settings' event: each
+    table's id ("26BR_MAN"), `short_id` (what the configuration's
+    `resultado` holds, "MAN"), name and provas. The API is asked at most
+    once a minute; when it fails, the last good list (or none) comes back
+    with `error`/`error_code`. No event set: an empty answer."""
+    not_implemented()
+
+
+@router.get(
+    "/admin/pass-results/tables/{resultado}",
+    tags=["admin"],
+    summary="One results table's columns (header and kind), fetched now",
+    response_model=ResultsTableColumnsResponse,
+    dependencies=ADMIN_ONLY,
+    responses=error_responses(400, 401, 403),
+)
+def results_table_columns(
+    resultado: str = Path(pattern=r"^[A-Za-z0-9]{1,3}$"),
+) -> ResultsTableColumnsResponse:
+    """LIVESTACK-77. `resultado` is the configuration's short id ("MAN"); the
+    table is "<event>_<resultado>". Fetched like "Testar" does (an answer
+    from the last 5 s is reused) and stored like any fetched table. Without
+    an answer `problem` is `no_event` or `not_fetched`, and `fetch` says how
+    the last try went."""
     not_implemented()
 
 

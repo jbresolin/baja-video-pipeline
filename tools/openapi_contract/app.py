@@ -144,7 +144,13 @@ from tools.openapi_contract import (
 # "result_start". Deploy the VPS first: an older orchestrator refuses a
 # 0.10.0 worker's render-inputs report (it always carries the key); the
 # worker logs it and delivers anyway.
-CONTRACT_VERSION = "2.17.0"
+# 2.18.0: the pass-results form on Settings (LIVESTACK-77, design §46):
+# POST /admin/pass-results/check (PassResultsConfigCheckRequest/Response,
+# PassResultsConfigProblem), GET /admin/pass-results/tables
+# (ResultsTablesResponse, ResultsTableListing) and GET
+# /admin/pass-results/tables/{resultado} (ResultsTableColumnsResponse,
+# ResultsTableColumn). Admin only, nothing stored; workers unchanged.
+CONTRACT_VERSION = "2.18.0"
 
 DESCRIPTION = """\
 Orchestrator API of the Baja video pipeline v2. Generated from

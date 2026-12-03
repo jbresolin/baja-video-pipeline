@@ -1,7 +1,9 @@
 """The Baja platform's public results API: an event's provas and teams.
 
     GET {base}/resultados/evento.php?evt=26BR
-        → {"provas": [{"id", "name", "type", "status"}, ...], ...}
+        → {"provas": [{"id", "name", "type", "status"}, ...],
+           "resultados": [{"id", "name", "provas", ...}, ...], ...}
+          (the results tables are listed for the Settings form, LIVESTACK-77)
     GET {base}/resultados/equipes.php?evt=26BR
         → {"teams": [{"number", "name", "short_name", "school", "school_short", ...}, ...]}
     GET {base}/resultados/resultado.php?evt=26BR&id=26BR_MAN&display=1
@@ -63,6 +65,15 @@ class ApiProva:
     name: str
     type: str | None
     status: str | None
+
+
+@dataclass(frozen=True)
+class ApiResultsTable:
+    """One results table the event lists: "26BR_MAN", its name, the provas it is for."""
+
+    resultado_id: str
+    name: str | None
+    provas: tuple[str, ...]
 
 
 @dataclass(frozen=True)
@@ -170,6 +181,24 @@ class ResultsApiClient:
             if prova_id and name:
                 provas.append(ApiProva(prova_id, name, entry.get("type"), entry.get("status")))
         return provas
+
+    def event_results_tables(self, base_url: str, event_id: str) -> list[ApiResultsTable]:
+        """The event's results tables (evento.php's `resultados`), in the API's order.
+
+        Entries whose id is not a resultado id ("26BR_MAN") are skipped.
+        """
+        body = self._get(base_url, "evento.php", event_id)
+        tables = []
+        for entry in body.get("resultados") or []:
+            if not isinstance(entry, dict):
+                continue
+            resultado_id = clean_name(entry.get("id"))
+            if resultado_id is None or not RESULTADO_ID.match(resultado_id):
+                continue
+            provas = entry.get("provas") if isinstance(entry.get("provas"), list) else []
+            prova_ids = tuple(name for name in (clean_name(item) for item in provas) if name)
+            tables.append(ApiResultsTable(resultado_id, clean_name(entry.get("name")), prova_ids))
+        return tables
 
     def event_teams(self, base_url: str, event_id: str) -> list[ApiTeam]:
         """The event's teams by car number. Entries without a number or name are skipped."""

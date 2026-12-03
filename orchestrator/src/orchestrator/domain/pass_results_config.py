@@ -197,12 +197,26 @@ def parse_config(text: str) -> PassResultsConfig:
     """The configuration in `text`, or ConfigError. Blank text = nothing configured."""
     if not text.strip():
         return EMPTY_CONFIG
+    return parse_config_document(read_json(text))
+
+
+def read_json(text: str) -> Any:
+    """The JSON document in `text`, or ConfigError `not_json` with its line and column."""
     try:
-        document = json.loads(text)
+        return json.loads(text)
     except json.JSONDecodeError as error:
         raise ConfigError(
             [], "not_json", f"not JSON: {error.msg}", line=error.lineno, column=error.colno
         ) from error
+
+
+def parse_config_document(document: Any) -> PassResultsConfig:
+    """The configuration in an already-read JSON document, or ConfigError.
+
+    parse_config() reads the text and calls this; the Settings form's check
+    (pass_results_config_check.py, LIVESTACK-77) calls it on each part of
+    a document, so both give the same answer for the same values.
+    """
     top = checked_object(document, [], allowed={"penalties", "provas"}, required={"provas"})
     penalties = {
         name: checked_names_by_count(value, ["penalties", name])

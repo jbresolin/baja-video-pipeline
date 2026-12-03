@@ -111,6 +111,10 @@ REQUIRED_ENDPOINTS = {
     ("get", "/admin/pass-results"),
     ("put", "/admin/pass-results/config"),
     ("post", "/admin/pass-results/test"),
+    # LIVESTACK-77: the pass-results form (its check, the event's tables, a table's columns).
+    ("post", "/admin/pass-results/check"),
+    ("get", "/admin/pass-results/tables"),
+    ("get", "/admin/pass-results/tables/{resultado}"),
 }
 
 # Routes that must work without an auth header: the health check, /enroll

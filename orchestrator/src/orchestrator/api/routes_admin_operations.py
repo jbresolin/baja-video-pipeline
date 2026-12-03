@@ -1,13 +1,15 @@
 """Routes: admin Enrollment, Workers and Settings pages, and the audit of admin changes."""
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Path, Query
 
 from orchestrator.api.auth import get_context, require_admin
 from orchestrator.context import OrchestratorContext
 from orchestrator.domain import (
     event_log,
     pass_results_admin,
+    pass_results_config_check,
     results_sync,
+    results_tables_listing,
     settings_page,
     workers_admin,
 )
@@ -17,10 +19,14 @@ from shared.models import (
     EnrollmentTokenInfo,
     EnrollmentTokensResponse,
     EventsResponse,
+    PassResultsConfigCheckRequest,
+    PassResultsConfigCheckResponse,
     PassResultsSettings,
     PassResultTestRequest,
     PassResultTestResponse,
     ResultsSyncReport,
+    ResultsTableColumnsResponse,
+    ResultsTablesResponse,
     SettingsResponse,
     UpdatePassResultsConfigRequest,
     UpdateSettingsRequest,
@@ -140,6 +146,46 @@ def test_pass_result(
     body: PassResultTestRequest, context: OrchestratorContext = Depends(get_context)
 ) -> PassResultTestResponse:
     return pass_results_admin.test_pass_result(context, body)
+
+
+# --- The pass-results form on Settings (LIVESTACK-77) ---
+
+
+@router.post(
+    "/admin/pass-results/check",
+    tags=["admin"],
+    response_model=PassResultsConfigCheckResponse,
+    dependencies=[Depends(require_admin)],
+)
+def check_pass_results_config(
+    body: PassResultsConfigCheckRequest,
+) -> PassResultsConfigCheckResponse:
+    return pass_results_config_check.check_response(body.config_text)
+
+
+@router.get(
+    "/admin/pass-results/tables",
+    tags=["admin"],
+    response_model=ResultsTablesResponse,
+    dependencies=[Depends(require_admin)],
+)
+def list_results_tables(
+    context: OrchestratorContext = Depends(get_context),
+) -> ResultsTablesResponse:
+    return results_tables_listing.event_tables(context)
+
+
+@router.get(
+    "/admin/pass-results/tables/{resultado}",
+    tags=["admin"],
+    response_model=ResultsTableColumnsResponse,
+    dependencies=[Depends(require_admin)],
+)
+def results_table_columns(
+    resultado: str = Path(pattern=r"^[A-Za-z0-9]{1,3}$"),
+    context: OrchestratorContext = Depends(get_context),
+) -> ResultsTableColumnsResponse:
+    return results_tables_listing.table_columns(context, resultado)
 
 
 @router.get(
