@@ -14,13 +14,19 @@ face does not have; other words ("CONES") stay full size. The pill is
 sized like a row of the theme's scoreboard (--board-row-height, --size-board),
 so a penalty count stays readable at 1080p, and fits like the other pills:
 shrink to 75 %, then cut with an ellipsis (never ending on a "·" or "→").
+
+When the result starts at a moment of the clip (LIVESTACK-75), the pill
+is saved as a PNG of its own (write_timed_result) for ffmpeg to lay on
+from there (shared.ffmpeg_timed_result).
 """
 
 import re
+from pathlib import Path
 
+from shared.ffmpeg_timed_result import TimedResultOverlay
 from worker import overlay_tokens as theme
 from worker.overlay_arrow import ARROW
-from worker.overlay_draw import PillLayout
+from worker.overlay_draw import PillLayout, PlacedImage
 from worker.overlay_text import UNIT_SIZE_RATIO, TextRun, fit_runs, runs_width
 
 SEPARATOR = "·"
@@ -84,4 +90,22 @@ def layout_result_pill(runs: list[TextRun], max_width: float, scale: float) -> P
     runs, font_px = fit_runs(runs, theme.RESULT_FONT_PX * scale, max_width - 2 * padding, scale)
     return PillLayout(
         2 * padding + runs_width(runs, font_px, scale), height, runs, padding, font_px
+    )
+
+
+def write_timed_result(
+    result: PlacedImage, *, cut_in_s: float, start_s: float, directory: Path, stem: str
+) -> TimedResultOverlay:
+    """Save the result pill's own image (LIVESTACK-75) and say how ffmpeg lays it on.
+
+    `result` is OverlayLayout.result (the pill exactly as the clock's
+    freeze shows it); `start_s` is ProcessTask.pass_result_start_s. Saved
+    as <stem>.result.png, the name the clock's result image has too (a
+    clip never has both), so the process task cleans it up the same way.
+    """
+    directory.mkdir(parents=True, exist_ok=True)
+    path = directory / f"{stem}.result.png"
+    result.image.save(path, format="PNG")
+    return TimedResultOverlay(
+        png=path, position=result.position, cut_in_s=cut_in_s, start_s=start_s
     )

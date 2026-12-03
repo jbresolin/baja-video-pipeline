@@ -28,7 +28,11 @@ sits in the top-right corner, so the result pill has its whole row again.
 With a clock, the result pill is not in this PNG either (LIVESTACK-53):
 the result appears when the clock stops, so it is drawn on an image of its
 own (OverlayLayout.result) that ffmpeg lays on from the freeze frame.
-Without a clock it stays in the PNG, on for the whole clip, as before.
+Without a clock it stays in the PNG, on for the whole clip, as before,
+unless the result starts at a moment of the clip (LIVESTACK-75: from the
+reviewer's "Resultado" mark, or for the last N seconds): then it is on
+that same image of its own, laid on from that moment
+(shared.ffmpeg_timed_result).
 
 The top speed (worker.overlay_speed, LIVESTACK-67, "Aceleração e
 Velocidade") is a pill of its own under the clock, laid on from the speed
@@ -86,6 +90,9 @@ class OverlayText:
     # The passagem's official result, ready to draw (LIVESTACK-47); None or
     # blank = no result pill.
     pass_result: str | None = None
+    # Where the result appears, in raw-video seconds (LIVESTACK-75); None =
+    # on the whole clip. Never sent with a clock.
+    result_start_s: float | None = None
     # The running clock (LIVESTACK-48); None = no clock.
     clock: RenderClock | None = None
     # The top speed under the clock (LIVESTACK-67); None = no speed pill.
@@ -139,8 +146,9 @@ class OverlayLayout:
     still: Image.Image
     # Where the running clock goes; None = no clock.
     clock: ClockLayout | None = None
-    # With a clock, the result pill on its own image, shown from the
-    # clock's freeze (LIVESTACK-53); None = no result, or it is in `still`.
+    # The result pill on its own image: with a clock, shown from the clock's
+    # freeze (LIVESTACK-53); without one, from the result's start
+    # (LIVESTACK-75). None = no result, or it is in `still`.
     result: PlacedImage | None = None
     # Where the top speed goes under the clock (LIVESTACK-67); None = none.
     speed: SpeedLayout | None = None
@@ -182,6 +190,7 @@ def lay_out_overlay(
         result_runs=result_runs(result) if result else [],
         clock=text.clock,
         speed=text.speed,
+        result_from_a_moment=text.result_start_s is not None,
     )
 
 
@@ -253,12 +262,15 @@ def lay_out_lower_third(
     result_runs: list[TextRun] | None = None,
     clock: RenderClock | None = None,
     speed: RenderSpeed | None = None,
+    result_from_a_moment: bool = False,
 ) -> OverlayLayout:
     """render_lower_third, plus the clock's place in the top-right corner.
 
     With a clock, the result pill is drawn on its own image, not on the
-    still one: it appears when the clock stops (LIVESTACK-53). The speed
-    goes under the clock (LIVESTACK-67); without a clock it is left out.
+    still one: it appears when the clock stops (LIVESTACK-53). The same
+    with `result_from_a_moment` (LIVESTACK-75): it appears from the
+    result's start. The speed goes under the clock (LIVESTACK-67); without
+    a clock it is left out.
     """
     scale = frame_height / FINAL_FRAME_HEIGHT
     left = theme.LEFT_PX * scale
@@ -286,7 +298,7 @@ def lay_out_lower_third(
     if result_runs:
         # Under the role pill, one gap below y 940: the pills above never move.
         result_pill = layout_result_pill(result_runs, max_width, scale)
-        if clock:
+        if clock or result_from_a_moment:
             frame_size = (frame_width, frame_height)
             result_image = draw_pill_alone(result_pill, left, row_top, scale, frame_size)
         else:

@@ -5,8 +5,9 @@ and fit the picture into 1920×1080 (LIVESTACK-50: "Girar", and the
 framing for a picture that is not 16:9, shared.framing), draw the overlay
 PNG bottom-left and the running clock over it (LIVESTACK-48, its pill
 and drawtext: shared.ffmpeg_clock) with the top speed under it from its
-mark (LIVESTACK-67, worker.overlay_speed), loudnorm (or no sound at all:
-"Sem áudio"), tone-map HDR. A general video (LIVESTACK-74) has the title's
+mark (LIVESTACK-67, worker.overlay_speed), or, without a clock, the result
+pill from the moment the task says (LIVESTACK-75), loudnorm (or no sound
+at all: "Sem áudio"), tone-map HDR. A general video (LIVESTACK-74) has the title's
 lower third instead of a car's, or none at all ("Sem tarja"). Delivery is
 in worker.tasks.clip_delivery (direct push to the studio, else the outbox).
 
@@ -50,6 +51,7 @@ from worker.failures import TaskFailedError, probe_input
 from worker.leases import ActiveLease, CancelToken, TaskCancelledError
 from worker.overlay import OverlayText, render_overlay
 from worker.overlay_clock import SpeedPill, write_clock_pill
+from worker.overlay_result import write_timed_result
 from worker.overlay_speed import write_speed_pill
 from worker.tasks.clip_delivery import deliver_clip
 from worker.tasks.clip_preview import send_clip_preview
@@ -95,6 +97,8 @@ def render_inputs(task: ProcessTask) -> dict:
         # The result line (LIVESTACK-47): a published or corrected result
         # renders again instead of reusing the clip without it.
         "pass_result_text",
+        # Where it starts (LIVESTACK-75), likewise: a moved mark renders again.
+        "pass_result_start_s",
         # The running clock (LIVESTACK-48), likewise.
         "pass_clock",
         # The top speed under it (LIVESTACK-67), likewise.
@@ -132,6 +136,8 @@ def render_inputs_report(task: ProcessTask, clip_sha256: str) -> RenderInputsRep
         no_audio=task.no_audio,
         # The result line as drawn: None when the clip has no result pill.
         pass_result_text=overlay.result_line(),
+        # Where it started (LIVESTACK-75): None = the whole clip, or no pill.
+        pass_result_start_s=drawn_result_start(task),
         pass_clock=(
             None if task.pass_clock is None else ReportedClock(**task.pass_clock.model_dump())
         ),
@@ -175,12 +181,26 @@ def overlay_text_for(task: ProcessTask) -> OverlayText:
         show_pass=task.show_pass,
         school_short=task.school_short,
         pass_result=task.pass_result_text,
+        result_start_s=drawn_result_start(task),
         clock=task.pass_clock,
         speed=task.pass_speed,
         general_video=task.general_video,
         general_title=task.general_title,
         general_second_line=task.general_second_line,
     )
+
+
+def drawn_result_start(task: ProcessTask) -> float | None:
+    """Where the result pill starts in this render (LIVESTACK-75); None = the whole clip.
+
+    Only for a result line in a clip without a clock: with a clock the
+    result comes in when the clock stops (the orchestrator never sends
+    both), and without a line there is no pill to start.
+    """
+    has_line = bool(task.pass_result_text and task.pass_result_text.strip())
+    if not has_line or task.pass_clock is not None:
+        return None
+    return task.pass_result_start_s
 
 
 def draws_a_lower_third(task: ProcessTask) -> bool:
@@ -242,6 +262,17 @@ def _reuse_or_render(
             layout = render_overlay(overlay_path, overlay, OUTPUT_WIDTH)
             overlay_png = overlay_path
         clock = None
+        timed_result = None
+        result_start_s = drawn_result_start(task)
+        if layout is not None and layout.result is not None and result_start_s is not None:
+            # Without a clock, the result pill from its start (LIVESTACK-75).
+            timed_result = write_timed_result(
+                layout.result,
+                cut_in_s=task.cut_in_s,
+                start_s=result_start_s,
+                directory=overlay_path.parent,
+                stem=task.job_id,
+            )
         if layout is not None and layout.clock is not None and task.pass_clock is not None:
             # The top speed under the clock, from its mark (LIVESTACK-67).
             speed = None
@@ -271,6 +302,7 @@ def _reuse_or_render(
             frame_plan=plan,
             keep_audio=not task.no_audio,
             clock=clock,
+            timed_result=timed_result,
         )
         # Order matters for crash safety: the old sidecar is already gone,
         # so a crash between these two lines leaves a clip without a

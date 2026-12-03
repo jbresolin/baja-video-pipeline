@@ -51,6 +51,8 @@ def test_every_heartbeat_declares_the_render_features(harness):
         "speed",
         # Installer 0.9.0, LIVESTACK-74: general videos (no car, no passagem).
         "general_video",
+        # Installer 0.10.0, LIVESTACK-75: the result from a moment of the clip.
+        "result_from_time",
     ]
     assert sent.render_features == DECLARED_RENDER_FEATURES
 

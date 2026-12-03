@@ -35,4 +35,8 @@ DECLARED_RENDER_FEATURES = [
     # Installer 0.9.0, LIVESTACK-74: general videos, with no car and no
     # passagem: the title's lower third, or none ("Sem tarja").
     RenderFeature.GENERAL_VIDEO.value,
+    # Installer 0.10.0, LIVESTACK-75: the result line from a moment of the
+    # clip (the "Resultado" mark, or the last N seconds), its pill laid on
+    # from there (worker.overlay_result, shared.ffmpeg_timed_result).
+    RenderFeature.RESULT_FROM_TIME.value,
 ]
