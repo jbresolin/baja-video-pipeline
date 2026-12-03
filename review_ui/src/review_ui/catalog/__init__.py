@@ -39,6 +39,7 @@ from review_ui.catalog import (
     render_options,
     result_from_time,
     result_hold,
+    results_configurator,
     scripts,
     senders,
     welcome,
@@ -76,6 +77,7 @@ CATALOG: dict[str, str] = _merge(
     presence.TEXT,
     result_hold.TEXT,
     general_video.TEXT,
+    results_configurator.TEXT,
     scripts.TEXT,
 )
 

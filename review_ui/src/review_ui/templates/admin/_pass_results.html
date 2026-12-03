@@ -1,7 +1,12 @@
 {# Configurações → "Resultados das passagens" (LIVESTACK-47). Its own form,
    so it never sends (or is blocked by) the settings form above. `pass_results`
    is a pass_results_settings_view.PassResultsBlock. Everything from the
-   results API (cells, errors) is shown as escaped text, never as HTML. #}
+   results API (cells, errors) is shown as escaped text, never as HTML.
+   LIVESTACK-77: with scripts on, js/results_configurator.js shows the two
+   views (#pass-results-views) and builds a form per prova in
+   #pass-results-configurator, which writes every change into the JSON box;
+   the box, "Salvar" and "Testar" become "Avançado (JSON)"
+   (#pass-results-json). Without scripts the block is the JSON box, as before. #}
 {% import "macros.html" as m with context %}
 {% set block = pass_results %}
 {% set typed = block.form %}
@@ -11,7 +16,13 @@
   {% if not block.available %}<p class="error-text">{{ t("pass_results.unavailable") }}</p>{% endif %}
   {% if typed.error %}<div class="banner error" role="alert" id="pass-results-error"><p>{{ typed.error }}</p></div>{% endif %}
 
-  <form method="post" action="/review/admin/pass-results" class="pass-results-form">
+  <form method="post" action="/review/admin/pass-results" class="pass-results-form" id="pass-results-form">
+    <div class="view-switch" id="pass-results-views" role="group" aria-label="{{ t('results_configurator.views') }}" hidden>
+      <button type="button" data-view="form" aria-pressed="true">{{ t("results_configurator.view.form") }}</button>
+      <button type="button" data-view="json" aria-pressed="false">{{ t("results_configurator.view.json") }}</button>
+    </div>
+    <div class="configurator" id="pass-results-configurator" data-path="" hidden></div>
+    <div id="pass-results-json">
     <label for="config_text">{{ t("pass_results.config") }}</label>
     <textarea id="config_text" name="config_text" rows="16" spellcheck="false" autocapitalize="off"
               autocomplete="off" maxlength="{{ config_max_length }}">{{ block.config_text }}</textarea>
@@ -39,7 +50,9 @@
         <button type="submit" name="action" value="test">{{ t("pass_results.test") }}</button>
       </div>
     </fieldset>
+    </div>
   </form>
+  <script type="application/json" id="pass-results-configurator-data">{{ (pass_results_configurator | default({"provas": [], "teams": []})) | tojson }}</script>
 
   {% set outcome = typed.outcome %}
   {% if outcome %}

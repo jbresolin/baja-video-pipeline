@@ -6,6 +6,7 @@ The models are split over several files only to keep each file short:
     job.py              Job, Lease, Holder, ClipInfo
     render_inputs.py    what a clip was rendered from, compared with the review
     pass_results.py     official pass results in the overlay (job page, Settings)
+    pass_results_configurator.py  the Settings form for that configuration
     pass_clock.py       the running clock in the overlay
     pass_speed.py       the top speed under the clock (Aceleração e Velocidade)
     worker.py           Worker, WorkerCapabilities, EnrollmentToken
@@ -162,6 +163,15 @@ from shared.models.pass_results import (
     PassResultTestResponse,
     UpdatePassResultsConfigRequest,
 )
+from shared.models.pass_results_configurator import (
+    PassResultsConfigCheckRequest,
+    PassResultsConfigCheckResponse,
+    PassResultsConfigProblem,
+    ResultsTableColumn,
+    ResultsTableColumnsResponse,
+    ResultsTableListing,
+    ResultsTablesResponse,
+)
 from shared.models.pass_speed import PassSpeed, RenderSpeed, ReportedSpeed
 from shared.models.render_inputs import (
     ClipInputsComparison,
@@ -305,6 +315,13 @@ __all__ = [
     "PassResultTestRequest",
     "PassResultTestResponse",
     "UpdatePassResultsConfigRequest",
+    "PassResultsConfigCheckRequest",
+    "PassResultsConfigCheckResponse",
+    "PassResultsConfigProblem",
+    "ResultsTableColumn",
+    "ResultsTableColumnsResponse",
+    "ResultsTableListing",
+    "ResultsTablesResponse",
     "ReorderProvasRequest",
     "ReviewAction",
     "ReviewQueueFilter",

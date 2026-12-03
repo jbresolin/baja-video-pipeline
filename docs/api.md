@@ -690,6 +690,9 @@ the event log with `details: {before, after}`, readable at `GET
 | `GET /admin/pass-results` | → `PassResultsSettings` | the configuration as saved and each configured prova's fetch status; see "Pass results" below |
 | `PUT /admin/pass-results/config` | `UpdatePassResultsConfigRequest` → `PassResultsSettings` | checked first: 422 `validation_error` with `details.path` and `details.problem`, the one in force stays; audit kind `pass_results_config_updated` |
 | `POST /admin/pass-results/test` | `PassResultTestRequest` → `PassResultTestResponse` | "Testar": fetches the table now (reuses one from the last 5 s) and builds the line; `config_text` tries an unsaved configuration |
+| `POST /admin/pass-results/check` | `PassResultsConfigCheckRequest` → `PassResultsConfigCheckResponse` | the save's own check, without saving: the first problem of each part (top level, `penalties`, each prova), each with the 422's `details`; see "The Settings form" below (contract 2.18.0) |
+| `GET /admin/pass-results/tables` | → `ResultsTablesResponse` | the event's results tables (evento.php's `resultados`), asked at most once a minute; a failure keeps the last good list and says `error` (contract 2.18.0) |
+| `GET /admin/pass-results/tables/{resultado}` | → `ResultsTableColumnsResponse` | one table's columns (header, kind), fetched like "Testar" (reuses one from the last 5 s) and stored like any fetched table; `{resultado}` is 1–3 letters or digits, else 400 (contract 2.18.0) |
 | `GET /admin/audit?area=&limit=` | → `EventsResponse` | newest first |
 
 **Worker names** (LIVESTACK-42). `Worker.name` is the **display name**:
@@ -782,6 +785,22 @@ columns are appended as `· <value> <unit>`. Values `"-"`, `"---"`, empty,
 overlay (`problem`: `no_result_yet`, `not_a_number`). An `extra` item's
 `unit` may also be names by count, `{"one": "obstáculo", "other":
 "obstáculos"}` ("one" when the number as shown is exactly 1; LIVESTACK-48).
+
+**The Settings form** (LIVESTACK-77, contract 2.18.0; design §46). The
+review UI edits the configuration with a form per prova; three admin
+routes give it what only the orchestrator knows, and store nothing.
+`POST /admin/pass-results/check` runs `parse_config_document`, the very
+check of `PUT …/config`, on each part of the text: the top level (with an
+empty `provas`), `penalties`, then each prova alone. `problems` holds each
+part's first problem, `{path, problem, message, details}`, `details`
+being exactly the 422's; `valid` is true exactly when a save of the text
+is accepted, and the problem a save reports is always among `problems`.
+`GET /admin/pass-results/tables` lists evento.php's `resultados` for the
+Settings' event (`resultado_id`, `short_id` = what `resultado` holds,
+`name`, `provas`); no event: an empty answer. `GET
+/admin/pass-results/tables/{resultado}` answers `columns`
+(`{header, kind}`, headers that are not text left out), `name`, `provas`
+and `fetch`, or `problem` `no_event` / `not_fetched`.
 
 **Running clock** (LIVESTACK-48, contract 2.8.0; design §33). For a
 prova whose configuration has a `clock` block, the clip shows a clock that
