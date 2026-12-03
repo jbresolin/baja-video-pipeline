@@ -10,7 +10,8 @@
    For "Aceleração e Velocidade" (LIVESTACK-67) `clock_box.speed` adds the
    speed mark, set the same way ("Marcar", the v key, -/=, a second line on
    the cut bar, "Limpar"); js/review_form.js sends speed_mark_s (or
-   clear_speed_mark) and js/speed_order.js shows #pass-speed-early while
+   clear_speed_mark), js/mark_outside_cut.js shows #pass-speed-after-cut
+   while the mark is at or after the end of the cut, and js/speed_order.js shows #pass-speed-early while
    the speed mark is before the largada (a warning, never a block).
    A prova that shows the speed N s before the clip's end (LIVESTACK-68,
    `clock_box.speed.before_end_line`) has no speed mark: one line says so,
@@ -56,6 +57,7 @@
   {% set speed = clock_box.speed %}
   {% if not speed_before_end %}
   <p class="hint warning-text" id="pass-speed-early" hidden>{{ t("pass_speed.before_largada") }}</p>
+  <p class="hint warning-text" id="pass-speed-after-cut" hidden>{{ t("pass_speed.mark_after_cut") }}</p>
   {% endif %}
   <p class="hint" id="pass-speed-status">{{ speed.status }}
     {%- if speed.detail %} {{ m.english(speed.detail) }}{% endif %}</p>

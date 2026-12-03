@@ -13,6 +13,7 @@ import { setupPresence } from "./presence.js";
 import { setupRenderOptions } from "./render_options.js";
 import { setupResultWait } from "./result_wait.js";
 import { setupReviewForm } from "./review_form.js";
+import { setupMarkOutsideCut } from "./mark_outside_cut.js";
 import { setupSpeedOrder } from "./speed_order.js";
 import { t } from "./text.js";
 
@@ -34,6 +35,9 @@ setupPassBlocks({ form });
 setupClockLate({ form });
 // The speed mark before the largada is probably a slip: say so, never block (LIVESTACK-67).
 setupSpeedOrder({ form });
+// A speed or result mark the clip never reaches (or a result mark before the cut): say so (LIVESTACK-75).
+const rawDuration = parseFloat(jobElement?.dataset.duration ?? "");
+setupMarkOutsideCut({ form, duration: Number.isFinite(rawDuration) ? rawDuration : null });
 // "Esperar o resultado oficial" next to "Pronto", while the result or the clock is on (LIVESTACK-62).
 setupResultWait({ form });
 // "Pré-visualizar overlay" (LIVESTACK-48): the overlay and its clock over the proxy.

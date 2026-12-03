@@ -21,6 +21,15 @@ TEXT: dict[str, str] = {
     ),
     # Shown while the mark field is empty (js/player.js follows the field).
     "pass_result.no_mark": "Sem marca de resultado: o resultado aparece no clipe todo.",
+    # The mark outside the cut (js/mark_outside_cut.js; never blocks).
+    "pass_result.mark_after_cut": (
+        "A marca de resultado está no fim do corte ou depois: o clipe sai sem o resultado. "
+        "Mova a marca ou estenda o fim do corte."
+    ),
+    "pass_result.mark_before_cut": (
+        "A marca de resultado está antes do início do corte: o resultado aparece desde o "
+        "primeiro quadro. Confira se marcou o quadro certo."
+    ),
     # The end mode: no mark, one line.
     "pass_result.before_end": "Resultado: aparece {seconds} s antes do fim do clipe.",
     # --- Shortcuts box ---

@@ -9,7 +9,8 @@
    cut bar in its own colour, "Limpar"; js/review_form.js sends
    result_mark_s, or clear_result_mark when the field is empty), and
    #pass-result-no-mark while the field is empty (js/player.js follows
-   it). With `seconds_before_end` one line says so and the block carries N
+   it), and js/mark_outside_cut.js shows #pass-result-after-cut or
+   #pass-result-before-cut while the mark is outside the cut. With `seconds_before_end` one line says so and the block carries N
    (data-result-seconds-before-end), so js/player.js draws the line on the
    cut bar at the cut-out minus N and the overlay preview the result from
    there; no mark field, so the r key marks nothing. #}
@@ -27,6 +28,8 @@
     <button type="button" class="subtle" data-clear-result-mark title="{{ t('pass_result.clear_mark.title') }}">{{ t("pass_result.clear_mark") }}</button>
   </div>
   <p class="hint" id="pass-result-no-mark"{% if pass_box.mark_value %} hidden{% endif %}>{{ t("pass_result.no_mark") }}</p>
+  <p class="hint warning-text" id="pass-result-after-cut" hidden>{{ t("pass_result.mark_after_cut") }}</p>
+  <p class="hint warning-text" id="pass-result-before-cut" hidden>{{ t("pass_result.mark_before_cut") }}</p>
   {% elif pass_box.before_end_line %}
   <p class="result-before-end" id="pass-result-before-end">{{ pass_box.before_end_line }}</p>
   {% endif %}

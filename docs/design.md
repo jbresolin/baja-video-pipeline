@@ -2284,8 +2284,14 @@ installer 0.10.0, migration 0023.
   keys in the configuration (`unknown_key`), so set them after the update.
 * **Out of scope** (brief): hiding the result again before the end, a
   per-video mode, results on general videos; the AVF speed is unchanged.
-* **Not checked**: the mark, the line and the preview in a real browser
-  (the scripts are tested in Node on stand-ins, the pages against the
-  real orchestrator); real Suspensão footage; a mark after the cut-out
-  leaves the clip without its result and nothing warns (as a speed mark
-  there would).
+* **A mark outside the cut is warned, never blocked** (João, on this PR):
+  a result or speed mark at or after the end of the cut is never reached,
+  so the clip would go out without it; a result mark before the start of
+  the cut shows the result from the first frame, giving the outcome away.
+  js/mark_outside_cut.js shows a warning under the mark for each case, from
+  the form's own fields (no cut-out: the video's end). A speed mark before
+  the cut has no warning of its own: it is before the largada too, and
+  "A marca de velocidade está antes da largada" already says so.
+* **Not checked**: the mark, the line, the warnings and the preview in a
+  real browser (the scripts are tested in Node on stand-ins, the pages
+  against the real orchestrator); real Suspensão footage.
