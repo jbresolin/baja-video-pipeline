@@ -1075,8 +1075,13 @@ installer 0.5.0.
   exactly one, so `"66 (4 )"` is text (the icons are gone) and the time is
   read from its leading number (comma or dot). The penalties are only in
   `display`: lines split on `<br />`, each `count<img class='kind'>`,
-  struck-through text dropped. If a cell's display lines do not pair one to
-  one with its runs, no penalties are shown rather than another run's.
+  struck-through text dropped. The display has a line either for every
+  slot (a `---` line for a run not done, 2024) or only for the slots with
+  a value (2026: `raw` keeps `null` for an empty slot, `display` skips
+  it); both are paired (2026-12-03: pairing only the first way dropped
+  every penalty on the 2026 SU pages). A line is used only when its own
+  number is the run's number; otherwise, or when neither shape fits, no
+  penalties are shown rather than another run's.
   Dashes of any length (`"-"`, `"---"`, as in the 2024 Sudeste
   Manobrabilidade), empty, `"SPOILERS"`, `"?"` and any other text are "no
   result" and never reach the overlay.

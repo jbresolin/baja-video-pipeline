@@ -1,0 +1,347 @@
+{
+  "event_id": "26SU",
+  "resultado_id": "26SU_MAN",
+  "name": "Manobrabilidade",
+  "provas": [
+    "MAN"
+  ],
+  "spoilers_active": false,
+  "ranking": {
+    "by": "Pontos",
+    "order": "desc"
+  },
+  "columns": [
+    {
+      "header": "Pos",
+      "kind": "position",
+      "ranking": false
+    },
+    {
+      "header": "#",
+      "kind": "team_number",
+      "ranking": false
+    },
+    {
+      "header": "Equipe",
+      "kind": "team",
+      "ranking": false
+    },
+    {
+      "header": "Tempo",
+      "kind": "list",
+      "ranking": false
+    },
+    {
+      "header": "Tempo Corrigido",
+      "kind": "list",
+      "ranking": false
+    },
+    {
+      "header": "Pontos",
+      "kind": "formula",
+      "ranking": true
+    }
+  ],
+  "rows": [
+    {
+      "position": 1,
+      "team": {
+        "number": 9,
+        "name": "Carcará Baja",
+        "school": "Universidade de Exemplo - Campus Norte",
+        "state": "PR",
+        "disqualified": false
+      },
+      "cells": [
+        {
+          "raw": 1,
+          "display": 1
+        },
+        {
+          "raw": 9,
+          "display": 9
+        },
+        {
+          "raw": "Carcará Baja",
+          "display": "Carcará Baja"
+        },
+        {
+          "raw": [
+            "31.79 (2 )",
+            31.56,
+            31.66,
+            null,
+            null,
+            null
+          ],
+          "display": "31.79 (2<img class='gate'>)<br /> 31.56<br /> 31.66"
+        },
+        {
+          "raw": [
+            51.79,
+            31.56,
+            31.66,
+            null,
+            null,
+            null
+          ],
+          "display": "51.79<br /> <b>31.56</b><br /> 31.66"
+        },
+        {
+          "raw": 35,
+          "display": 35
+        }
+      ]
+    },
+    {
+      "position": 2,
+      "team": {
+        "number": 14,
+        "name": "Equipe Pampa Baja",
+        "school": "Faculdade de Exemplo - Campus Sul",
+        "state": "PR",
+        "disqualified": false
+      },
+      "cells": [
+        {
+          "raw": 2,
+          "display": 2
+        },
+        {
+          "raw": 14,
+          "display": 14
+        },
+        {
+          "raw": "Equipe Pampa Baja",
+          "display": "Equipe Pampa Baja"
+        },
+        {
+          "raw": [
+            34.58,
+            null,
+            "37.5 (4 )",
+            32.27,
+            32.21,
+            "35.32 (1 )"
+          ],
+          "display": "34.58<br /> 37.5 (4<img class='gate'>)<br /> 32.27<br /> 32.21<br /> 35.32 (1<img class='cone'>)"
+        },
+        {
+          "raw": [
+            34.58,
+            null,
+            77.5,
+            32.27,
+            32.21,
+            40.32
+          ],
+          "display": "34.58<br /> 77.5<br /> 32.27<br /> <b>32.21</b><br /> 40.32"
+        },
+        {
+          "raw": 32.69,
+          "display": 32.69
+        }
+      ]
+    },
+    {
+      "position": 3,
+      "team": {
+        "number": 3,
+        "name": "Gralha Off-Road",
+        "school": "Universidade Federal de Exemplo",
+        "state": "RS",
+        "disqualified": false
+      },
+      "cells": [
+        {
+          "raw": 3,
+          "display": 3
+        },
+        {
+          "raw": 3,
+          "display": 3
+        },
+        {
+          "raw": "Gralha Off-Road",
+          "display": "Gralha Off-Road"
+        },
+        {
+          "raw": [
+            35.81,
+            35.85,
+            34.82,
+            null,
+            null,
+            null
+          ],
+          "display": "35.81<br /> 35.85<br /> 34.82"
+        },
+        {
+          "raw": [
+            35.81,
+            35.85,
+            34.82,
+            null,
+            null,
+            null
+          ],
+          "display": "35.81<br /> 35.85<br /> <b>34.82</b>"
+        },
+        {
+          "raw": 23.51,
+          "display": 23.51
+        }
+      ]
+    },
+    {
+      "position": 4,
+      "team": {
+        "number": 7,
+        "name": "Tatu Baja",
+        "school": "Universidade de Exemplo - Campus Leste",
+        "state": "SC",
+        "disqualified": false
+      },
+      "cells": [
+        {
+          "raw": 4,
+          "display": 4
+        },
+        {
+          "raw": 7,
+          "display": 7
+        },
+        {
+          "raw": "Tatu Baja",
+          "display": "Tatu Baja"
+        },
+        {
+          "raw": [
+            null,
+            null,
+            null,
+            "31.16 (4 )",
+            "34.45 (1 )",
+            null
+          ],
+          "display": "31.16 (4<img class='gate'>)<br /> 34.45 (1<img class='cone'>)"
+        },
+        {
+          "raw": [
+            null,
+            null,
+            null,
+            71.16,
+            39.45,
+            null
+          ],
+          "display": "71.16<br /> <b>39.45</b>"
+        },
+        {
+          "raw": 7.17,
+          "display": 7.17
+        }
+      ]
+    },
+    {
+      "position": 5,
+      "team": {
+        "number": 2,
+        "name": "Quero-Quero Baja",
+        "school": "Instituto de Exemplo - Campus Oeste",
+        "state": "SC",
+        "disqualified": false
+      },
+      "cells": [
+        {
+          "raw": 5,
+          "display": 5
+        },
+        {
+          "raw": 2,
+          "display": 2
+        },
+        {
+          "raw": "Quero-Quero Baja",
+          "display": "Quero-Quero Baja"
+        },
+        {
+          "raw": [
+            "45.67 (3 /1 )",
+            41.49,
+            null,
+            null,
+            null,
+            null
+          ],
+          "display": "45.67 (3<img class='cone'>/1<img class='gate'>)<br /> 41.49"
+        },
+        {
+          "raw": [
+            70.67,
+            41.49,
+            null,
+            null,
+            null,
+            null
+          ],
+          "display": "70.67<br /> <b>41.49</b>"
+        },
+        {
+          "raw": 0,
+          "display": 0
+        }
+      ]
+    },
+    {
+      "position": 5,
+      "team": {
+        "number": 11,
+        "name": "Bugio Baja",
+        "school": "Centro Universitário de Exemplo",
+        "state": "SC",
+        "disqualified": false
+      },
+      "cells": [
+        {
+          "raw": 5,
+          "display": 5
+        },
+        {
+          "raw": 11,
+          "display": 11
+        },
+        {
+          "raw": "Bugio Baja",
+          "display": "Bugio Baja"
+        },
+        {
+          "raw": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+          ],
+          "display": ""
+        },
+        {
+          "raw": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+          ],
+          "display": ""
+        },
+        {
+          "raw": 0,
+          "display": 0
+        }
+      ]
+    }
+  ]
+}
