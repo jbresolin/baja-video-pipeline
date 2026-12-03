@@ -26,7 +26,7 @@ button, the attribute and the `f` line in the shortcuts box, in pt-BR.
 
 What they do not cover: a real browser's fullscreen (there is no browser
 test setup); whether Firefox lets the page re-enter fullscreen right after
-leaving the video's (if not, the note is shown; see design §46).
+leaving the video's (if not, the note is shown; see design §47).
 """
 
 import json

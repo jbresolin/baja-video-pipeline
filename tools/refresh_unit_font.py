@@ -4,7 +4,7 @@
 
 Bebas Neue, the overlay's face, has no lowercase letters, so the clock's
 "s" and the speed's "km/h" came out as "S" and "KM/H". João picked Roboto
-Condensed, weight 500, for those units (LIVESTACK-76, design §46); the
+Condensed, weight 500, for those units (LIVESTACK-76, design §47); the
 digits stay Bebas Neue. It does not come from BajaOvrLay, so it is not
 part of tools/refresh_overlay_theme.py: it comes from the npm package
 @fontsource/roboto-condensed (the npm registry is reachable where GitHub
