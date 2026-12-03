@@ -335,6 +335,13 @@ when free:   POST /workers/{id}/next        {accept_kinds: [...]}
   null, which an older worker refuses to read. Without it,
   `waiting_reason` is "waiting for a holder of the raw that can render a
   general video (a worker updated to 0.9.0 or later)".
+  Contract 2.17.0 (LIVESTACK-75, installer 0.10.0) adds `result_from_time`:
+  a task needs it when it carries a `pass_result_text` **and** a
+  `pass_result_start_s` (the result line from a moment of the clip, "The
+  result line from a mark or the clip's end" in §7.1); a result on the
+  whole clip does not. Without it, `waiting_reason` is "waiting for a
+  holder of the raw that can draw the result from a moment of the clip (a
+  worker updated to 0.10.0 or later)".
   Contract 2.11.0 (LIVESTACK-52, installer 0.7.0) adds two names that are
   abilities rather than render options, declared the same way and never
   in `required_render_features`: `clip_preview` (the worker sends a
@@ -347,7 +354,7 @@ when free:   POST /workers/{id}/next        {accept_kinds: [...]}
 | --- | --- | --- | --- |
 | `download_raw` | master (always, see backfill below), one more worker; never studio | GET `download_url` with your bearer (Caddy inbox), or the `fallback_download_urls` (peers, port 8710, no token), with `shared.http_transfer.download_file`; ffprobe it | `POST /jobs/{id}/holder-confirm` |
 | `make_proxy` | a confirmed holder | Probe (`shared.media_probe`), render thumbnail and proxy with `tone_map_hdr=info.is_hdr`; `PUT …/media-info` (when the task has `media_info_upload_url`), `PUT …/thumbnail`, then chunked `POST …/proxy` | completing chunk of `…/proxy` |
-| `process` | a confirmed holder that declared the task's `required_render_features` | Render the clip (`build_final_render_command`, overlay PNG by the worker, `tone_map_hdr`; `rotation`, `framing`, `crop_position` and `no_audio` through `shared.framing.plan_frame`, below; `pass_result_text`, when set, as a third pill under the other two; `pass_clock`, when set, as the running clock top right: its pill from the largada on, the digits by `drawtext` from the frame time, `shared.ffmpeg_clock`; `pass_speed`, when set, as the top speed's pill under the clock from the speed mark on; a general video, `general_video` true, has the title's lower third instead of a car's (no car chip; the small pill is `general_second_line`, else `prova`, else none) and, with `no_lower_third`, no overlay PNG at all). Report what it was rendered from (`PUT …/render-inputs`, below). Deliver as the offer's `delivery` says: `direct` → push to `delivery.studio_url` (§7.2), and on failure fall back to the outbox; `outbox` → chunked `POST …/clip` | studio ACK (direct) or completing chunk of `…/clip` (outbox) |
+| `process` | a confirmed holder that declared the task's `required_render_features` | Render the clip (`build_final_render_command`, overlay PNG by the worker, `tone_map_hdr`; `rotation`, `framing`, `crop_position` and `no_audio` through `shared.framing.plan_frame`, below; `pass_result_text`, when set, as a third pill under the other two; `pass_clock`, when set, as the running clock top right: its pill from the largada on, the digits by `drawtext` from the frame time, `shared.ffmpeg_clock`; `pass_speed`, when set, as the top speed's pill under the clock from the speed mark on; `pass_result_start_s`, when set (never with a clock), the result pill as an image of its own laid on from that raw time to the end instead of in the still PNG, `shared.ffmpeg_timed_result`; a general video, `general_video` true, has the title's lower third instead of a car's (no car chip; the small pill is `general_second_line`, else `prova`, else none) and, with `no_lower_third`, no overlay PNG at all). Report what it was rendered from (`PUT …/render-inputs`, below). Deliver as the offer's `delivery` says: `direct` → push to `delivery.studio_url` (§7.2), and on failure fall back to the outbox; `outbox` → chunked `POST …/clip` | studio ACK (direct) or completing chunk of `…/clip` (outbox) |
 | `deliver` | studio only | GET `download_url` (Caddy outbox) with your bearer, verify SHA-256, store at `clip_relative_path`, rewrite `latest.m3u` | `POST /outbox/{id}/ack` |
 | `upload_original` | a confirmed holder that is online, the master first (LIVESTACK-41 item 15) | A reviewer asked for the original: chunked upload of the held raw to `upload_url` (`POST /jobs/{id}/original-upload`, `Lease-Id`, `Upload-SHA256` = the job's sha256). Offered right after proxies. A failure report never fails the job; that holder is just not asked again for it | completing chunk of `…/original-upload` |
 | `upload_clip` | a PC that has the requested clip and declared `upload_clip` (LIVESTACK-52): the master when it archived (or keeps) that version, else the worker that rendered it (or another keeping it), else the studio, only when it holds no deliver lease and no job is `uploaded` | A reviewer asked for the clip ("Baixar clipe"): find it by `sha256` (kept clips, the archive at `archive_relative_path`, the studio folder under `studio_relative_path` or another version name of that passagem) and upload it, chunked, to `upload_url` (`POST /jobs/{id}/clip-download-upload`, `Lease-Id`, `Upload-SHA256` = `sha256`). Offered right after originals. Not found → `failed` with scope `worker`: the next PC is asked; the job never fails | completing chunk of `…/clip-download-upload` |
@@ -462,6 +469,16 @@ LIVESTACK-68) `speed_mark_s` is the computed start, so moving the cut-out
 lists `cut` and `speed`, and switching the prova between the two ways
 lists `speed` only when the start moves.
 
+The result's start (contract 2.17.0, LIVESTACK-75): the inputs also hold
+`pass_result_start_s` (raw-video seconds; null = the whole clip, also what
+inputs recorded before 2.17.0 mean; the worker's report carries it too).
+While both the clip and now draw a line, a start that moved by more than
+0.5 ms lists `result_start` in `changed`; a start at or before the cut-in
+counts as the whole clip (the pill is on from the first frame either
+way). So moving the "Resultado" mark, moving the cut-out in the "N s
+before the end" mode, or switching the prova's mode flags a clip only
+when the start really moves.
+
 General videos (contract 2.15.0, LIVESTACK-74): the inputs also hold
 `general_video`, `general_title`, `general_second_line` and
 `no_lower_third` (null in inputs recorded before 2.15.0, read as a car's
@@ -479,7 +496,7 @@ every input that differs: `cut` (in and out together, 0.5 ms tolerance),
 `prova`, `car_number`, `passagem`, `show_pass`, `team_name`,
 `school_name` (the texts, so a name choice that draws the same text is no
 difference), `raw`, `rotation`, `framing` (framing and the crop band's
-place, half a percent tolerance), `audio`, `pass_result`, `clock`, `speed`, and for
+place, half a percent tolerance), `audio`, `pass_result`, `result_start`, `clock`, `speed`, and for
 general videos `general_video`, `general_title`, `general_second_line`
 and `no_lower_third` (above). The theme version is recorded, not compared (only
 workers know theirs). `clip_inputs` is null without a clip version, for a
@@ -851,6 +868,31 @@ and a `clock` block are refused (422 `not_with_verdict`, `refused_key`);
 `ProcessTask.pass_result_text` like any other: same render feature, same
 render input, same hold.
 
+**The result line from a mark or the clip's end** (LIVESTACK-75, contract
+2.17.0; design §45). In a prova **without** a `clock` block, the `result`
+block may have `"seconds_before_end": N` (the result is shown for the
+last N seconds of the clip; N as the speed's: more than 0, at most 30,
+decimals allowed, same problems) or `"from_mark": true` (from the
+reviewer's "Resultado" mark); neither = the whole clip, as before. Both
+keys: 422 `not_both` (`refused_key: "from_mark"`, `other_key:
+"seconds_before_end"`); either key next to a `clock` block: 422
+`not_with_clock` (`refused_key`), even `"from_mark": false`. Number and
+verdict results alike. `Job.result_mark_s` is the mark, in raw-video
+seconds (`ReviewUpdate.result_mark_s`, left out = keep,
+`clear_result_mark: true` removes it, 422 past the end, snapped to the end
+within 0.1 s like the others). `PassResult` adds `seconds_before_end`,
+`from_mark`, `result_mark_s` and `result_start_s`: the mark in the mark
+mode (**no mark: null, the whole clip**), `max(cut_in_s, ⌊end − N⌋ms)` in
+the end mode (the speed's rule; no end known: null), null otherwise. The
+stored mark is kept but not used outside the mark mode.
+`ProcessTask.pass_result_start_s` is that start when the task carries a
+line (null = the whole clip), only to workers that declared
+`result_from_time`; the pill is shown from the frame at it (µs(t) ≥
+µs(start), each rounded half up). `PassPreview.pass_result` brings it for
+unsaved values. `PassResultTestResponse` adds `result_seconds_before_end`
+and `result_from_mark`. The hold is unchanged (it waits for the value).
+General videos never have any of it.
+
 **General videos** (LIVESTACK-74, contract 2.15.0; design §44). A video
 about no one car (an interview, several cars on the track).
 `ReviewUpdate.general_video: true` ("Vídeo geral" on the job page) stores
@@ -1168,7 +1210,7 @@ missing `cut_in_s` is stored as 0 and a missing `cut_out_s` as the probed
 `duration_s` (the whole video); only when no duration is known yet is a
 missing `cut_out_s` still reported in `missing`. `save` never fills them.
 `team_name` is resolved from `car_number`. Cuts must satisfy
-`0 ≤ in < out ≤ duration`. A `cut_out_s`, `largada_s` or `speed_mark_s` at most
+`0 ≤ in < out ≤ duration`. A `cut_out_s`, `largada_s`, `speed_mark_s` or `result_mark_s` at most
 0.1 s past the end is stored as `duration_s` (the page rounds to the
 millisecond and its player may use the proxy's duration); further is 422.
 

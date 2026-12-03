@@ -1116,7 +1116,9 @@ installer 0.5.0.
           "decimals": 2,
           "extra": [                            // optional, up to 4: "· <value> <unit>" each, in order
             {"column": "Obstáculos", "unit": "obstáculos"}  // unit default "", decimals default 0
-          ]
+          ],
+          "seconds_before_end": 3               // LIVESTACK-75, optional (§45): only the clip's last 3 s;
+                                                // or "from_mark": true; never with a clock
         }
       }
     }
@@ -1812,7 +1814,8 @@ the frame where the reviewer marked the car crossing the trap. Contract
   and unit) is one small PNG (Pillow), laid on by one more `overlay` after
   the clock's (and the result's) steps, so it is on top, with
   `enable='gte(round(t·10⁶) + µs(cut-in) − µs(mark), 0)'`: the largada's
-  rule, frame-exact (`shared.pass_clock.speed_shown_at`). The vectors file
+  rule, frame-exact (`shared.pass_clock.speed_shown_at`, renamed
+  `shown_from_mark_at` in §45). The vectors file
   gains `speed_cases`, read by the Python and the JavaScript tests; a
   real-ffmpeg test checks the frame before and at the mark. The overlay
   preview draws it from the same rule, from the form's mark, only while
@@ -1908,7 +1911,8 @@ bump, no migration**.
   both give the same start; only a raw no holder has probed yet has
   neither.
   `shared.pass_clock.speed_start_before_end` and
-  `js/pass_clock.js` `speedStartBeforeEnd`, held together by the vectors'
+  `js/pass_clock.js` `speedStartBeforeEnd` (renamed `start_before_clip_end`
+  and `startBeforeClipEnd` in §45), held together by the vectors'
   `speed_before_end_cases` (float traps such as 5.1 − 3 included).
 * **The worker does not change.** `domain/pass_speed.py` puts the start
   into `RenderSpeed.speed_mark_s`, where a mark would go, so the task, the
@@ -2168,3 +2172,120 @@ Contract 2.15.0, installer 0.9.0, migration 0022.
 * **Not checked without a browser**: the box hiding and showing the parts,
   the overlay preview of the title (the decisions are tested in Node on
   stand-ins, the pages against the real orchestrator).
+
+## 45. The result line from a mark or the clip's end (LIVESTACK-75, 2026-12-03)
+
+For a prova without a clock (Suspensão ST1–ST3, Manobrabilidade without
+its stopwatch, …) the result pill was in the still lower third, on for the
+whole clip: a Suspensão clip told the audience the outcome before the car
+reached the obstacle (brief "20 — Result line from a mark or the clip's
+end"). It gets the AVF speed's two ways (§40, §42). Contract 2.17.0,
+installer 0.10.0, migration 0023.
+
+* **Configuration** (`orchestrator/domain/pass_results_config_result_start.py`).
+  The `result` block may say `"seconds_before_end": 3` (the last N s of
+  the cut clip; N checked like the speed's: more than 0, at most 30,
+  decimals allowed, `more_than_and_at_most` / `wrong_type`) or
+  `"from_mark": true` (from the reviewer's "Resultado" mark). Neither: the
+  whole clip, exactly as before. Number and `verdict` results alike:
+
+  ```jsonc
+  "ST1": {"resultado": "SUS",
+          "result": {"column": "Passou Obstáculo 1",
+                     "verdict": {"SIM": "Passou", "NÃO": "Não passou"},
+                     "count": {"one": "cone", "other": "cones"},
+                     "from_mark": true}}
+  "MAN": {"result": {"column": "Tempo", "unit": "s", "seconds_before_end": 3}}  // no clock
+  ```
+
+  Refused: **both keys** (`not_both`, `refused_key: from_mark`,
+  `other_key: seconds_before_end`), and **either key in a prova with a
+  `clock` block** (`not_with_clock`, `refused_key`): with a clock the
+  result already appears when it stops (§36). Both refusals go by the key
+  being there, `"from_mark": false` included, like the verdict's
+  number-only keys (§43). `from_mark: false` alone is the whole clip.
+* **Where it starts** (`orchestrator/domain/result_start.py`), in
+  raw-video seconds, `PassResult.result_start_s`:
+  * end mode: the speed's rule, `max(cut-in, ⌊end − N⌋ms)` with the end the
+    cut-out or the duration (`shared.pass_clock.start_before_clip_end`);
+    no end known: null;
+  * mark mode: `jobs.result_mark_s`; **no mark: null, the whole clip**,
+    and the job page says "Sem marca de resultado: o resultado aparece no
+    clipe todo.";
+  * null = the whole clip. The stored mark is kept, not used, outside the
+    mark mode (switching back brings it back), as the speed's (§42).
+  The mark is stored, cleared (`clear_result_mark`), refused past the end
+  and snapped to the end within 0.1 s like the others (`review.py`'s
+  `TIMES_IN_THE_VIDEO`).
+* **The speed's rules got neutral names**, now that the result shares
+  them: `speed_start_before_end` → `start_before_clip_end`,
+  `speed_shown_at` → `shown_from_mark_at` (and `startBeforeClipEnd`,
+  `shownFromMarkAt` in `js/pass_clock.js`). Same code, same vectors (the
+  file keeps its `speed_cases` / `speed_before_end_cases` names); the
+  speed's tests only changed their imports.
+* **The render task** carries `pass_result_start_s` next to
+  `pass_result_text`, set only when it carries a line (`render_start`:
+  a mark with the toggle off asks for nothing). Such a task needs the new
+  **render feature `result_from_time`** (§29 mechanism, newest in
+  `NEWER_FEATURE_REASONS`): a 0.9.0 worker would ignore the start and show
+  the result on the whole clip. Whole-clip results need nothing new and
+  still go to any worker that draws result lines.
+* **The worker** (installer 0.10.0). With a start, the result pill is left
+  out of the still PNG and drawn on an image of its own, exactly the pill
+  `OverlayLayout.result` already is at the clock's freeze (§36): same
+  place, look and size; a test puts that image back on the still and
+  gets the whole-clip golden picture pixel for pixel, so the golden images
+  did not change. ffmpeg lays it on with `enable='gte(round(t·10⁶) +
+  µs(cut-in) − µs(start), 0)'` (`shared/ffmpeg_timed_result.py`), the
+  speed's rule; the real-ffmpeg test checks one frame before the start and
+  at it, a start exactly on a frame and one before the cut-in. A task with
+  a start and a clock is never sent; the command refuses both. The start
+  is in the sidecar (a 0.9.0 sidecar is rendered again) and in the report.
+* **Render inputs** (§25): `RenderInputs.pass_result_start_s` (null = the
+  whole clip, also every input recorded before), compared only while both
+  clips draw a line (a line published or gone is `pass_result`'s), within
+  0.5 ms, **a start at or before the cut-in counting as the whole clip**
+  (`RenderInputs.result_shown_from`): on screen the pill is on from the
+  first frame either way. So moving the mark, moving the cut-out in the
+  end mode or switching the mode lists `result_start` only when the
+  start actually moves. "O resultado (Passou · 1 cone) aparece em outro
+  momento: no clipe no ar, a partir de 0:06,200; agora seria no clipe
+  todo."
+* **The hold** (§38) is unchanged: it waits for the value, not the moment.
+* **Job page.** Mark mode: a "Resultado" row in the result block (not
+  in "Cronômetro": these provas have no clock), set like the largada
+  ("Marcar", the `r` key, `-`/`=`, a line on the cut bar in its own
+  colour, `--error-ink`, "Limpar"), `r` in the shortcuts box, and the "Sem
+  marca…" line while the field is empty (`js/player.js` follows it). End
+  mode: "Resultado: aparece 3 s antes do fim do clipe." (N with a decimal
+  comma), N on the block (`data-result-seconds-before-end`) and the line
+  at the form's cut-out minus N. `player.resultStart()` feeds the overlay
+  preview (`resultShownNow`), so the result shows from its start before a
+  save. The live blocks bring the mode and the mark, so choosing the prova
+  shows them at once. General videos never show any of it (their result
+  is "not configured", and the player ignores a hidden field while the
+  box is ticked).
+* **"Testar"** adds "(aparece 3 s antes do fim do clipe)" or "(aparece na
+  marca de resultado)" under the line
+  (`PassResultTestResponse.result_seconds_before_end`, `result_from_mark`).
+* **Not in the brief, decided here:** the mark lives in the result block
+  (the brief's "next to the others" read as "set the same way": a prova
+  with a mark has no clock block to put it in); both refusals go by the
+  key's presence; a start at or before the cut-in compares as the whole
+  clip; the "Sem marca…" line follows the field live; the cut-bar line
+  uses the theme's error ink (orange is the largada's, green the speed's).
+* **Deployment order: the VPS first, then 0.10.0 on the PCs.** The
+  orchestrator and the review UI go together (the page sends
+  `result_mark_s`, which an older orchestrator refuses). An orchestrator
+  before 2.17.0 refuses a 0.10.0 worker's render-inputs report (it always
+  carries `pass_result_start_s`); the worker logs it and delivers. Until a
+  holder runs 0.10.0, a result with a start waits ready and says so;
+  whole-clip results are unaffected. An older orchestrator refuses the new
+  keys in the configuration (`unknown_key`), so set them after the update.
+* **Out of scope** (brief): hiding the result again before the end, a
+  per-video mode, results on general videos; the AVF speed is unchanged.
+* **Not checked**: the mark, the line and the preview in a real browser
+  (the scripts are tested in Node on stand-ins, the pages against the
+  real orchestrator); real Suspensão footage; a mark after the cut-out
+  leaves the clip without its result and nothing warns (as a speed mark
+  there would).
