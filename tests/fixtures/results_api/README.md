@@ -52,3 +52,17 @@ them with real API answers once they can be captured.
 * Changed: the team names, schools and states are **invented** (this
   repository is public), and the "Passagens" and "Pontos" values are made
   up (no test reads them).
+
+## Manobrabilidade with empty attempts skipped in `display` (2026-12-03)
+
+* `26SU_MAN.json`: the results table `26SU_MAN` of the 2026 SU event with
+  `&display=1`, as João pasted it from the API. Six attempt slots per car
+  in "Tempo" and "Tempo Corrigido"; `raw` keeps a `null` for each empty
+  slot, but **`display` has lines only for the attempts that have a
+  value** (car 14: raw `[34.58, null, "37.5 (4 )", …]`, display
+  `34.58<br /> 37.5 (4<img class='gate'>)…`). Two kinds of penalty:
+  `cone` and `gate`, sometimes both on one attempt (car 2:
+  `45.67 (3<img class='cone'>/1<img class='gate'>)`).
+* Kept: the columns, positions, points and every `raw`/`display` value.
+* Changed: the team names, schools and states are **invented** (this
+  repository is public).

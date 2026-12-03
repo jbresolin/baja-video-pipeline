@@ -18,6 +18,11 @@ because the penalty icons were removed from it. The penalties are only in
 `display`: a count followed by an icon, `8<img class='cone'>/2<img
 class='gate'>`. Dashes ("-", "---"), empty, "SPOILERS" and "?" mean no
 result for that run.
+
+`display` has one line per run in two shapes (display_line_of_run): with a
+line for every slot ("---<br> 37.26 (2<img…>)", the 2024 pages), or with
+lines only for the runs that have a value (2026: `raw` [34.58, null,
+"37.5 (4 )"] shows as "34.58<br /> 37.5 (4<img…>)").
 """
 
 import re
@@ -41,6 +46,8 @@ NUMBER_TEXT = re.compile(r"^(-?\d+(?:[.,]\d+)?)\s*(?:\([^()]*\))?$")
 LINE_BREAK = re.compile(r"<br\s*/?>", re.IGNORECASE)
 # Struck-through text is not part of the value (results-rules.md, as for raw).
 STRUCK = re.compile(r"<(s|del|strike)\b[^>]*>.*?</\1\s*>", re.IGNORECASE | re.DOTALL)
+# Any HTML tag, to read a display line's own number ("<b>31.56</b>").
+TAG = re.compile(r"<[^>]*>")
 # A penalty: its count, then its icon.
 PENALTY = re.compile(r"(\d+)\s*(<img\b[^>]*>)", re.IGNORECASE)
 ICON_CLASS = re.compile(r"\bclass\s*=\s*([\"'])(.*?)\1", re.IGNORECASE | re.DOTALL)
@@ -146,10 +153,47 @@ def find_run(
     if passagem > len(runs):
         return _no_such_run(len(runs))
     lines = display_lines(cell.get("display"))
-    # Lines and runs must pair up one to one; otherwise the penalties of
-    # one run could be shown with another's time, so none are used.
-    display = lines[passagem - 1] if len(lines) == len(runs) else None
+    display = display_line_of_run(runs, lines, passagem)
     return Lookup(cell=RunCell(runs[passagem - 1], display))
+
+
+def display_line_of_run(runs: list[Any], lines: list[str], passagem: int) -> str | None:
+    """The display line of run `passagem` (from 1), or None when it cannot be told for sure.
+
+    Two shapes of `display` (module docstring): a line per slot, or a line
+    per run that has a value, the empty slots (null) skipped. The 2026 SU
+    pages are the second kind: with 6 slots and 3 runs done, `display` has
+    3 lines, and pairing by slot number lost every penalty (2026-12-03).
+
+    What could go wrong is a run's penalties shown with another run's time,
+    so a line is only used when its own number is the run's number. When
+    they differ (or the shapes don't fit), no line: the time is shown
+    without penalties, never with someone else's.
+    """
+    run = runs[passagem - 1]
+    if len(lines) == len(runs):
+        line = lines[passagem - 1]
+    else:
+        slots_with_a_value = [slot for slot, value in enumerate(runs) if value is not None]
+        if run is None or len(lines) != len(slots_with_a_value):
+            return None
+        line = lines[slots_with_a_value.index(passagem - 1)]
+    if not _line_number_matches_run(line, run):
+        return None
+    return line
+
+
+def _line_number_matches_run(line: str, run: Any) -> bool:
+    """False only when both have a number and the numbers differ.
+
+    A line or run without a number ("---", a value hidden by spoilers) has
+    no penalties to mix up, so it is not a reason to drop the line.
+    """
+    run_value = run_number(run).value
+    line_value = run_number(TAG.sub("", STRUCK.sub("", line))).value
+    if run_value is None or line_value is None:
+        return True
+    return run_value == line_value
 
 
 def _no_such_run(found: int) -> Lookup:
