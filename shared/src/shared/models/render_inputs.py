@@ -40,6 +40,10 @@ from shared.models.enums import Framing, NameStyle
 from shared.models.pass_clock import RenderClock, ReportedClock
 from shared.models.pass_speed import RenderSpeed, ReportedSpeed
 
+# Two moments of the video closer than half a millisecond are the same
+# (the page writes 3 decimals; a frame is 33 ms).
+SAME_MOMENT_TOLERANCE_S = 0.0005
+
 
 class RenderInputField(StrEnum):
     """One input that changes a clip's picture, as listed in a comparison."""
@@ -74,6 +78,10 @@ class RenderInputField(StrEnum):
     # moved, the official speed published or corrected, or the speed pill
     # added or gone (no mark, no clock).
     SPEED = "speed"
+    # Where the result line appears (LIVESTACK-75): the "Resultado" mark
+    # moved, the cut-out moved in the "N s before the end" mode, or the
+    # prova's mode changed, so the same result starts at another moment.
+    RESULT_START = "result_start"
     # A general video (LIVESTACK-74): the "Vídeo geral" box ticked or
     # unticked since the clip was made (a car's lower third or the title's).
     GENERAL_VIDEO = "general_video"
@@ -126,6 +134,10 @@ class RenderInputs(ReadByClients):
     # LIVESTACK-47 mean. In "now": the text from the latest results the
     # orchestrator fetched, when the reviewer's toggle shows it.
     pass_result_text: PassResultText | None = None
+    # Where that line appears (ProcessTask.pass_result_start_s, LIVESTACK-75),
+    # raw-video seconds. None = on the whole clip, which is also what
+    # inputs recorded before LIVESTACK-75 mean.
+    pass_result_start_s: Seconds | None = None
     # The running clock (ProcessTask.pass_clock, LIVESTACK-48). None = no
     # clock, which is also what inputs recorded before LIVESTACK-48 mean.
     pass_clock: RenderClock | None = None
@@ -144,6 +156,22 @@ class RenderInputs(ReadByClients):
     # True when the rendering worker reported these itself; False for the
     # orchestrator's snapshot of the task it handed out (older workers).
     reported_by_worker: bool = False
+
+    def result_shown_from(self) -> float | None:
+        """Where the result line comes in, in raw-video seconds; None = from the first frame.
+
+        LIVESTACK-75. None (the whole clip) also for inputs recorded before
+        it, which is what was rendered then. A start at or before the cut-in
+        (a mark before it, a clip shorter than N) is on from the first frame
+        too, so on screen it is the whole clip: the orchestrator compares
+        this, and the review UI's sentence says it.
+        """
+        start = self.pass_result_start_s
+        if start is None or self.cut_in_s is None:
+            return start
+        if start <= self.cut_in_s + SAME_MOMENT_TOLERANCE_S:
+            return None
+        return start
 
 
 class RenderInputsReport(ReceivedByServer):
@@ -183,6 +211,10 @@ class RenderInputsReport(ReceivedByServer):
     # The result line as drawn (ProcessTask.pass_result_text; LIVESTACK-47).
     # Left out by workers before 0.5.0, which never get a task carrying one.
     pass_result_text: PassResultText | None = None
+    # Where the result line appeared (ProcessTask.pass_result_start_s;
+    # LIVESTACK-75); None = the whole clip. Left out by workers before
+    # 0.10.0, which never get a task carrying one.
+    pass_result_start_s: Seconds | None = None
     # The clock as drawn (ProcessTask.pass_clock; LIVESTACK-48). Left out by
     # workers before 0.6.0, which never get a task carrying one.
     pass_clock: ReportedClock | None = None

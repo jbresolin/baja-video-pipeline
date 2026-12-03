@@ -19,7 +19,7 @@
 // A prova may instead show the speed for the last N seconds of the clip
 // (LIVESTACK-68): its clock block then has no speed mark and carries N in
 // data-speed-seconds-before-end. The green line is drawn at the computed
-// start (the form's cut-out minus N, js/pass_clock.js speedStartBeforeEnd)
+// start (the form's cut-out minus N, js/pass_clock.js startBeforeClipEnd)
 // and follows the cut-out; the v key has nothing to mark. speedStart() is
 // where the speed starts in either mode, for the overlay preview.
 //
@@ -27,7 +27,7 @@
 // time, the cut bar as scrubber), outside the stage that "Girar" turns, so
 // it works at every rotation (LIVESTACK-51 item 4).
 import { formatTimecode } from "./format.js";
-import { speedStartBeforeEnd } from "./pass_clock.js";
+import { startBeforeClipEnd } from "./pass_clock.js";
 import { t } from "./text.js";
 
 // Used when the page carries no frame rate; phone footage is ~30 fps.
@@ -110,7 +110,7 @@ export function setupPlayer({ video, form, jobElement }) {
   function speedStart() {
     const seconds = secondsBeforeEnd();
     if (seconds === null) return readMark("speed");
-    return speedStartBeforeEnd({
+    return startBeforeClipEnd({
       cutIn: readMark("in"),
       cutOut: readMark("out"),
       duration: rawDuration(),

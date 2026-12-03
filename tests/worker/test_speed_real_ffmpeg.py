@@ -8,7 +8,7 @@ as one small picture (worker.overlay_speed) and ffmpeg lays it on the
 video only from that moment (shared.ffmpeg_clock).
 
 What these tests prove: in a real render, frame by frame, the speed pill
-is on exactly the frames shared.pass_clock.speed_shown_at says: not on
+is on exactly the frames shared.pass_clock.shown_from_mark_at says: not on
 the frame just before the mark, on the frame at the mark, and on every
 frame after it. Also when the clip starts after the mark.
 
@@ -33,7 +33,7 @@ from PIL import Image
 
 from shared.ffmpeg import X264_ENCODER, build_final_render_command
 from shared.models import RenderClock, RenderSpeed
-from shared.pass_clock import speed_shown_at
+from shared.pass_clock import shown_from_mark_at
 from tests.worker.test_clock_real_ffmpeg import (
     OVERLAY,
     RAW_COLOUR,
@@ -118,7 +118,7 @@ def speed_rows(tmp_path: Path, raw: Path, speed: RenderSpeed, cut_in_s: float, c
     rows = []
     for time_s, picture in zip(frame_times(clip), frame_regions(clip, region), strict=True):
         raw_time = cut_in_s + time_s
-        expected = speed_shown_at(raw_time, speed.speed_mark_s)
+        expected = shown_from_mark_at(raw_time, speed.speed_mark_s)
         shown = min(references, key=lambda candidate: difference(picture, references[candidate]))
         rows.append((round(raw_time, 4), expected, shown))
     return rows

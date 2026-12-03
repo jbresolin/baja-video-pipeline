@@ -131,7 +131,20 @@ from tools.openapi_contract import (
 # `refused_key`, `count_needs_verdict`, `empty_verdict`, `same_verdict_word`
 # with `word`). The line is still ProcessTask.pass_result_text: the render
 # task, the render feature and the worker are unchanged; VPS only.
-CONTRACT_VERSION = "2.16.0"
+# 2.17.0: the result line from a mark or the clip's end (LIVESTACK-75,
+# design §45). The configuration's `result` block may have
+# `seconds_before_end` or `from_mark` (problems `not_both` with
+# `refused_key` and `other_key`, `not_with_clock` with `refused_key`).
+# Job.result_mark_s, ReviewUpdate.result_mark_s and clear_result_mark;
+# PassResult.seconds_before_end, from_mark, result_mark_s and
+# result_start_s; PassResultTestResponse.result_seconds_before_end and
+# result_from_mark. ProcessTask.pass_result_start_s (only to workers that
+# declared the new render feature "result_from_time", installer 0.10.0);
+# RenderInputs and RenderInputsReport.pass_result_start_s, RenderInputField
+# "result_start". Deploy the VPS first: an older orchestrator refuses a
+# 0.10.0 worker's render-inputs report (it always carries the key); the
+# worker logs it and delivers anyway.
+CONTRACT_VERSION = "2.17.0"
 
 DESCRIPTION = """\
 Orchestrator API of the Baja video pipeline v2. Generated from

@@ -19,7 +19,7 @@
 //   * outside the cut there is no clip, so nothing is drawn;
 //   * for "Aceleração e Velocidade" the top speed sits under the clock,
 //     right-aligned with it, from the speed mark to the end of the clip,
-//     and only when the clip has a clock (LIVESTACK-67, speedShownAt);
+//     and only when the clip has a clock (LIVESTACK-67, shownFromMarkAt);
 //     for a prova that shows it N s before the clip's end (LIVESTACK-68)
 //     from the form's cut-out minus N (player.speedStart()).
 //   * a general video (LIVESTACK-74, "Vídeo geral" ticked) shows its title
@@ -27,7 +27,7 @@
 //     the prova), all read live from the form; nothing with "Sem tarja",
 //     and never a result, a clock or a speed.
 // Laid out on a 1920×1080 stage like the clip, scaled to the player.
-import { clockText, clockTextAt, resultShownAt, speedShownAt } from "./pass_clock.js";
+import { clockText, clockTextAt, resultShownAt, shownFromMarkAt } from "./pass_clock.js";
 
 const STAGE_WIDTH = 1920;
 const STAGE_HEIGHT = 1080;
@@ -301,7 +301,7 @@ export function setupOverlayPreview({ video, form, player }) {
     // render lays it on: it may show before the clock's largada). The start
     // is the speed mark, or N s before the form's cut-out (LIVESTACK-68).
     const speedStart = player.speedStart();
-    const speedOn = clockOn && data.speed && speedStart !== null && speedShownAt(now, speedStart);
+    const speedOn = clockOn && data.speed && speedStart !== null && shownFromMarkAt(now, speedStart);
     speedPill.hidden = !speedOn;
     if (speedOn) {
       speedNumber.textContent = data.speed.text;

@@ -153,7 +153,7 @@ empty field as `clear_speed_mark`); `js/speed_order.js` warns while the
 speed mark is before the largada (never blocks). The block comes with the
 live blocks (`GET …/pass-blocks`), so choosing the prova shows both marks
 before a save. The overlay preview draws the speed under the clock from
-its mark (`speedShownAt` in `js/pass_clock.js`, checked against the
+its mark (`shownFromMarkAt` in `js/pass_clock.js`, checked against the
 vectors' `speed_cases`). "Testar" says "Velocidade: 37,2 km/h." and the
 status list has a row for the speed's table (`pass_results_trial_view.py`,
 `pass_results_settings_view.py`). For a prova whose `speed` block has
@@ -161,7 +161,7 @@ status list has a row for the speed's table (`pass_results_trial_view.py`,
 the mark's row is one line instead, "Velocidade: entra 3 s antes do fim
 do clipe.", the block carries N (`data-speed-seconds-before-end`), the
 <kbd>v</kbd> key marks nothing, and `js/player.js` draws the green line
-at the form's cut-out minus N (`speedStartBeforeEnd` in `js/pass_clock.js`,
+at the form's cut-out minus N (`startBeforeClipEnd` in `js/pass_clock.js`,
 checked against the vectors' `speed_before_end_cases`); the overlay
 preview draws the speed from there (`player.speedStart()`). "Testar" adds
 "(entra 3 s antes do fim do clipe)".

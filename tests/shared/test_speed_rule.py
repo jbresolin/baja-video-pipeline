@@ -25,7 +25,7 @@ from pathlib import Path
 import pytest
 
 from review_ui.templating import STATIC_DIR
-from shared.pass_clock import speed_shown_at
+from shared.pass_clock import shown_from_mark_at
 
 VECTORS_PATH = Path(__file__).resolve().parents[1] / "fixtures" / "pass_clock" / "vectors.json"
 SPEED_VECTORS = json.loads(VECTORS_PATH.read_text(encoding="utf-8"))["speed_cases"]
@@ -42,7 +42,7 @@ def test_python_says_when_the_speed_is_shown_for_every_vector(case):
     time_s, mark_s = case["time_s"], case["speed_mark_s"]
 
     # Act: ask the Python rule.
-    shown = speed_shown_at(time_s, mark_s)
+    shown = shown_from_mark_at(time_s, mark_s)
 
     # Assert: the answer the file expects.
     assert shown is case["shown"], f"Python must say shown={case['shown']} for: {case['why']}"
@@ -51,9 +51,9 @@ def test_python_says_when_the_speed_is_shown_for_every_vector(case):
 # The JavaScript rule, run in Node over the same cases: one line of JSON
 # out, whether the speed is shown, for every case in order.
 NODE_SCRIPT = """
-const { speedShownAt } = await import(process.env.MODULE);
+const { shownFromMarkAt } = await import(process.env.MODULE);
 const cases = JSON.parse(process.env.CASES);
-console.log(JSON.stringify(cases.map((c) => speedShownAt(c.time_s, c.speed_mark_s))));
+console.log(JSON.stringify(cases.map((c) => shownFromMarkAt(c.time_s, c.speed_mark_s))));
 """
 
 

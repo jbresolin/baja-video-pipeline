@@ -26,7 +26,7 @@ numbers), to the end of the clip.
 The top speed under the clock (LIVESTACK-67) is the last step when the
 clip has one: its own small PNG (number and unit, it never changes), laid
 on from the speed mark to the end of the clip, by the same comparison as
-the largada's (shared.pass_clock.speed_shown_at).
+the largada's (shared.pass_clock.shown_from_mark_at).
 
 Why drawtext and not images moved per frame: an earlier version showed
 each digit from a Pillow-drawn strip, which needs the frame region cut

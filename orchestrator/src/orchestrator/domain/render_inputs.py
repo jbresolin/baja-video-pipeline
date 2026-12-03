@@ -27,7 +27,9 @@ The running clock (LIVESTACK-48) likewise: its largada, its official time
 (from the latest fetch) and its decimals. And the top speed under it
 (LIVESTACK-67): its mark and the official speed as written, with its unit.
 A general video (LIVESTACK-74) adds four: the "Vídeo geral" box, its title
-and second line, and "Sem tarja".
+and second line, and "Sem tarja". Where the result line starts in a prova
+without a clock (LIVESTACK-75) is one more: the mark moved, or the cut-out
+in the "N s before the end" mode.
 """
 
 import sqlite3
@@ -36,7 +38,7 @@ from datetime import datetime
 from orchestrator.domain.clip_names import NameStyles, clip_names_for_job, name_styles
 from orchestrator.domain.general_video import is_general_video
 from orchestrator.domain.pass_clock import clock_for_render
-from orchestrator.domain.pass_results import pass_text_for_render
+from orchestrator.domain.pass_results import pass_result_for_job, render_start, render_text
 from orchestrator.domain.pass_speed import speed_for_render
 from orchestrator.domain.render_inputs_changes import changed_inputs
 from orchestrator.repositories import clips as clips_repo
@@ -111,6 +113,7 @@ def inputs_from_task(task: ProcessTask, styles: NameStyles, job_row: sqlite3.Row
             no_audio=task.no_audio,
         ),
         pass_result_text=task.pass_result_text,
+        pass_result_start_s=task.pass_result_start_s,
         pass_clock=task.pass_clock,
         pass_speed=task.pass_speed,
         general_video=task.general_video,
@@ -164,6 +167,7 @@ def inputs_from_report(
             no_audio=report.no_audio,
         ),
         pass_result_text=report.pass_result_text,
+        pass_result_start_s=report.pass_result_start_s,
         pass_clock=(
             None if report.pass_clock is None else RenderClock(**report.pass_clock.model_dump())
         ),
@@ -203,6 +207,7 @@ def inputs_now(
     """What a render would use if it started now (the same names and result line
     a process task gets)."""
     names = clip_names_for_job(styles, job_row)
+    pass_result = pass_result_for_job(connection, job_row)
     return RenderInputs(
         raw_sha256=job_row["sha256"],
         cut_in_s=job_row["cut_in_s"],
@@ -222,7 +227,8 @@ def inputs_now(
             crop_position=job_row["crop_position"],
             no_audio=bool(job_row["no_audio"]),
         ),
-        pass_result_text=pass_text_for_render(connection, job_row),
+        pass_result_text=render_text(pass_result),
+        pass_result_start_s=render_start(pass_result),
         pass_clock=clock_for_render(connection, job_row),
         pass_speed=speed_for_render(connection, job_row),
         **general_inputs_now(job_row),

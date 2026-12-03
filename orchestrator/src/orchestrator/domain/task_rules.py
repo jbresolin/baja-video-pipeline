@@ -29,7 +29,7 @@ from orchestrator.domain.fleet_snapshot import (
 from orchestrator.domain.general_video import is_general_video
 from orchestrator.domain.originals import evaluate_upload_original
 from orchestrator.domain.pass_clock import clock_for_render
-from orchestrator.domain.pass_results import pass_text_for_render
+from orchestrator.domain.pass_results import pass_result_for_job, render_start, render_text
 from orchestrator.domain.pass_speed import speed_for_render
 from orchestrator.domain.render_features import can_render, required_render_features
 from orchestrator.domain.task_decision import TaskDecision, refuse
@@ -181,7 +181,10 @@ def _evaluate_process(
         )
     # The official result line (LIVESTACK-47), from the latest results
     # fetched; None when there is none to show (the pill is then absent).
-    pass_result_text = pass_text_for_render(connection, job_row)
+    pass_result = pass_result_for_job(connection, job_row)
+    pass_result_text = render_text(pass_result)
+    # Where it starts (LIVESTACK-75): None = the whole clip, as before.
+    pass_result_start_s = render_start(pass_result)
     # The running clock (LIVESTACK-48); None without a largada, an official
     # time, or with the toggle off.
     pass_clock = clock_for_render(connection, job_row)
@@ -191,7 +194,9 @@ def _evaluate_process(
     # Render features (LIVESTACK-50): a worker version that cannot render
     # the job's options (or draw the result pill, the clock or the speed)
     # would ignore them and make the old clip.
-    required = required_render_features(job_row, pass_result_text, pass_clock, pass_speed)
+    required = required_render_features(
+        job_row, pass_result_text, pass_clock, pass_speed, pass_result_start_s
+    )
     if not can_render(worker_row, required):
         return refuse(
             ErrorCode.NOT_CLAIMABLE,
@@ -226,6 +231,7 @@ def _evaluate_process(
             crop_position=job_row["crop_position"],
             no_audio=bool(job_row["no_audio"]),
             pass_result_text=pass_result_text,
+            pass_result_start_s=pass_result_start_s,
             pass_clock=pass_clock,
             pass_speed=pass_speed,
             required_render_features=required,

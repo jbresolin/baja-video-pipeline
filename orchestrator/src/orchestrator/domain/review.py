@@ -50,6 +50,8 @@ EDITABLE_FIELDS = (
     "largada_s", "show_clock",
     # The top speed under the clock (LIVESTACK-67): the speed-trap mark.
     "speed_mark_s",
+    # The result line from a moment (LIVESTACK-75): the "Resultado" mark.
+    "result_mark_s",
     # "Vídeo geral", its title and second line, "Sem tarja" (LIVESTACK-74).
     *GENERAL_REVIEW_FIELDS,
 )  # fmt: skip
@@ -126,6 +128,8 @@ def _merged_fields(job_row: sqlite3.Row, update: ReviewUpdate) -> dict[str, Any]
         merged["largada_s"] = None
     if update.clear_speed_mark:
         merged["speed_mark_s"] = None
+    if update.clear_result_mark:
+        merged["result_mark_s"] = None
     # A general video (LIVESTACK-74): blank texts stored as NULL, and no car
     # or passagem, even ones typed before the box was ticked.
     tidy_general_fields(merged)
@@ -143,7 +147,7 @@ def _merged_fields(job_row: sqlite3.Row, update: ReviewUpdate) -> dict[str, Any]
 END_OF_VIDEO_TOLERANCE_S = 0.1
 
 # The fields that are a time in the video and must not be past its end.
-TIMES_IN_THE_VIDEO = ("cut_out_s", "largada_s", "speed_mark_s")
+TIMES_IN_THE_VIDEO = ("cut_out_s", "largada_s", "speed_mark_s", "result_mark_s")
 
 
 def _snap_times_just_past_the_end(job_row: sqlite3.Row, merged: dict[str, Any]) -> None:
@@ -176,9 +180,10 @@ def _check_cuts(job_row: sqlite3.Row, merged: dict[str, Any]) -> None:
             f"cut_out_s is past the end of the video ({duration} s)",
             {"duration_s": duration},
         )
-    # The marks of the clock and of the speed (LIVESTACK-48, -67). A speed
-    # mark before the largada is allowed: the job page warns, never blocks.
-    for mark in ("largada_s", "speed_mark_s"):
+    # The marks of the clock, of the speed and of the result (LIVESTACK-48,
+    # -67, -75). A speed mark before the largada is allowed: the job page
+    # warns, never blocks.
+    for mark in ("largada_s", "speed_mark_s", "result_mark_s"):
         value = merged[mark]
         if duration is not None and value is not None and value > duration:
             raise ApiError(

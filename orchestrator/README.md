@@ -183,7 +183,7 @@ Every state change goes through `domain/transitions.move_job`, which asks
   The mark and the speed as drawn are render inputs; the result hold waits
   for the speed too when it would be drawn. With `speed.seconds_before_end`
   (LIVESTACK-68, design §42) the speed starts N s before the clip's end
-  (the cut-out, else the duration; `shared.pass_clock.speed_start_before_end`)
+  (the cut-out, else the duration; `shared.pass_clock.start_before_clip_end`)
   instead of at the mark, which is kept but not used; the start goes where
   the mark would (`RenderSpeed.speed_mark_s`), so workers are unchanged.
 * **Waiting for the official result** (LIVESTACK-62, design §38):
