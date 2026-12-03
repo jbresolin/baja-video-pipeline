@@ -1,17 +1,21 @@
-"""The overlay preview's look: BajaOvrLay's tokens.css and Bebas Neue (LIVESTACK-48).
+"""The overlay preview's look: BajaOvrLay's tokens.css, Bebas Neue and the units' font.
 
 The job page draws the clip's overlay over the proxy in HTML/CSS, with the
 very files the worker draws the clip with: overlay_theme/ holds byte-for-
-byte copies of worker/src/worker/overlay_theme/'s tokens.css, font and
-license (tools/refresh_overlay_theme.py writes both; a test keeps them
-equal). The review UI image does not contain the worker, hence the copy.
+byte copies of worker/src/worker/overlay_theme/'s tokens.css, fonts and
+licences (tools/refresh_overlay_theme.py and tools/refresh_unit_font.py
+write both; tests keep them equal). The review UI image does not contain
+the worker, hence the copy. Bebas Neue (LIVESTACK-48) draws everything but
+the clock's and the speed's units, which are Roboto Condensed Medium
+(LIVESTACK-76): Bebas Neue has no lowercase.
 
 tokens.css declares its custom properties on `:root`, and some names
 (--radius, --text) mean something else in the review UI's own app.css.
 So it is served *scoped*: the one `:root` rule becomes `.overlay-preview`,
-the preview's own element, and nothing else on the page changes. A
-@font-face for the vendored font is added, under the family name the
-tokens ask for ('Bebas Neue').
+the preview's own element, and nothing else on the page changes. An
+@font-face for each vendored font is added: Bebas Neue under the family
+name the tokens ask for ('Bebas Neue'), and 'Roboto Condensed' at weight
+500, which css/overlay_preview.css asks for on the units.
 """
 
 import re
@@ -26,6 +30,8 @@ from review_ui import __version__
 THEME_DIR = Path(__file__).parent / "overlay_theme"
 TOKENS_FILE = "tokens.css"
 FONT_FILE = "BebasNeue-Regular.ttf"
+# The clock's and the speed's units (LIVESTACK-76).
+UNIT_FONT_FILE = "RobotoCondensed-Medium.ttf"
 URL_PREFIX = "/review/overlay-theme"
 # The preview's element (templates/job.html); the tokens apply inside it only.
 PREVIEW_SELECTOR = ".overlay-preview"
@@ -43,7 +49,7 @@ class ThemeScopeError(ValueError):
 
 
 def scoped_tokens_css(css_text: str) -> str:
-    """tokens.css with its `:root` rule applying to the preview only, plus the font."""
+    """tokens.css with its `:root` rule applying to the preview only, plus the two fonts."""
     scoped, count = _ROOT_RULE.subn(PREVIEW_SELECTOR + r"\1", css_text)
     if count != 1:
         raise ThemeScopeError(f"expected one ':root {{' rule in tokens.css, found {count}")
@@ -55,7 +61,15 @@ def scoped_tokens_css(css_text: str) -> str:
         "  font-display: block;\n"
         "}\n"
     )
-    return font_face + scoped
+    unit_font_face = (
+        "@font-face {\n"
+        "  font-family: 'Roboto Condensed';\n"
+        f"  src: url('{URL_PREFIX}/{UNIT_FONT_FILE}') format('truetype');\n"
+        "  font-weight: 500;\n"
+        "  font-display: block;\n"
+        "}\n"
+    )
+    return font_face + unit_font_face + scoped
 
 
 @cache
@@ -81,6 +95,16 @@ def tokens_css() -> Response:
 def font_file() -> FileResponse:
     return FileResponse(
         THEME_DIR / FONT_FILE,
+        media_type="font/ttf",
+        headers={"Cache-Control": f"public, max-age={CACHE_SECONDS}"},
+    )
+
+
+@router.get(f"/{UNIT_FONT_FILE}")
+def unit_font_file() -> FileResponse:
+    """The clock's and the speed's units' font (LIVESTACK-76)."""
+    return FileResponse(
+        THEME_DIR / UNIT_FONT_FILE,
         media_type="font/ttf",
         headers={"Cache-Control": f"public, max-age={CACHE_SECONDS}"},
     )

@@ -203,7 +203,9 @@ result block; it never blocks).
 
 **"Pré-visualizar overlay"** (under the player, any job with a proxy):
 `js/overlay_preview.js` draws the clip's lower third over the proxy in
-HTML/CSS, with the worker's own `tokens.css` and Bebas Neue
+HTML/CSS, with the worker's own `tokens.css`, Bebas Neue and, for the
+clock's and the speed's lowercase units, Roboto Condensed Medium with its
+licence (LIVESTACK-76)
 (`overlay_theme/`, byte-for-byte copies; `overlay_preview.py` serves the
 tokens scoped to `.overlay-preview`, since names like `--radius` mean
 something else in `app.css`). The texts come from the server (the names a

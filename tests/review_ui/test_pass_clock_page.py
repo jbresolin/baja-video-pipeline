@@ -219,7 +219,17 @@ def test_removing_the_largada_goes_to_the_orchestrator(ui, fake_orchestrator):
 # --- The overlay's look: the worker's own files ---
 
 
-@pytest.mark.parametrize("name", ["tokens.css", "BebasNeue-Regular.ttf", "BebasNeue-LICENSE.txt"])
+@pytest.mark.parametrize(
+    "name",
+    [
+        "tokens.css",
+        "BebasNeue-Regular.ttf",
+        "BebasNeue-LICENSE.txt",
+        # The clock's and the speed's units (LIVESTACK-76).
+        "RobotoCondensed-Medium.ttf",
+        "RobotoCondensed-LICENSE.txt",
+    ],
+)
 def test_the_preview_uses_byte_for_byte_copies_of_the_workers_theme(name):
     # tools/refresh_overlay_theme.py writes both; if they differ, the
     # preview no longer looks like the clip.

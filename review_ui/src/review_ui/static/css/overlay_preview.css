@@ -61,11 +61,15 @@
   font-size: var(--size-board); letter-spacing: var(--tracking-row);
 }
 /* A time's unit in the result pill: a capital at 65 % of the text, so it
-   reads like a lowercase "s" (worker.overlay_text.UNIT_SIZE_RATIO). */
+   reads like a lowercase "s" (worker.overlay_text.UNIT_SIZE_RATIO). The
+   result line stays all Bebas Neue; only the clock's and the speed's units
+   are lowercase (LIVESTACK-76). */
 .overlay-preview .ovl-unit { font-size: 0.65em; }
 /* The clock: João's 80 px digits in the on-air clock pill (--size-time 56
    in --strip-height) grown in proportion, as the worker draws it; its unit
-   after a thin space (1/6 em), at 65 % of the digits and muted. */
+   after a thin space (1/6 em), as configured ("s"), muted, in Roboto
+   Condensed 500 at 0.7 of the digits (LIVESTACK-76; Bebas Neue has no
+   lowercase; worker/overlay_clock.py UNIT_FONT_SIZE_RATIO, change both). */
 .overlay-preview .ovl-clock-pill {
   --clock-size: 80px;
   --clock-growth: calc(80 / 56);
@@ -77,16 +81,18 @@
 }
 .overlay-preview .ovl-clock-unit {
   margin-left: calc(var(--clock-size) / 6);
-  font-size: calc(var(--clock-size) * 0.65); color: var(--text-muted); letter-spacing: 0;
+  font-family: 'Roboto Condensed', sans-serif; font-weight: 500;
+  font-size: calc(var(--clock-size) * 0.7); color: var(--text-muted); letter-spacing: 0;
 }
 .overlay-preview .ovl-separator,
 .overlay-preview .ovl-muted { color: var(--text-muted); letter-spacing: 0; }
 .overlay-preview .ovl-separator,
 .overlay-preview .ovl-arrow { margin: 0 var(--space-3); }
 /* The top speed under the clock (LIVESTACK-67), right-aligned with it one
-   --row-gap below: the on-air clock pill grown to 48 px digits, as the
-   worker draws it (worker/overlay_speed.py SPEED_SIZE; change both). The
-   number has no tracking, like the clock's digits; the unit as the clock's. */
+   --row-gap below: the on-air clock pill at 56 px digits, as the worker
+   draws it (worker/overlay_speed.py SPEED_SIZE; change both). The number
+   has no tracking, like the clock's digits; the unit ("km/h") as the
+   clock's: Roboto Condensed 500 at 0.7, muted (LIVESTACK-76). */
 .overlay-preview .ovl-speed-pill {
   --speed-size: 56px;
   --speed-growth: calc(56 / 56);
@@ -99,7 +105,8 @@
 }
 .overlay-preview .ovl-speed-unit {
   margin-left: calc(var(--speed-size) / 6);
-  font-size: calc(var(--speed-size) * 0.65); color: var(--text-muted);
+  font-family: 'Roboto Condensed', sans-serif; font-weight: 500;
+  font-size: calc(var(--speed-size) * 0.7); color: var(--text-muted); letter-spacing: 0;
 }
 /* Right-aligned at the official time's width: "9,9" then "10,0", like a stopwatch. */
 .overlay-preview .ovl-clock-digits { display: inline-block; text-align: right; }

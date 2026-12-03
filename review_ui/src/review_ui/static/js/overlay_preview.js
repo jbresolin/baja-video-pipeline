@@ -1,8 +1,8 @@
 // "Pré-visualizar overlay" on the job page (LIVESTACK-48).
 //
 // Draws the clip's overlay over the proxy, in HTML/CSS with BajaOvrLay's
-// tokens.css and Bebas Neue (served scoped to .overlay-preview, see
-// review_ui/overlay_preview.py), so the reviewer can check that the clock
+// tokens.css, Bebas Neue and the units' Roboto Condensed (served scoped to
+// .overlay-preview, see review_ui/overlay_preview.py), so the reviewer can check that the clock
 // lines up before spending a render. It is a quick check, not a pixel copy
 // of the worker's drawing:
 //   * the texts come from the server as a render gets them (names after
@@ -44,10 +44,12 @@ function element(tag, className, text) {
   return node;
 }
 
-// The clock's unit as the clip draws it: in capitals; "" for none. A clock
-// from before the unit existed has none on record (null).
+// The clock's (and the speed's) unit as the clip draws it: as configured,
+// "s" or "km/h", in Roboto Condensed (LIVESTACK-76; capitals before, when it
+// was Bebas Neue); "" for none. A clock from before the unit existed has
+// none on record (null).
 export function clockUnitText(unit) {
-  return (unit ?? "").trim().toUpperCase();
+  return (unit ?? "").trim();
 }
 
 // A time with its unit, "66 S" or "66,5 SEG": the number, the unit.

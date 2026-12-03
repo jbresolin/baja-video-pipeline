@@ -9,7 +9,8 @@ existed (an old clip) has none on record; its number meant seconds.
 Plain functions over the API models (no server), with sample_data's
 car 26 second Manobrabilidade run: official time 66,0, largada marked.
 The overlay preview draws the clock as the clip does: top right, bigger,
-"66,0 S" (checked on its stylesheet, and its unit text in Node).
+"66,0 s" (checked on its stylesheet, and its unit text in Node; the
+lowercase unit's font is tests/review_ui/test_lowercase_units_preview.py).
 """
 
 import json
@@ -75,7 +76,7 @@ def test_testar_says_where_the_clock_stops_with_its_unit():
 def test_the_preview_draws_the_clock_top_right_with_the_clips_tokens():
     # The same as the worker draws: right as far as the lower third's left
     # (--bug-left), top at --stage-safe-top, 80 px digits in the on-air
-    # clock's pill grown by 80/56, the unit at 65 % and muted after a thin space.
+    # clock's pill grown by 80/56, the unit at 0.7 and muted after a thin space.
     css = (STATIC_DIR / "css" / "overlay_preview.css").read_text(encoding="utf-8")
     rule = css[css.index(".overlay-preview .ovl-clock-pill {") :]
     rule = rule[: rule.index("}")]
@@ -88,8 +89,8 @@ def test_the_preview_draws_the_clock_top_right_with_the_clips_tokens():
     unit = css[css.index(".overlay-preview .ovl-clock-unit {") :]
     unit = unit[: unit.index("}")]
     assert "margin-left: calc(var(--clock-size) / 6)" in unit
-    assert "font-size: calc(var(--clock-size) * 0.65); color: var(--text-muted)" in unit
-    # The result pill's time unit: the same 65 %, of the pill's text.
+    assert "font-size: calc(var(--clock-size) * 0.7); color: var(--text-muted)" in unit
+    # The result pill's time unit: still a capital at 65 % of the pill's text.
     assert ".overlay-preview .ovl-unit { font-size: 0.65em; }" in css
 
 
@@ -101,7 +102,7 @@ console.log(JSON.stringify([clockUnitText("s"), clockUnitText(" seg "), clockUni
 """
 
 
-def test_js_writes_the_unit_in_capitals_and_nothing_without_one():
+def test_js_writes_the_unit_as_configured_and_nothing_without_one():
     node = shutil.which("node")
     if node is None:
         pytest.skip("Node.js is not installed; the JavaScript half needs it")
@@ -114,8 +115,9 @@ def test_js_writes_the_unit_in_capitals_and_nothing_without_one():
         check=False,
     )
     assert finished.returncode == 0, finished.stderr
-    # As the clip: capitals; an empty unit or a clock recorded without one: nothing.
-    assert json.loads(finished.stdout) == ["S", "SEG", "", "", ""]
+    # As the clip (LIVESTACK-76): as configured; an empty unit or a clock
+    # recorded without one: nothing.
+    assert json.loads(finished.stdout) == ["s", "seg", "", "", ""]
 
 
 # --- Workers too old for the new look (render feature "clock_top_right") ---
