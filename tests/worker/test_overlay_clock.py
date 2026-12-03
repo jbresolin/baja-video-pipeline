@@ -3,7 +3,7 @@
 Background for a beginner: the clip's overlay is one still picture (the
 pills with the team, the prova and the result). The clock cannot be in it,
 because it changes every frame and only appears at the largada. So the
-worker draws the clock's pill (and its small unit, "S", which never changes) as
+worker draws the clock's pill (and its unit, "s", which never changes) as
 a small picture of its own, and ffmpeg writes the digits on it frame by
 frame with the same font and colour.
 
@@ -36,6 +36,7 @@ from worker.overlay import lay_out_overlay
 from worker.overlay_clock import (
     CLOCK_SIZE,
     THIN_SPACE_EM,
+    UNIT_FONT_SIZE_RATIO,
     advance,
     clock_pill_width,
     compose_clock,
@@ -43,7 +44,7 @@ from worker.overlay_clock import (
     write_clock_pill,
 )
 from worker.overlay_result import layout_result_pill, result_runs
-from worker.overlay_text import UNIT_SIZE_RATIO, font
+from worker.overlay_text import unit_font
 
 # The bottom of the role pill (y 940) plus one gap: the result row's top.
 RESULT_ROW_TOP = 1080 - theme.BOTTOM_OFFSET_PX + theme.PILL_GAP_PX
@@ -128,17 +129,17 @@ def test_the_pill_is_the_on_air_clocks_grown_in_proportion():
     assert on_air == (56, 72)
     assert (CLOCK_SIZE.height_px, CLOCK_SIZE.padding_px, CLOCK_SIZE.radius_px) == (103, 29, 11)
     assert CLOCK_SIZE.height_px / CLOCK_SIZE.font_px == pytest.approx(72 / 56, abs=0.01)
-    # The unit: 65 % of the digits, so its capital reads like a lowercase "s".
-    assert CLOCK_SIZE.unit_font_px == 80 * UNIT_SIZE_RATIO == 52
+    # The unit: 0.7 of the digits, in Roboto Condensed (LIVESTACK-76).
+    assert CLOCK_SIZE.unit_font_px == 80 * UNIT_FONT_SIZE_RATIO == 56
 
 
 def test_the_pill_is_as_wide_as_the_official_time_and_its_unit_and_never_changes():
-    # 66,0 s: two digits, a comma, one digit, a thin space and the "S";
+    # 66,0 s: two digits, a comma, one digit, a thin space and the "s";
     # Bebas Neue's digits all have the same width, so "0,0" and "66,0" fit
     # the same pill.
     digit = advance("0", 80)
     comma = advance(",", 80)
-    unit = THIN_SPACE_EM * 80 + font(52).getlength("S")
+    unit = THIN_SPACE_EM * 80 + unit_font(56).getlength("s")
     padding = 2 * CLOCK_SIZE.padding_px
     assert clock_pill_width(CLOCK_66) == pytest.approx(padding + 3 * digit + comma + unit)
     # A clock that never reaches 10 s has one whole-second digit fewer.
@@ -159,16 +160,17 @@ def test_no_unit_means_no_thin_space_either():
         assert clock_layout(replace(CLOCK_TEXT, clock=clock)).unit_text == ""
 
 
-def test_the_unit_follows_the_digits_in_capitals_on_their_baseline():
+def test_the_unit_follows_the_digits_as_configured_on_their_baseline():
     layout = clock_layout(replace(CLOCK_TEXT, clock=CLOCK_66.model_copy(update={"unit": "seg"})))
-    assert layout.unit_text == "SEG"
-    assert layout.unit_font_px == CLOCK_SIZE.unit_font_px == 52
+    # As typed, in the units' font (LIVESTACK-76; capitals before).
+    assert layout.unit_text == "seg"
+    assert layout.unit_font_px == CLOCK_SIZE.unit_font_px == 56
     # A thin space (1/6 of the digits' size) after the last digit's tracking.
     gap = layout.unit_left - layout.text_right
     tracking = theme.RESULT_TRACKING_EM * 80
     assert gap == pytest.approx(tracking + THIN_SPACE_EM * 80)
     # And the unit ends one padding before the pill's right edge.
-    unit_right = layout.unit_left + font(52).getlength("SEG")
+    unit_right = layout.unit_left + unit_font(56).getlength("seg")
     right = layout.left + layout.width - CLOCK_SIZE.padding_px
     assert unit_right == pytest.approx(right)
 

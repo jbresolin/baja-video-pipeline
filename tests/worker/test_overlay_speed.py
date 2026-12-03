@@ -7,8 +7,9 @@ of its own (worker.overlay_speed); ffmpeg lays it on from the speed mark.
 
 What these tests prove: the pill sits under the clock, right-aligned with
 it, one row gap below; it is smaller than the clock's digits but bigger
-than the lower third's result text; the unit comes after the number in
-capitals, small, in the muted colour; a clip without a clock gets no speed
+than the lower third's result text; the unit comes after the number as
+configured ("km/h", in Roboto Condensed since LIVESTACK-76), smaller, in
+the muted colour; a clip without a clock gets no speed
 pill; and three whole frames match their golden images (clock running,
 clock frozen with the speed, speed missing).
 
@@ -33,9 +34,8 @@ from tests.worker.overlay_golden import (
 )
 from worker import overlay_tokens as theme
 from worker.overlay import lay_out_overlay
-from worker.overlay_clock import CLOCK_SIZE
+from worker.overlay_clock import CLOCK_SIZE, UNIT_FONT_SIZE_RATIO
 from worker.overlay_speed import SPEED_SIZE, draw_speed_pill
-from worker.overlay_text import UNIT_SIZE_RATIO
 
 
 def avf_layout(**changes):
@@ -70,16 +70,17 @@ def test_the_speed_is_smaller_than_the_clock_but_bigger_than_the_result_text():
     assert speed_font == 56, "João chose 56 px digits"
 
 
-def test_the_unit_follows_the_number_in_capitals_small_on_the_same_baseline():
+def test_the_unit_follows_the_number_as_configured_smaller_on_the_same_baseline():
     # Arrange: car 1's AVF overlay.
     layout = avf_layout()
 
     # Act: read the speed's text parts.
     speed = layout.speed
 
-    # Assert: "37,2" then "KM/H" at 65 % of the number, after it, same baseline.
-    assert (speed.text, speed.unit_text) == ("37,2", "KM/H"), "number then unit in capitals"
-    assert speed.unit_font_px == pytest.approx(speed.font_px * UNIT_SIZE_RATIO), "unit is small"
+    # Assert: "37,2" then "km/h" at 0.7 of the number, after it, same baseline.
+    assert (speed.text, speed.unit_text) == ("37,2", "km/h"), "number then unit as configured"
+    expected_unit_px = speed.font_px * UNIT_FONT_SIZE_RATIO
+    assert speed.unit_font_px == pytest.approx(expected_unit_px), "the unit is smaller"
     assert speed.unit_left > speed.text_left, "the unit comes after the number"
 
 

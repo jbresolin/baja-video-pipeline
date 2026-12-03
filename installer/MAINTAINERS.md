@@ -125,7 +125,13 @@ never upgrades an existing one (Tailscale updates itself).
 `LICENSE.txt` in `ffmpeg\`. The GPL also requires offering the
 corresponding source: BtbN's release page links the exact FFmpeg commit
 (the `g<hash>` in the file name). NSSM is public domain. Tailscale's MSI is
-installed as-is under its own licence.
+installed as-is under its own licence. The overlay's two fonts ship inside
+the worker (`worker/overlay_theme/`, bundled as data), each with its licence
+text beside it: Bebas Neue (`BebasNeue-LICENSE.txt`, SIL OFL 1.1; from
+BajaOvrLay, `ORIGIN.md`) and Roboto Condensed Medium for the clock's and the
+speed's units (`RobotoCondensed-LICENSE.txt`, SIL OFL 1.1; from the npm
+package `@fontsource/roboto-condensed`, `RobotoCondensed-ORIGIN.md`). The
+review UI ships the same two fonts and licences for the overlay preview.
 
 ## What happens on a volunteer's PC
 

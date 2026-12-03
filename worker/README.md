@@ -255,8 +255,10 @@ from it. Partial raws nobody resumed for 24 h are deleted at start.
   clock goes in the frame's top-right corner (right margin = the lower
   third's left, top at `--stage-safe-top`), bigger than the pills
   (80 px digits in the on-air clock's `--strip-height` pill grown in
-  proportion) and with its unit after a thin space ("66,0 s": a capital
-  at 65 %, muted, so it reads like a lowercase "s"): Pillow draws its pill
+  proportion) and with its unit after a thin space ("66,0 s": the unit as
+  configured, in Roboto Condensed Medium at 0.7 of the digits, muted, since
+  LIVESTACK-76, installer 0.11.0; Bebas Neue has no lowercase, and the
+  font ships beside it with its licence): Pillow draws its pill
   and unit, sized for the official time (`overlay_clock.py`), and ffmpeg's
   `drawtext` writes the digits on every frame from the frame's time, with
   the same font file and colour (`shared/ffmpeg_clock.py`), from the
@@ -275,8 +277,8 @@ from it. Partial raws nobody resumed for 24 h are deleted at start.
   the unit, is rendered again). When the task also carries `pass_speed`
   (LIVESTACK-67, "Aceleração e Velocidade", installer 0.8.0), the run's
   top speed ("37,2 km/h") goes in a smaller pill under the clock,
-  right-aligned with it, one row gap below: 48 px digits in the on-air
-  clock pill grown in proportion, the unit small and muted like the
+  right-aligned with it, one row gap below: 56 px digits in the on-air
+  clock pill, the unit ("km/h") in Roboto Condensed and muted like the
   clock's (`overlay_speed.py`, `SPEED_SIZE`). It never changes, so the
   whole pill is one PNG, laid on from the speed mark to the end of the
   clip (`shared/ffmpeg_clock.py`, the same microsecond rule as the

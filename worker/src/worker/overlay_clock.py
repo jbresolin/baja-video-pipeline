@@ -6,16 +6,17 @@ from the right as the lower third is from the left, its top at the
 theme's title-safe top. The lower third keeps its place bottom-left.
 
     ┌──────────────┐
-    │  66,0 s      │   digits by ffmpeg, the unit (small, muted) drawn with the pill
+    │  66,0 s      │   digits by ffmpeg, the unit (smaller, muted) drawn with the pill
     └──────────────┘
 
 It is bigger than the pills' text (CLOCK_SIZE: 80 px digits, João's
 choice, in the theme's on-air clock pill grown in proportion), and sized
 once for the official time, so it never changes width while it runs. The
-unit is a capital at UNIT_SIZE_RATIO of the digits, so it reads like a
-lowercase "s" (the face has only capitals), as in the result pill.
-Bebas Neue's digits all have the same width, so the digits, right-aligned
-before the unit, never shift either: "9,9" then "10,0", like a stopwatch.
+unit is written as configured ("s"), in Roboto Condensed Medium at
+UNIT_FONT_SIZE_RATIO of the digits (LIVESTACK-76): Bebas Neue, the digits'
+face, has only capitals. Bebas Neue's digits all have the same width, so
+the digits, right-aligned before the unit, never shift either: "9,9" then
+"10,0", like a stopwatch.
 
 Pillow draws the pill and the unit (a small PNG; the unit never changes);
 ffmpeg's drawtext writes the digits frame by frame with the same font file
@@ -36,11 +37,19 @@ from shared.models import RenderClock
 from shared.pass_clock import DECIMAL_COMMA, clock_text, units_per_second
 from worker import overlay_tokens as theme
 from worker.overlay_draw import PlacedImage, baseline_for_centre, even_region, paste_rounded_box
-from worker.overlay_text import UNIT_SIZE_RATIO, font
+from worker.overlay_text import font, unit_font
 
 # A thin space between the number and its unit ("66,0 s"). Bebas Neue has
 # no thin-space character, and Pillow draws the unit anyway, so it is a gap.
 THIN_SPACE_EM = 1 / 6
+
+# The unit's size as a fraction of the digits' (LIVESTACK-76): Roboto
+# Condensed at 0.7 puts its x-height at about half the Bebas digits' height
+# and its "k" and "h" at three quarters, so "s" and "km/h" read as small
+# words beside the number. Proposed on the golden images for João (0.65
+# and 0.75 were the neighbours tried); the clock and the speed share it,
+# and the preview's CSS has the same 0.7 (overlay_preview.css).
+UNIT_FONT_SIZE_RATIO = 0.7
 
 
 @dataclass(frozen=True)
@@ -59,12 +68,12 @@ def clock_size(font_px: float) -> ClockSize:
 
     Height, padding and corner radius keep the on-air clock's proportions
     (--size-time in a --strip-height pill), so the digits keep the same air
-    above and below; the unit is UNIT_SIZE_RATIO of the digits.
+    above and below; the unit is UNIT_FONT_SIZE_RATIO of the digits.
     """
     growth = font_px / theme.ON_AIR_CLOCK_FONT_PX
     return ClockSize(
         font_px=font_px,
-        unit_font_px=font_px * UNIT_SIZE_RATIO,
+        unit_font_px=font_px * UNIT_FONT_SIZE_RATIO,
         height_px=round(theme.ON_AIR_CLOCK_HEIGHT_PX * growth),
         padding_px=round(theme.ON_AIR_CLOCK_PADDING_PX * growth),
         radius_px=round(theme.PILL_RADIUS_PX * growth),
@@ -72,7 +81,7 @@ def clock_size(font_px: float) -> ClockSize:
 
 
 # João's size (LIVESTACK-53): 80 px digits (2.67 × the result pill's 30 px)
-# in a 103 px pill, the unit 52 px.
+# in a 103 px pill, the unit 56 px (LIVESTACK-76).
 CLOCK_SIZE = clock_size(80)
 
 
@@ -90,8 +99,8 @@ class ClockLayout:
     baseline: int
     # The pill's image: its top-left corner in the frame and its size, even pixels.
     region: tuple[int, int, int, int]
-    # The unit after the digits ("S"), drawn by Pillow in the pill's image
-    # from `unit_left` on the same baseline; "" = none.
+    # The unit after the digits ("s"), drawn by Pillow in the pill's image in
+    # the units' font, from `unit_left` on the same baseline; "" = none.
     unit_text: str = ""
     unit_left: float = 0.0
     unit_font_px: float = 0.0
@@ -110,8 +119,11 @@ def advance(character: str, font_px: float) -> float:
 
 
 def unit_text(clock: RenderClock) -> str:
-    """The unit as drawn: in capitals like every overlay text; "" for none (or not sent)."""
-    return (clock.unit or "").strip().upper()
+    """The unit as drawn: as configured ("s"), in the units' font; "" for none (or not sent).
+
+    Not in capitals since LIVESTACK-76: the units' font has lowercase letters.
+    """
+    return (clock.unit or "").strip()
 
 
 def digits_width(clock: RenderClock, font_px: float) -> float:
@@ -127,7 +139,7 @@ def unit_width(clock: RenderClock, font_px: float, unit_font_px: float) -> float
     unit = unit_text(clock)
     if not unit:
         return 0.0
-    return THIN_SPACE_EM * font_px + font(unit_font_px).getlength(unit)
+    return THIN_SPACE_EM * font_px + unit_font(unit_font_px).getlength(unit)
 
 
 def clock_pill_width(clock: RenderClock, scale: float = 1.0, size: ClockSize = CLOCK_SIZE) -> float:
@@ -204,7 +216,7 @@ def draw_clock_pill(layout: ClockLayout) -> Image.Image:
         ImageDraw.Draw(layer).text(
             (layout.unit_left - region_x, layout.baseline - region_y),
             layout.unit_text,
-            font=font(layout.unit_font_px),
+            font=unit_font(layout.unit_font_px),
             fill=theme.MUTED_TEXT_COLOUR,
             anchor="ls",
         )
