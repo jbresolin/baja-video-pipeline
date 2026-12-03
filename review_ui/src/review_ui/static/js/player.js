@@ -1,4 +1,5 @@
-// The proxy player, the cut marks, the largada mark and the speed mark.
+// The proxy player, the cut marks, the largada mark, the speed mark and the
+// result mark.
 //
 // Times are seconds from the start of the video. The proxy is rendered at
 // a constant frame rate, so a time in the proxy is the same time in the raw
@@ -19,15 +20,25 @@
 // A prova may instead show the speed for the last N seconds of the clip
 // (LIVESTACK-68): its clock block then has no speed mark and carries N in
 // data-speed-seconds-before-end. The green line is drawn at the computed
-// start (the form's cut-out minus N, js/pass_clock.js speedStartBeforeEnd)
+// start (the form's cut-out minus N, js/pass_clock.js startBeforeClipEnd)
 // and follows the cut-out; the v key has nothing to mark. speedStart() is
 // where the speed starts in either mode, for the overlay preview.
+//
+// The result line of a prova without a clock may start at a moment of the
+// clip (LIVESTACK-75), set in the "Resultado da passagem" block: with a
+// "Resultado" mark ("Marcar" or the r key, -/=, a line on the cut bar in its
+// own colour, "Limpar"; while its field is empty #pass-result-no-mark says
+// the result is on the whole clip), or N s before the clip's end
+// (data-result-seconds-before-end on the block: the line at the computed
+// start, following the cut-out, as the speed's). resultStart() is where the
+// result starts, null for the whole clip, for the overlay preview. A general
+// video (LIVESTACK-74) has no result: no line, and r marks nothing.
 //
 // The page has its own control bar under the picture (play, frame step,
 // time, the cut bar as scrubber), outside the stage that "Girar" turns, so
 // it works at every rotation (LIVESTACK-51 item 4).
 import { formatTimecode } from "./format.js";
-import { speedStartBeforeEnd } from "./pass_clock.js";
+import { startBeforeClipEnd } from "./pass_clock.js";
 import { t } from "./text.js";
 
 // Used when the page carries no frame rate; phone footage is ~30 fps.
@@ -53,16 +64,23 @@ export function largadaFieldValue(seconds) {
 
 // The form field of each mark; the largada's and the speed's only while
 // the clock block is on the page.
-const MARK_FIELDS = { in: "cut_in_s", out: "cut_out_s", largada: "largada_s", speed: "speed_mark_s" };
+const MARK_FIELDS = {
+  in: "cut_in_s",
+  out: "cut_out_s",
+  largada: "largada_s",
+  speed: "speed_mark_s",
+  result: "result_mark_s",
+};
 // Marks written rounded down to the millisecond, so the marked frame is at
 // or after them (largadaFieldValue): what the overlay starts drawing from.
-const MARKS_ROUNDED_DOWN = new Set(["largada", "speed"]);
+const MARKS_ROUNDED_DOWN = new Set(["largada", "speed", "result"]);
 
 export function setupPlayer({ video, form, jobElement }) {
   // The field of a mark, or undefined when it is not in the form now.
   const markInput = (name) => form.elements[MARK_FIELDS[name]];
   const largadaMark = document.getElementById("largada-mark");
   const speedMark = document.getElementById("speed-mark");
+  const resultMark = document.getElementById("result-mark");
   const timecode = document.getElementById("current-time");
   const cutBar = document.getElementById("cut-bar");
   const cutRange = document.getElementById("cut-range");
@@ -87,14 +105,26 @@ export function setupPlayer({ video, form, jobElement }) {
     return Number.isFinite(value) ? value : null;
   }
 
-  // N when the prova shows the speed N s before the clip's end (LIVESTACK-68),
-  // read from the clock block each time (the block may come and go); null
-  // when the speed comes from its mark.
-  function secondsBeforeEnd() {
-    const block = form.querySelector("[data-speed-seconds-before-end]");
+  // N from the block that carries it in `attribute`, read each time (the
+  // block may come and go); null when there is no such block. The speed's
+  // (LIVESTACK-68, the clock block) and the result's (LIVESTACK-75, the
+  // result block); `key` is the attribute's name in `dataset`.
+  function secondsBeforeEndOn(attribute, key) {
+    const block = form.querySelector(`[${attribute}]`);
     if (!block) return null;
-    const value = parseFloat(block.dataset.speedSecondsBeforeEnd);
+    const value = parseFloat(block.dataset[key]);
     return Number.isFinite(value) ? value : null;
+  }
+
+  // N when the prova shows the speed N s before the clip's end (LIVESTACK-68);
+  // null when the speed comes from its mark.
+  function secondsBeforeEnd() {
+    return secondsBeforeEndOn("data-speed-seconds-before-end", "speedSecondsBeforeEnd");
+  }
+
+  // "Vídeo geral" ticked (LIVESTACK-74): no result, so no result line.
+  function isGeneralVideo() {
+    return Boolean(form.elements.general_video?.checked);
   }
 
   // The raw video's length as the orchestrator knows it (Job.duration_s),
@@ -110,7 +140,26 @@ export function setupPlayer({ video, form, jobElement }) {
   function speedStart() {
     const seconds = secondsBeforeEnd();
     if (seconds === null) return readMark("speed");
-    return speedStartBeforeEnd({
+    return startBeforeClipEnd({
+      cutIn: readMark("in"),
+      cutOut: readMark("out"),
+      duration: rawDuration(),
+      secondsBeforeEnd: seconds,
+    });
+  }
+
+  // Where the result line starts, in raw-video seconds (LIVESTACK-75): the
+  // "Resultado" mark, or N s before the clip's end from the form's cuts (as
+  // the orchestrator will work it out after a save). null = the whole clip
+  // (no mode, the mark mode without a mark, or a general video).
+  function resultStart() {
+    if (isGeneralVideo()) return null;
+    const seconds = secondsBeforeEndOn(
+      "data-result-seconds-before-end",
+      "resultSecondsBeforeEnd",
+    );
+    if (seconds === null) return readMark("result");
+    return startBeforeClipEnd({
       cutIn: readMark("in"),
       cutOut: readMark("out"),
       duration: rawDuration(),
@@ -157,7 +206,14 @@ export function setupPlayer({ video, form, jobElement }) {
       const speed = speedStart();
       speedMark.hidden = speed === null;
       if (speed !== null) speedMark.style.left = `${(100 * speed) / total}%`;
+      // The result's start, the mark or the computed one (LIVESTACK-75).
+      const result = resultStart();
+      resultMark.hidden = result === null;
+      if (result !== null) resultMark.style.left = `${(100 * result) / total}%`;
     }
+    // "Sem marca de resultado…" only while the mark field is empty.
+    const noResultMark = document.getElementById("pass-result-no-mark");
+    if (noResultMark) noResultMark.hidden = readMark("result") !== null;
     const bothSet = cutIn !== null && cutOut !== null;
     lengthText.textContent = bothSet ? formatTimecode(cutOut - cutIn) : "—";
     lengthText.classList.toggle("invalid", bothSet && cutOut <= cutIn);
@@ -246,6 +302,9 @@ export function setupPlayer({ video, form, jobElement }) {
     else if (key === "o") writeMark("out", video ? video.currentTime : 0);
     else if (key === "l" && markInput("largada")) writeMark("largada", video ? video.currentTime : 0);
     else if (key === "v" && markInput("speed")) writeMark("speed", video ? video.currentTime : 0);
+    else if (key === "r" && markInput("result") && !isGeneralVideo()) {
+      writeMark("result", video ? video.currentTime : 0);
+    }
     else if (key === "I") seek(readMark("in") ?? 0);
     else if (key === "O") seek(readMark("out") ?? duration());
     else if (key === "ArrowLeft") event.shiftKey ? seekBy(-1) : stepFrames(-1);
@@ -265,6 +324,8 @@ export function setupPlayer({ video, form, jobElement }) {
     // "Limpar": no largada, so no clock in the clip; no speed mark, no speed.
     if (event.target.closest("[data-clear-largada]")) clearMark("largada");
     if (event.target.closest("[data-clear-speed-mark]")) clearMark("speed");
+    // No result mark: the result is on the whole clip (LIVESTACK-75).
+    if (event.target.closest("[data-clear-result-mark]")) clearMark("result");
   });
   function clearMark(name) {
     const input = markInput(name);
@@ -286,6 +347,8 @@ export function setupPlayer({ video, form, jobElement }) {
     if (!markInput(activeMark)) setActive("in");
     render();
   });
+  // "Vídeo geral" ticked or unticked: the result's line goes or comes back.
+  form.addEventListener("general-video-changed", render);
   cutBar.addEventListener("click", (event) => {
     const box = cutBar.getBoundingClientRect();
     seek(((event.clientX - box.left) / box.width) * duration());
@@ -302,5 +365,5 @@ export function setupPlayer({ video, form, jobElement }) {
   }
   setActive("in");
   render();
-  return { handleKey, readMark, speedStart };
+  return { handleKey, readMark, speedStart, resultStart };
 }

@@ -11,7 +11,7 @@ the old narrow clip with its sound, ignoring task fields it does not know.
 To add a feature (LIVESTACK-47 did, for pass results in the overlay,
 LIVESTACK-48 for the running clock, LIVESTACK-53 for its new look,
 LIVESTACK-67 for the top speed under the clock, LIVESTACK-74 for general
-videos):
+videos, LIVESTACK-75 for the result line from a moment of the clip):
 
 1. add it to RenderFeature and to the list the worker declares
    (worker/render_features.py);
@@ -28,7 +28,7 @@ from datetime import datetime
 
 from orchestrator.domain.fleet_snapshot import FleetSnapshot
 from orchestrator.domain.pass_clock import clock_for_render
-from orchestrator.domain.pass_results import pass_text_for_render
+from orchestrator.domain.pass_results import pass_result_for_job, render_start, render_text
 from orchestrator.domain.pass_speed import speed_for_render
 from orchestrator.domain.review_queue import NO_HOLDER_ONLINE
 from orchestrator.repositories import leases as leases_repo
@@ -69,9 +69,16 @@ NO_HOLDER_CAN_RENDER_GENERAL_VIDEO = (
     "waiting for a holder of the raw that can render a general video"
     " (a worker updated to 0.9.0 or later)"
 )
+# The same when the job's result line starts at a moment of the clip
+# (LIVESTACK-75): 0.10.0 draws it from there.
+NO_HOLDER_CAN_RENDER_RESULT_FROM_TIME = (
+    "waiting for a holder of the raw that can draw the result from a moment of the clip"
+    " (a worker updated to 0.10.0 or later)"
+)
 # The features newer than LIVESTACK-50's, newest first, with the sentence
 # that says a worker is missing exactly that one (process_waiting_reason).
 NEWER_FEATURE_REASONS = [
+    (RenderFeature.RESULT_FROM_TIME, NO_HOLDER_CAN_RENDER_RESULT_FROM_TIME),
     (RenderFeature.GENERAL_VIDEO, NO_HOLDER_CAN_RENDER_GENERAL_VIDEO),
     (RenderFeature.SPEED, NO_HOLDER_CAN_RENDER_SPEED),
     (RenderFeature.CLOCK_TOP_RIGHT, NO_HOLDER_CAN_RENDER_CLOCK_TOP_RIGHT),
@@ -85,6 +92,7 @@ def required_render_features(
     pass_result_text: str | None = None,
     pass_clock: RenderClock | None = None,
     pass_speed: RenderSpeed | None = None,
+    pass_result_start_s: float | None = None,
 ) -> list[str]:
     """The features a render of this job needs now, in a fixed order.
 
@@ -108,6 +116,11 @@ def required_render_features(
                  worker before 0.8.0 would leave it out.
     general_video: the job is a general video (LIVESTACK-74): no car and
                  no passagem, which a worker before 0.9.0 cannot read.
+    result_from_time: the render's result line starts at a moment of the
+                 clip (ProcessTask.pass_result_start_s, LIVESTACK-75; pass
+                 it here). A worker before 0.10.0 would ignore the start
+                 and show the result on the whole clip. A result on the
+                 whole clip needs nothing new.
     """
     needed = []
     if needs_framing(job_row["display_width"], job_row["display_height"], job_row["rotation"]):
@@ -124,6 +137,8 @@ def required_render_features(
         needed.append(RenderFeature.SPEED.value)
     if job_row["general_video"]:
         needed.append(RenderFeature.GENERAL_VIDEO.value)
+    if pass_result_text is not None and pass_result_start_s is not None:
+        needed.append(RenderFeature.RESULT_FROM_TIME.value)
     return needed
 
 
@@ -162,8 +177,9 @@ def process_waiting_reason(connection: sqlite3.Connection, job_row, now: datetim
     No confirmed holder online (and not paused) → NO_HOLDER_ONLINE; holders
     online but none declared the features the job needs → NO_HOLDER_CAN_RENDER,
     or the sentence of the newest feature a holder is missing when that is
-    all that stops it (NO_HOLDER_CAN_RENDER_GENERAL_VIDEO for a general
-    video, 0.9.0; NO_HOLDER_CAN_RENDER_SPEED for the top speed, 0.8.0;
+    all that stops it (NO_HOLDER_CAN_RENDER_RESULT_FROM_TIME for a result
+    from a moment of the clip, 0.10.0; NO_HOLDER_CAN_RENDER_GENERAL_VIDEO
+    for a general video, 0.9.0; NO_HOLDER_CAN_RENDER_SPEED for the top speed, 0.8.0;
     NO_HOLDER_CAN_RENDER_CLOCK_TOP_RIGHT for the new result and clock look,
     0.7.0; NO_HOLDER_CAN_RENDER_CLOCK for the clock, 0.6.0;
     NO_HOLDER_CAN_RENDER_PASS_RESULT for the result pill, 0.5.0).
@@ -177,11 +193,13 @@ def process_waiting_reason(connection: sqlite3.Connection, job_row, now: datetim
     ]
     if not available:
         return NO_HOLDER_ONLINE
+    pass_result = pass_result_for_job(connection, job_row)
     required = required_render_features(
         job_row,
-        pass_text_for_render(connection, job_row),
+        render_text(pass_result),
         clock_for_render(connection, job_row),
         speed_for_render(connection, job_row),
+        render_start(pass_result),
     )
     if any(can_render(worker_row, required) for worker_row in available):
         return None

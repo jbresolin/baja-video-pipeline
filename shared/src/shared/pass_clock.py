@@ -31,13 +31,20 @@ The speed (LIVESTACK-67): "Aceleração e Velocidade" adds a second pill
 under the clock, the run's top speed, from the frame where the reviewer
 marked the car crossing the speed trap to the end of the clip. Its rule is
 the largada's: shown when the raw time, in whole microseconds, is at or
-after the mark's (speed_shown_at; the vectors' `speed_cases`).
+after the mark's (shown_from_mark_at; the vectors' `speed_cases`).
 
 The speed N seconds before the end (LIVESTACK-68): a prova may show the
 speed for the last N seconds of the clip instead of from a mark. Where
-that starts is worked out once (speed_start_before_end; the vectors'
+that starts is worked out once (start_before_clip_end; the vectors'
 `speed_before_end_cases`) and then used exactly like a mark, so the
 worker needs no new rule.
+
+The result line from a moment (LIVESTACK-75): a prova without a clock may
+show its result from the reviewer's "Resultado" mark, or for the last N
+seconds of the clip, instead of on the whole clip. Both use the speed's
+two rules unchanged: the start is the mark or start_before_clip_end, and
+the pill is on from shown_from_mark_at. They were named for the speed
+(speed_shown_at, speed_start_before_end) until the result shared them.
 """
 
 import math
@@ -121,35 +128,37 @@ def result_shown_at(raw_time_s: float, largada_s: float, official: int, decimals
     return result_shown(elapsed_microseconds(raw_time_s, largada_s), official, decimals)
 
 
-def speed_shown_at(raw_time_s: float, speed_mark_s: float) -> bool:
-    """Whether the speed pill is shown at a moment of the raw video (LIVESTACK-67).
+def shown_from_mark_at(raw_time_s: float, mark_s: float) -> bool:
+    """Whether a pill shown from a mark is on at a moment of the raw video.
 
-    From the speed-trap mark on, to the end of the clip; the same whole
-    microsecond comparison as the largada's, so the frame the reviewer
-    marked (the page writes the mark rounded down to the millisecond)
-    shows the speed and the frame before it does not.
+    The top speed from its speed-trap mark (LIVESTACK-67), and the result
+    line from its start (LIVESTACK-75): from the mark on, to the end of the
+    clip. The same whole microsecond comparison as the largada's, so the
+    frame the reviewer marked (the page writes marks rounded down to the
+    millisecond) shows the pill and the frame before it does not.
     """
-    return elapsed_microseconds(raw_time_s, speed_mark_s) >= 0
+    return elapsed_microseconds(raw_time_s, mark_s) >= 0
 
 
 MICROSECONDS_PER_MILLISECOND = 1_000
 
 
-def speed_start_before_end(
+def start_before_clip_end(
     *,
     cut_in_s: float | None,
     cut_out_s: float | None,
     duration_s: float | None,
     seconds_before_end: float,
 ) -> float | None:
-    """Where the speed pill starts when it is shown N s before the clip's end (LIVESTACK-68).
+    """Where a pill shown for the last N s of the clip starts, in raw-video seconds.
 
-    The clip ends at the cut-out, or at the end of the video without one;
-    the start is that end minus N, rounded down to the millisecond like a
+    The top speed (LIVESTACK-68) and the result line (LIVESTACK-75). The
+    clip ends at the cut-out, or at the end of the video without one; the
+    start is that end minus N, rounded down to the millisecond like a
     mark, and never before the cut-in (a clip shorter than N shows the
-    speed throughout). Counted in whole microseconds, so 5.1 − 3 is 2.1 and
+    pill throughout). Counted in whole microseconds, so 5.1 − 3 is 2.1 and
     not 2.099 (the vectors' `speed_before_end_cases`; js/pass_clock.js has
-    the same rule). None when no end is known: then there is no speed.
+    the same rule). None when no end is known.
     """
     clip_end_s = cut_out_s if cut_out_s is not None else duration_s
     if clip_end_s is None:

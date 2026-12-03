@@ -13,6 +13,7 @@ from pathlib import Path
 
 from shared.ffmpeg_clock import ClockOverlay, clock_filter
 from shared.ffmpeg_picture import BlurFill, picture_filters
+from shared.ffmpeg_timed_result import TimedResultOverlay, timed_result_filter
 from shared.framing import FramePlan
 
 NVENC_ENCODER = "h264_nvenc"
@@ -203,6 +204,7 @@ def build_final_render_command(
     tone_map_hdr: bool = False,
     frame_plan: FramePlan | None = None,
     clock: ClockOverlay | None = None,
+    timed_result: TimedResultOverlay | None = None,
 ) -> list[str]:
     """Command that trims the raw, draws the overlay and normalises loudness.
 
@@ -221,11 +223,17 @@ def build_final_render_command(
     one (LIVESTACK-53), and the top speed from its mark when it has one
     (LIVESTACK-67); it needs `overlay_image`. None = the command is
     exactly the one before LIVESTACK-48.
+    `timed_result` (LIVESTACK-75, shared.ffmpeg_timed_result) lays the
+    result pill on from a moment of the clip, for a clip without a clock;
+    it needs `overlay_image` too. None = the command before LIVESTACK-75.
     """
     if cut_out_s <= cut_in_s:
         raise ValueError("cut_out_s must be greater than cut_in_s")
     if clock is not None and overlay_image is None:
         raise ValueError("the clock is drawn on top of the overlay image; pass both")
+    if timed_result is not None and (overlay_image is None or clock is not None):
+        # With a clock the result comes in at the freeze (ClockOverlay.result_png).
+        raise ValueError("a timed result needs the overlay image and no clock")
     duration_s = cut_out_s - cut_in_s
 
     inputs = ["-ss", f"{cut_in_s:.3f}", "-i", str(raw_path)]
@@ -240,6 +248,16 @@ def build_final_render_command(
     )
     if overlay_image is None:
         filters = [*picture[:-1], f"{picture[-1]},format=yuv420p[video]"]
+    elif timed_result is not None:
+        # The still lower third, then the result pill from its start (LIVESTACK-75).
+        inputs += ["-i", str(overlay_image), "-i", str(timed_result.png)]
+        result_step = timed_result_filter(timed_result, source="lower_third", result_input=2)
+        filters = [
+            *picture[:-1],
+            f"{picture[-1]}[base]",
+            "[base][1:v]overlay=x=0:y=main_h-overlay_h[lower_third]",
+            result_step + ",format=yuv420p[video]",
+        ]
     elif clock is None:
         inputs += ["-i", str(overlay_image)]
         filters = [

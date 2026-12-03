@@ -7,7 +7,9 @@
 The job page (Job.pass_result), the render task
 (ProcessTask.pass_result_text), the render features it needs and the
 "clip no longer matches" check (render_inputs.inputs_now) all come
-through here, so they always see the same text.
+through here, so they always see the same text. Also where the line
+starts in a prova without a clock (LIVESTACK-75, domain/result_start.py):
+PassResult.result_start_s, ProcessTask.pass_result_start_s.
 
 A job's prova is matched to the configuration by its results API id
 (Prova.external_id, set by the sync from the results API); a manual prova
@@ -32,6 +34,7 @@ from orchestrator.domain.pass_results_config import (
     parse_config,
 )
 from orchestrator.domain.pass_text import PassText, build_pass_text
+from orchestrator.domain.result_start import result_start_for_job
 from orchestrator.domain.results_table import BadTableError, ResultsTable, parse_table
 from orchestrator.repositories import app_settings as settings_repo
 from orchestrator.repositories import catalog as catalog_repo
@@ -186,9 +189,18 @@ def pass_result_for_job(connection: sqlite3.Connection, job_row: Any) -> PassRes
         return PassResult(problem=PassResultProblem.NOT_CONFIGURED)
     chosen = job_row["show_pass_result"]
     show = prova_config.show_by_default if chosen is None else bool(chosen)
+    # When the line appears (LIVESTACK-75): the whole clip, the last N s, or
+    # from the "Resultado" mark; known before any result is.
+    start_spec = prova_config.result.start
+    timing = {
+        "seconds_before_end": start_spec.seconds_before_end,
+        "from_mark": start_spec.from_mark,
+        "result_mark_s": job_row["result_mark_s"],
+        "result_start_s": result_start_for_job(job_row, start_spec),
+    }
     event = event_id(connection)
     if not event:
-        return PassResult(configured=True, show=show, problem=PassResultProblem.NO_EVENT)
+        return PassResult(configured=True, show=show, problem=PassResultProblem.NO_EVENT, **timing)
     resultado_id = resultado_id_for(event, prova_config)
     table_row = pass_results_repo.get_table_row(connection, resultado_id)
     fetch = fetch_status(table_row, resultado_id)
@@ -206,6 +218,7 @@ def pass_result_for_job(connection: sqlite3.Connection, job_row: Any) -> PassRes
         problem=outcome.problem,
         problem_detail=outcome.detail,
         fetch=fetch,
+        **timing,
     )
 
 
@@ -228,6 +241,20 @@ def render_text(result: PassResult) -> str | None:
     return result.text if result.show else None
 
 
+def render_start(result: PassResult) -> float | None:
+    """Where a render's result pill starts (LIVESTACK-75); None = the whole clip, or no pill.
+
+    Only when the render draws a line: a start without a text would ask
+    for the render feature `result_from_time` for nothing.
+    """
+    return result.result_start_s if render_text(result) is not None else None
+
+
 def pass_text_for_render(connection: sqlite3.Connection, job_row: Any) -> str | None:
     """ProcessTask.pass_result_text for this job now (None = no result pill)."""
     return render_text(pass_result_for_job(connection, job_row))
+
+
+def pass_result_start_for_render(connection: sqlite3.Connection, job_row: Any) -> float | None:
+    """ProcessTask.pass_result_start_s for this job now (None = on the whole clip)."""
+    return render_start(pass_result_for_job(connection, job_row))

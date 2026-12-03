@@ -75,6 +75,7 @@
         <span class="cut-range" id="cut-range"></span>
         <span class="largada-mark" id="largada-mark" hidden></span>
         <span class="speed-mark" id="speed-mark" hidden></span>
+        <span class="result-mark" id="result-mark" hidden></span>
         <span class="playhead" id="playhead"></span>
       </div>
       <span class="timecode total" id="total-time">{{ (job.duration_s or 0)|timecode }}</span>
@@ -100,6 +101,8 @@
         {% if clock_box %}<dt><kbd>l</kbd></dt><dd>{{ t("shortcuts.largada") }}</dd>{% endif %}
         {# No v for a prova that shows the speed N s before the clip's end (LIVESTACK-68). #}
         {% if clock_box and clock_box.speed and not clock_box.speed.before_end_line %}<dt><kbd>v</kbd></dt><dd>{{ t("shortcuts.speed_mark") }}</dd>{% endif %}
+        {# The "Resultado" mark (LIVESTACK-75), for a prova whose result appears from it. #}
+        {% if pass_box and pass_box.from_mark %}<dt><kbd>r</kbd></dt><dd>{{ t("shortcuts.result_mark") }}</dd>{% endif %}
         <dt><kbd>-</kbd> / <kbd>=</kbd></dt><dd>{{ t("shortcuts.nudge") }}</dd>
         <dt><kbd>p</kbd></dt><dd>{{ t("shortcuts.play_cut") }}</dd>
         <dt><kbd>Ctrl</kbd>+<kbd>S</kbd></dt><dd>{{ t("shortcuts.save") }}</dd>

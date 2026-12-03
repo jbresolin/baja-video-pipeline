@@ -28,7 +28,7 @@ speed mark, or, when the prova's speed block has `seconds_before_end`
     start = (cut-out, or the video's duration without one) − N,
             rounded down to the millisecond, never before the cut-in
 
-(shared.pass_clock.speed_start_before_end). That start goes into
+(shared.pass_clock.start_before_clip_end). That start goes into
 RenderSpeed.speed_mark_s, exactly where a mark would, so a 0.8.0 worker
 draws it with the rule it already has. The job's stored speed mark is
 then kept but not used: switching the configuration back restores it.
@@ -51,7 +51,7 @@ from orchestrator.domain.pass_text import format_number, run_value
 from orchestrator.domain.results_table import ResultsTable
 from orchestrator.repositories import pass_results as pass_results_repo
 from shared.models import PassClock, PassResultProblem, PassSpeed, RenderSpeed
-from shared.pass_clock import speed_start_before_end
+from shared.pass_clock import start_before_clip_end
 
 
 @dataclass(frozen=True)
@@ -100,7 +100,7 @@ def speed_start_for_job(job_row: Any, spec: SpeedSpec) -> float | None:
     """
     if spec.seconds_before_end is None:
         return job_row["speed_mark_s"]
-    return speed_start_before_end(
+    return start_before_clip_end(
         cut_in_s=job_row["cut_in_s"],
         cut_out_s=job_row["cut_out_s"],
         duration_s=job_row["duration_s"],

@@ -34,7 +34,7 @@ from pathlib import Path
 import pytest
 
 from review_ui.templating import STATIC_DIR
-from shared.pass_clock import speed_start_before_end
+from shared.pass_clock import start_before_clip_end
 
 VECTORS_PATH = Path(__file__).resolve().parents[1] / "fixtures" / "pass_clock" / "vectors.json"
 VECTORS = json.loads(VECTORS_PATH.read_text(encoding="utf-8"))["speed_before_end_cases"]
@@ -55,7 +55,7 @@ def test_python_puts_the_speed_start_where_the_file_says(case):
     }
 
     # Act: ask the Python rule where the speed starts.
-    start = speed_start_before_end(**cuts, seconds_before_end=case["seconds_before_end"])
+    start = start_before_clip_end(**cuts, seconds_before_end=case["seconds_before_end"])
 
     # Assert: exactly the start the file expects (None: no end known, no speed).
     assert start == case["start_s"], f"Python must start at {case['start_s']} for: {case['why']}"
@@ -66,7 +66,7 @@ def test_the_python_start_is_a_whole_number_of_milliseconds_when_the_cuts_are():
     cuts = {"cut_in_s": 0.25, "cut_out_s": 9.871, "duration_s": 12.0}
 
     # Act: 3 s before its end.
-    start = speed_start_before_end(**cuts, seconds_before_end=3)
+    start = start_before_clip_end(**cuts, seconds_before_end=3)
 
     # Assert: 6.871 s, which a worker's microsecond rule reads back as 6 871 000 µs.
     assert start == 6.871, "the start must be the cut-out minus 3 s"
@@ -76,9 +76,9 @@ def test_the_python_start_is_a_whole_number_of_milliseconds_when_the_cuts_are():
 # The JavaScript rule, run in Node over the same cases: one line of JSON
 # out, the start for every case in order (null for no start).
 NODE_SCRIPT = """
-const { speedStartBeforeEnd } = await import(process.env.MODULE);
+const { startBeforeClipEnd } = await import(process.env.MODULE);
 const cases = JSON.parse(process.env.CASES);
-console.log(JSON.stringify(cases.map((c) => speedStartBeforeEnd({
+console.log(JSON.stringify(cases.map((c) => startBeforeClipEnd({
   cutIn: c.cut_in_s, cutOut: c.cut_out_s, duration: c.duration_s,
   secondsBeforeEnd: c.seconds_before_end,
 }))));

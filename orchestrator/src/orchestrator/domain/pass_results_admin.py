@@ -132,6 +132,7 @@ def test_pass_result(
         resultado_id=resultado_id,
         fetch=fetch_status(row, resultado_id),
         **_test_speed(context, prova_config, event, request),
+        **_result_timing(prova_config),
     )
     if table is None:
         return answer.model_copy(update={"problem": PassResultProblem.NOT_FETCHED})
@@ -157,6 +158,17 @@ def test_pass_result(
             "clock_problem_detail": None if prova_config.clock is None else clock.detail,
         }
     )
+
+
+def _result_timing(prova_config: ProvaPassConfig) -> dict:
+    """When the result appears (LIVESTACK-75), so "Testar" can say it; {} without a result."""
+    if prova_config.result is None:
+        return {}
+    start = prova_config.result.start
+    return {
+        "result_seconds_before_end": start.seconds_before_end,
+        "result_from_mark": start.from_mark,
+    }
 
 
 def _test_speed(

@@ -369,6 +369,11 @@ class RenderFeature(StrEnum):
     # lower third at all ("Sem tarja"). A worker before 0.9.0 reads car and
     # passagem as required and would refuse the task. Installer 0.9.0.
     GENERAL_VIDEO = "general_video"
+    # The result line from a moment of the clip (LIVESTACK-75): the result
+    # pill on an image of its own, laid on from ProcessTask.
+    # pass_result_start_s to the end. A worker before 0.10.0 would ignore the
+    # start and show the result on the whole clip. Installer 0.10.0.
+    RESULT_FROM_TIME = "result_from_time"
 
 
 class PassResultProblem(StrEnum):

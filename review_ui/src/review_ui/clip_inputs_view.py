@@ -150,6 +150,29 @@ def _speed_sentence(clip: RenderSpeed | None, now: RenderSpeed | None) -> str:
     return text("outdated.speed.changed", clip=_speed_text(clip), now=_speed_text(now))
 
 
+def _result_moment(inputs: RenderInputs) -> str:
+    """ "a partir de 0:06,200", or "no clipe todo" when the line is on from the first frame."""
+    shown_from = inputs.result_shown_from()
+    if shown_from is None:
+        return text("outdated.result_start.whole_clip")
+    return text("outdated.result_start.from", time=format_timecode(shown_from))
+
+
+def _result_start_sentence(clip: RenderInputs, now: RenderInputs) -> str:
+    """The same result line comes in at another moment (LIVESTACK-75).
+
+    The mark moved or was removed, the cut-out moved in the "N s before the
+    end" mode, or the prova's mode changed. Listed only while both clips
+    draw a line (a line published or gone is the result line's sentence).
+    """
+    return text(
+        "outdated.result_start.moved",
+        text=now.pass_result_text or "",
+        clip=_result_moment(clip),
+        now=_result_moment(now),
+    )
+
+
 # A general video's inputs (LIVESTACK-74): the box, title, second line, "Sem tarja".
 GENERAL_VIDEO_FIELDS = (
     RenderInputField.GENERAL_VIDEO,
@@ -213,6 +236,8 @@ def difference_sentence(field: RenderInputField, clip: RenderInputs, now: Render
         return text("outdated.audio.dropped_now" if now.no_audio else "outdated.audio.kept_now")
     if field == RenderInputField.PASS_RESULT:
         return _pass_result_sentence(clip.pass_result_text, now.pass_result_text)
+    if field == RenderInputField.RESULT_START:
+        return _result_start_sentence(clip, now)
     if field == RenderInputField.CLOCK:
         return _clock_sentence(clip.pass_clock, now.pass_clock)
     if field == RenderInputField.SPEED:

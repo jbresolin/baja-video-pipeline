@@ -35,7 +35,8 @@ one stays in force. Shape (docs/design.md §32 has a commented example):
           "resultado": "SUS",
           "result": {"column": "Passou Obstáculo 1",
                      "verdict": {"SIM": "Passou", "NÃO": "Não passou"},
-                     "count": {"one": "cone", "other": "cones"}}   # optional
+                     "count": {"one": "cone", "other": "cones"},   # optional
+                     "from_mark": true}   # LIVESTACK-75, optional, below
         }
       }
     }
@@ -56,6 +57,13 @@ verdict, `unit`, `decimals`, `penalties`, `corrected_column` and a `clock`
 block are refused (they need a number); `extra` columns still follow.
 The checks are in pass_results_config_verdict.py.
 
+When the result appears (LIVESTACK-75, docs/design.md §45), only in a
+prova without a clock: `"seconds_before_end": N` in the `result` block
+shows it for the last N seconds of the clip, `"from_mark": true` from the
+reviewer's "Resultado" mark; neither = the whole clip. Both, or either
+next to a `clock` block, are refused. The checks are in
+pass_results_config_result_start.py.
+
 Keys starting with "_" are ignored anywhere, so a "_comment" can say why
 something is set (JSON has no comments). Any other unknown key is an
 error: a typo such as "show_by_defalt" would otherwise be silently ignored.
@@ -67,6 +75,12 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
+from orchestrator.domain.pass_results_config_result_start import (
+    WHOLE_CLIP,
+    ResultStartSpec,
+    checked_result_start,
+    refuse_result_start_with_clock,
+)
 from orchestrator.domain.pass_results_config_values import (
     ConfigError,
     PenaltyNames,
@@ -115,7 +129,8 @@ class ResultSpec:
     With `verdict` (LIVESTACK-73) the value is a word ("SIM (1 )") shown
     as configured ("Passou · 1 cone") instead of a number; unit, decimals,
     penalties and corrected_column are then refused, so they keep their
-    defaults.
+    defaults. `start` (LIVESTACK-75) says when the line appears in a prova
+    without a clock: the whole clip, the last N s, or from the mark.
     """
 
     column: str
@@ -125,6 +140,7 @@ class ResultSpec:
     corrected_column: str | None = None
     extra: tuple[ExtraSpec, ...] = ()
     verdict: VerdictSpec | None = None
+    start: ResultStartSpec = WHOLE_CLIP
 
 
 @dataclass(frozen=True)
@@ -227,6 +243,9 @@ def _prova(prova_id: str, value: Any, path: list[str]) -> ProvaPassConfig:
         raise ConfigError(path, "nothing_to_show", "needs a 'result' or a 'clock' block")
     if result is not None and result.verdict is not None and clock is not None:
         refuse_clock_with_verdict([*path, "clock"])
+    if result is not None and clock is not None:
+        # With a clock the result appears when it stops (LIVESTACK-75).
+        refuse_result_start_with_clock(entry["result"], [*path, "result"])
     speed = _speed(entry["speed"], [*path, "speed"]) if "speed" in entry else None
     if speed is not None and clock is None:
         # The speed pill sits under the clock and is drawn only with it.
@@ -257,6 +276,8 @@ def _result(value: Any, path: list[str]) -> ResultSpec:
             "extra",
             "verdict",
             "count",
+            "seconds_before_end",
+            "from_mark",
         },
         required={"column"},
     )
@@ -278,6 +299,7 @@ def _result(value: Any, path: list[str]) -> ResultSpec:
         ),
         extra=_extras(entry.get("extra", []), [*path, "extra"]),
         verdict=verdict,
+        start=checked_result_start(entry, path),
     )
 
 

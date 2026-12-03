@@ -1,13 +1,14 @@
 """ "Testar" on the Settings page's "Resultados das passagens" block, in words (LIVESTACK-47).
 
 The admin picks a prova, a car and a passagem; the orchestrator fetches the
-tables and answers the line a render would burn in (or why none), the
-clock's stop (LIVESTACK-48), the top speed under it (LIVESTACK-67), and
-the car's row as the API sent it. This module turns that answer into what
-the block shows. Moved out of pass_results_settings_view.py when the speed
-made that file too long. Plain functions over the API models, tested
-without a server. Text from the results API is only passed on as plain
-strings, so the templates escape it like any other text.
+tables and answers the line a render would burn in (or why none), when
+it appears (LIVESTACK-75), the clock's stop (LIVESTACK-48), the top speed
+under it (LIVESTACK-67), and the car's row as the API sent it. This module
+turns that answer into what the block shows. Moved out of
+pass_results_settings_view.py when the speed made that file too long.
+Plain functions over the API models, tested without a server. Text from
+the results API is only passed on as plain strings, so the templates
+escape it like any other text.
 """
 
 from dataclasses import dataclass, field
@@ -45,6 +46,9 @@ class TrialOutcome:
     fetch_warning: str | None
     fetch_error: str | None
     unknown_penalties: str | None
+    # "(aparece 3 s antes do fim do clipe)" or "(aparece na marca de
+    # resultado)" (LIVESTACK-75); None for a result on the whole clip.
+    result_timing: str | None = None
     # "Cronômetro para em 66,0 s." or why not, for a prova with a clock
     # (LIVESTACK-48); None otherwise.
     clock: Markup | str | None = None
@@ -93,6 +97,7 @@ def trial_outcome(
             if answer.unknown_penalties
             else None
         ),
+        result_timing=trial_result_timing(answer),
         clock=trial_clock(answer),
         speed=trial_speed(answer),
         rows=[
@@ -101,6 +106,16 @@ def trial_outcome(
         ],
         unsaved=unsaved,
     )
+
+
+def trial_result_timing(answer: PassResultTestResponse) -> str | None:
+    """When the result line appears (LIVESTACK-75), or None for the whole clip."""
+    if answer.result_seconds_before_end is not None:
+        seconds = short_number(answer.result_seconds_before_end)
+        return text("pass_results.test.result_before_end", seconds=seconds)
+    if answer.result_from_mark:
+        return text("pass_results.test.result_from_mark")
+    return None
 
 
 def trial_clock(answer: PassResultTestResponse) -> Markup | str | None:

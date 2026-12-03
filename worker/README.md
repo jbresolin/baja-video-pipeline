@@ -210,7 +210,8 @@ from it. Partial raws nobody resumed for 24 h are deleted at start.
   render options, declared the same way: a preview after each render, and
   "Baixar clipe" uploads; `speed`, LIVESTACK-67, installer 0.8.0, the top
   speed under the clock; `general_video`, LIVESTACK-74, installer 0.9.0,
-  videos with no car or passagem). An orchestrator older than contract 2.6.0
+  videos with no car or passagem; `result_from_time`, LIVESTACK-75,
+  installer 0.10.0, the result line from a moment of the clip). An orchestrator older than contract 2.6.0
   refuses that field with 400: the beat is resent without it, and it is
   left out for 5 minutes. Acts on `lost` leases, `accepting_new_raws`,
   `deletable_job_ids` and `role`.
@@ -261,7 +262,15 @@ from it. Partial raws nobody resumed for 24 h are deleted at start.
   the same font file and colour (`shared/ffmpeg_clock.py`), from the
   largada on, frozen on the official time. With a clock the result pill is
   its own small PNG, laid on from the freeze frame to the end
-  (`OverlayLayout.result`); without one it stays in the still PNG. The
+  (`OverlayLayout.result`); without one it stays in the still PNG, unless
+  the task carries `pass_result_start_s` (LIVESTACK-75, installer 0.10.0:
+  a prova without a clock whose result appears from the reviewer's
+  "Resultado" mark or for the last N seconds of the clip). Then the same
+  pill, in the same place, is that small PNG of its own
+  (`overlay_result.write_timed_result`), laid on from the start to the end
+  of the clip with the speed's microsecond rule
+  (`shared/ffmpeg_timed_result.py`); the start is in the sidecar (a 0.9.0
+  sidecar, without it, is rendered again) and in the report. The
   clock is in the sidecar and the report too (a 0.6.0 sidecar, without
   the unit, is rendered again). When the task also carries `pass_speed`
   (LIVESTACK-67, "Aceleração e Velocidade", installer 0.8.0), the run's

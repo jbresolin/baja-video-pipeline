@@ -23,6 +23,7 @@ from shared.ffmpeg import (
     build_thumbnail_command,
 )
 from shared.ffmpeg_clock import ClockOverlay
+from shared.ffmpeg_timed_result import TimedResultOverlay
 from shared.framing import FramePlan
 from shared.media_probe import MediaInfo, build_probe_command, parse_probe_output
 from worker.leases import CancelToken
@@ -118,10 +119,13 @@ class MediaTools:
         frame_plan: FramePlan | None = None,
         keep_audio: bool = True,
         clock: ClockOverlay | None = None,
+        timed_result: TimedResultOverlay | None = None,
     ) -> None:
         """`frame_plan`: turn and fit the picture (LIVESTACK-50); None = as before.
         `keep_audio=False` ("Sem áudio") renders without sound. `clock`: the
-        running clock (LIVESTACK-48, shared.ffmpeg_clock); None = no clock."""
+        running clock (LIVESTACK-48, shared.ffmpeg_clock); None = no clock.
+        `timed_result`: the result pill from a moment of the clip
+        (LIVESTACK-75, shared.ffmpeg_timed_result); None = as before."""
         args = build_final_render_command(
             raw,
             clip,
@@ -134,6 +138,7 @@ class MediaTools:
             tone_map_hdr=info.is_hdr,
             frame_plan=frame_plan,
             clock=clock,
+            timed_result=timed_result,
         )
         self.run_ffmpeg(args, cancel, what="final render")
 

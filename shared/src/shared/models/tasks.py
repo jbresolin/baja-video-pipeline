@@ -137,6 +137,13 @@ class ProcessTask(ReadByClients):
     # configured, or the reviewer turned it off). Only sent to workers that
     # declared RenderFeature.PASS_RESULT.
     pass_result_text: PassResultText | None = None
+    # Where the result pill appears, in raw-video seconds (LIVESTACK-75): for
+    # a prova without a clock whose result is shown from the reviewer's
+    # "Resultado" mark or for the last N seconds of the clip. From that frame
+    # to the end of the clip, as the speed from its mark. None = on the whole
+    # clip, as before. Only with a result text and never with a clock; only
+    # sent to workers that declared RenderFeature.RESULT_FROM_TIME.
+    pass_result_start_s: Seconds | None = None
     # The running clock (LIVESTACK-48): from the largada the reviewer marked,
     # counting up to the official time of the passagem and frozen there.
     # None = no clock (not configured for the prova, no largada, no

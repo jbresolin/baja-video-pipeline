@@ -56,6 +56,9 @@ def changed_inputs(clip: RenderInputs, now: RenderInputs) -> list[RenderInputFie
     # The result line (LIVESTACK-47); None on both sides = no pill either way.
     if clip.pass_result_text != now.pass_result_text:
         changed.append(RenderInputField.PASS_RESULT)
+    # Where it starts (LIVESTACK-75), when both clips draw a line.
+    if not _same_result_start(clip, now):
+        changed.append(RenderInputField.RESULT_START)
     # The running clock (LIVESTACK-48); None on both sides = no clock either way.
     if not _same_clock(clip.pass_clock, now.pass_clock):
         changed.append(RenderInputField.CLOCK)
@@ -92,6 +95,20 @@ def _changed_general_inputs(clip: RenderInputs, now: RenderInputs) -> list[Rende
     if bool(clip.no_lower_third) != bool(now.no_lower_third):
         changed.append(RenderInputField.NO_LOWER_THIRD)
     return changed
+
+
+def _same_result_start(clip: RenderInputs, now: RenderInputs) -> bool:
+    """The result line starts at (nearly) the same moment, or one side draws no line.
+
+    A line published, changed or removed is PASS_RESULT's sentence; this
+    one is only about *when* it comes in (RenderInputs.result_shown_from:
+    a start at the cut-in is the whole clip). A start within half a
+    millisecond is the same, like a mark: a "3 s before the end" start
+    that lands where an old mark was changes nothing on screen.
+    """
+    if clip.pass_result_text is None or now.pass_result_text is None:
+        return True
+    return _same_cut(clip.result_shown_from(), now.result_shown_from())
 
 
 def _same_clock(clip: RenderClock | None, now: RenderClock | None) -> bool:

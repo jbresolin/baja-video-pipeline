@@ -41,6 +41,11 @@ TEXT: dict[str, str] = {
     "pass_speed.before_largada": (
         "A marca de velocidade está antes da largada. Confira se marcou o quadro certo."
     ),
+    # The mark at or after the end of the cut (js/mark_outside_cut.js; never blocks).
+    "pass_speed.mark_after_cut": (
+        "A marca de velocidade está no fim do corte ou depois: o clipe sai sem a velocidade. "
+        "Mova a marca ou estenda o fim do corte."
+    ),
     # --- Shortcuts box ---
     "shortcuts.speed_mark": "Marcar a velocidade (passagem pela medição)",
     # --- The clip on air no longer matches (clip_inputs_view.py) ---

@@ -309,6 +309,11 @@ class Job(ReadByClients):
     # The top speed under the clock (LIVESTACK-67): where the car crosses
     # the speed trap, in raw-video seconds (None = not marked, no speed pill).
     speed_mark_s: Seconds | None = None
+    # The result line from a moment (LIVESTACK-75): where the reviewer marked
+    # the car crossing the line or getting stuck ("Resultado"), in raw-video
+    # seconds. Used only by a prova whose result has `from_mark`; None = not
+    # marked, so the result is on the whole clip (`pass_result.result_start_s`).
+    result_mark_s: Seconds | None = None
     # "Vídeo geral" (LIVESTACK-74): a video about no one car (an interview,
     # several cars on the track). Car and passagem are then None, the prova
     # is optional, results and the clock never apply, and the clip's lower

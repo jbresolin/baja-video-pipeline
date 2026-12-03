@@ -186,12 +186,13 @@ def update_pass_results_config(body: UpdatePassResultsConfigRequest) -> PassResu
     not_json, wrong_type, unknown_key, missing_key, empty_text, too_long,
     out_of_range, not_one_of, bad_id, bad_name, nothing_to_show,
     speed_needs_clock, more_than_and_at_most, not_with_verdict,
-    count_needs_verdict, empty_verdict, same_verdict_word), and the problem's
-    own values (`line`/`column` for not_json, `expected`, `minimum`/`maximum`,
-    `more_than`/`maximum`, `choices`, `allowed`, `max_length`, `refused_key`,
-    `word`)}; the one in force stays. Audited as `pass_results_config_updated`.
+    count_needs_verdict, empty_verdict, same_verdict_word, not_both,
+    not_with_clock), and the problem's own values (`line`/`column` for
+    not_json, `expected`, `minimum`/`maximum`, `more_than`/`maximum`,
+    `choices`, `allowed`, `max_length`, `refused_key`, `other_key`, `word`)};
+    the one in force stays. Audited as `pass_results_config_updated`.
     Shape: docs/design.md §32 (the `speed` block: §40, `seconds_before_end`:
-    §42, a `verdict` result: §43)."""
+    §42, a `verdict` result: §43, when the result appears: §45)."""
     not_implemented()
 
 

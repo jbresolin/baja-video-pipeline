@@ -203,6 +203,7 @@ def job_from_row(
         largada_s=row["largada_s"],
         show_clock=_optional_bool(row["show_clock"]),
         speed_mark_s=row["speed_mark_s"],
+        result_mark_s=row["result_mark_s"],
         # "Vídeo geral" (LIVESTACK-74).
         general_video=bool(row["general_video"]),
         general_title=row["general_title"],

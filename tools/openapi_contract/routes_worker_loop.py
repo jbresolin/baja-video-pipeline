@@ -79,7 +79,9 @@ def next_task(worker_id: str, body: NextTaskRequest) -> NextTaskResponse:
     A `process` task lists `required_render_features` (a turned picture or
     one that is not 16:9 needs `framing`; "Sem áudio" on a raw with sound
     needs `no_audio`; a result line `pass_result` and `clock_top_right`, a
-    clock `clock` and `clock_top_right`, a speed under the clock `speed`)
+    clock `clock` and `clock_top_right`, a speed under the clock `speed`, a
+    general video `general_video`, a result line that starts at a moment of
+    the clip, `pass_result_start_s`, `result_from_time`)
     and is offered only to a holder whose declared render features include
     them all (LIVESTACK-50).
     The master is also offered `download_raw` for every non-discarded job

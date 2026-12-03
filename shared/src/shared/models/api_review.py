@@ -145,6 +145,11 @@ class ReviewUpdate(ReceivedByServer):
     # out = keep; `clear_speed_mark: true` removes the mark (no speed pill).
     speed_mark_s: Seconds | None = None
     clear_speed_mark: bool | None = None
+    # The result line from a moment (LIVESTACK-75): the "Resultado" mark in
+    # raw-video seconds, for a prova whose result has `from_mark`. Left out =
+    # keep; `clear_result_mark: true` removes it (the result on the whole clip).
+    result_mark_s: Seconds | None = None
+    clear_result_mark: bool | None = None
     # "Esperar o resultado oficial (até N min)" next to "Pronto" (LIVESTACK-62).
     # Read with `ready` and `reprocess` only. True: the job becomes ready as
     # usual but its render waits for the passagem's official result (and

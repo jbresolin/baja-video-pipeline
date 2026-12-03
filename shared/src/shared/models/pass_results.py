@@ -17,6 +17,7 @@ from shared.models.common import (
     PassNumber,
     ReadByClients,
     ReceivedByServer,
+    Seconds,
     SecondsBeforeEnd,
 )
 from shared.models.enums import PassResultProblem
@@ -76,6 +77,22 @@ class PassResult(ReadByClients):
     # The fetch status of the table the text comes from; None when the job
     # has no table to read (not configured, no event).
     fetch: PassResultFetch | None = None
+    # --- When the line appears, for a prova without a clock (LIVESTACK-75,
+    # the configuration's `result.seconds_before_end` / `result.from_mark`).
+    # Both left at their defaults: the whole clip, as before. ---
+    # N: the result is shown for the last N seconds of the clip.
+    seconds_before_end: SecondsBeforeEnd | None = None
+    # True: the result is shown from the reviewer's "Resultado" mark; the
+    # job page then offers the mark.
+    from_mark: bool = False
+    # The reviewer's mark (Job.result_mark_s), repeated here for the page.
+    # Kept but not used while the prova is not in the mark mode.
+    result_mark_s: Seconds | None = None
+    # Where the line would start, in raw-video seconds: the mark, or the
+    # clip's end (the cut-out, else the video's duration) minus N, rounded
+    # down to the millisecond, never before the cut-in. None = the whole
+    # clip (neither mode, the mark mode without a mark, or no end known).
+    result_start_s: Seconds | None = None
 
 
 class PassResultsProvaStatus(ReadByClients):
@@ -196,3 +213,8 @@ class PassResultTestResponse(ReadByClients):
     # clip (`speed.seconds_before_end`), so "Testar" says "(entra 3 s antes
     # do fim do clipe)"; None = from the reviewer's mark.
     speed_seconds_before_end: SecondsBeforeEnd | None = None
+    # LIVESTACK-75: when the result line appears, so "Testar" says "(aparece
+    # 3 s antes do fim do clipe)" or "(aparece na marca de resultado)".
+    # Both at their defaults: the whole clip.
+    result_seconds_before_end: SecondsBeforeEnd | None = None
+    result_from_mark: bool = False
