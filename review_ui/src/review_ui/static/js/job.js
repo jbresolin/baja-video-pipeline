@@ -7,6 +7,7 @@ import { isGeneralVideo, setupGeneralVideo } from "./general_video.js";
 import { setupOverlayPreview } from "./overlay_preview.js";
 import { setupPassBlocks } from "./pass_blocks.js";
 import { setupPlayer } from "./player.js";
+import { setupPlayerFullscreen } from "./player_fullscreen.js";
 import { parseFragment, startPolling } from "./poll.js";
 import { setupPassagemHelp } from "./passagem_help.js";
 import { setupPresence } from "./presence.js";
@@ -25,6 +26,15 @@ const jobElement = document.getElementById("job");
 const form = document.getElementById("review-form");
 const video = document.getElementById("player");
 const player = setupPlayer({ video, form, jobElement });
+// The player in fullscreen with the overlay preview on it (LIVESTACK-76): the
+// button, the f key, and the video's own fullscreen swapped for the player's.
+const fullscreen = setupPlayerFullscreen({
+  doc: document,
+  video,
+  container: document.getElementById("player-frame"),
+  button: document.querySelector('[data-player="fullscreen"]'),
+  onRefused: () => showFlash(t("script.player.fullscreen_refused"), "warning"),
+});
 const passagemHelp = setupPassagemHelp({ form });
 // "Vídeo geral" (LIVESTACK-74): the title's fields instead of the car's.
 setupGeneralVideo({ form });
@@ -76,7 +86,8 @@ document.addEventListener("keydown", (event) => {
   // While the form waits for "Revisar mesmo assim", the keys that change it
   // (marks, nudges) do nothing; playing and seeking still work.
   if (form.inert && MARK_KEYS.has(event.key)) return;
-  if (player.handleKey(event)) event.preventDefault();
+  // f: fullscreen with the overlay; the marks' keys work the same in it.
+  if (fullscreen.handleKey(event) || player.handleKey(event)) event.preventDefault();
 });
 
 // Ask a holder to render the proxy again (evicted or broken proxy).

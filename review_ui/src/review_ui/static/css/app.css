@@ -212,6 +212,17 @@ video { width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: var(
 .timecode.total { text-align: right; color: var(--muted); }
 /* Play and frame step under the picture (LIVESTACK-51 item 4). */
 .player-button { min-width: 2.2rem; padding: 0.2rem 0.4rem; line-height: 1; }
+/* The player in fullscreen (LIVESTACK-76, js/player_fullscreen.js): the
+   picture takes the whole screen but the control bar, with the overlay
+   preview over it (placed from the video's size, as on the page). The
+   video keeps the proxy's shape inside it (object-fit: contain). */
+.player-frame:fullscreen {
+  display: flex; flex-direction: column; gap: 0.4rem;
+  padding: 0.5rem; box-sizing: border-box; background: var(--bg);
+}
+.player-frame:fullscreen .player-stage { flex: 1; min-height: 0; border-radius: 0; }
+.player-frame:fullscreen video { height: 100%; aspect-ratio: auto; border-radius: 0; }
+.player-frame:fullscreen .transport { margin-top: 0; }
 /* Someone else is on this video: the form waits for "Revisar mesmo assim" (LIVESTACK-51). */
 .review-form[inert] { opacity: 0.5; }
 .cut-bar { touch-action: none; }
