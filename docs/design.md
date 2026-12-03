@@ -2295,3 +2295,108 @@ installer 0.10.0, migration 0023.
 * **Not checked**: the mark, the line, the warnings and the preview in a
   real browser (the scripts are tested in Node on stand-ins, the pages
   against the real orchestrator); real Suspensão footage.
+
+## 46. The pass-results configurator on Settings (LIVESTACK-77, 2026-12-03)
+
+The pass-results configuration had grown many options (§32–§45) and was
+edited as a JSON text; João wanted a form instead of remembering keys
+(brief "22 — Pass-results configurator"). Contract 2.18.0; orchestrator and
+review UI only, **no worker change, no installer bump, no migration, no new
+storage**: the configuration is still the one JSON text of §32.
+
+* **One save, one text.** With scripts on, "Resultados das passagens" opens
+  on a form per prova (`static/js/results_configurator.js` and its
+  `results_config_*.js` modules); the JSON box, its "Salvar" and the old
+  "Testar" become "Avançado (JSON)". Every change in the form is written
+  straight into the box, and "Salvar" posts the box exactly as before (same
+  route, same 422 sentences, same `pass_results_config_updated` history
+  entry), so saving from either view stores the same thing. Back from the
+  JSON view the form reads the box again; a text it cannot read (not JSON,
+  not an object, `provas` not an object) keeps the JSON view and says why.
+  Without scripts the block is the JSON box, as before.
+* **The form never rebuilds the document.** It keeps the JSON as written
+  and changes only the key a field is about (`results_config_model.js`,
+  pure functions over the document; changes of shape in
+  `results_config_changes.js`). So keys it does not know (`_comment`, a key
+  of a later version) stay exactly where they were, and each card lists
+  them ("Só no JSON …"). Re-typing what a field shows never adds a key: a
+  value equal to its default is written only when the key was already
+  there. A text untouched in the form is saved byte for byte as typed;
+  once edited it is written with two-space indents.
+* **The rules come from the save's own check** (one source of truth).
+  `POST /admin/pass-results/check` (`domain/pass_results_config_check.py`)
+  runs `parse_config_document` (split out of `parse_config`) on each part:
+  the top level, `penalties`, each prova alone. A save reports only the
+  first problem; the form gets each part's first, so two provas' problems
+  show at once. `valid` is exactly "a save would accept it", and the
+  problem a save reports is always listed. The review UI words each one
+  with the sentence a refused save uses (`problem_words`), and the form
+  shows it beside the field whose path the check names
+  (`results_config_problems.js`); a path with no field of its own (a
+  misspelt key, `unit` next to a verdict, whose form has no unit field)
+  shows on its nearest block. Each card's title counts its problems; a line
+  above "Salvar" says how many there are. The check runs 400 ms after the
+  typing pauses.
+* **What the form shows, per prova** (`results_config_fields.js`,
+  `_result_fields.js`): the prova (synced ones), the table (`resultado`),
+  how runs are read (`runs`), "Mostrar por padrão"; the result (none,
+  number: column, unit, decimals, penalties, corrected column; "Passou /
+  não passou": column, words → texts, the count's names), its extra columns
+  (text unit or names by count), when it appears (whole clip, from the
+  "Resultado" mark, the last N s); the clock (column, decimals, unit); the
+  speed (table, column, unit, decimals, from the mark or the last N s).
+  Choices the check would refuse are switched off with the reason under
+  them: a clock next to a verdict, the result's timing with a clock, the
+  speed without a clock. A switch already on stays usable, so a JSON
+  pasted with such a combination can be undone from the form.
+* **Tables and columns.** `GET /admin/pass-results/tables` lists
+  evento.php's `resultados` (asked at most once a minute, kept in memory,
+  `domain/results_tables_cache.py`; a failure keeps the last good list and
+  says so); the table picker is that list, or a text field with
+  "Carregar" when the API listed none. `GET
+  /admin/pass-results/tables/{resultado}` fetches the table as "Testar"
+  does (an answer from the last 5 s is reused) and stores it like any
+  fetched table; every column picker (result, corrected, extras, clock)
+  then offers the prova table's real columns with their kind in pt-BR,
+  the speed's column picker its own table's. A value that is not a column
+  of the table stays, marked "(não está na tabela)".
+* **Live preview.** Under each open prova: a car (the teams table) and a
+  passagem. 600 ms after a change, the form's text (saved or not) goes to
+  "Testar" (`POST /admin/pass-results/test` with `config_text`, unchanged),
+  relayed with the car's clip names; the pills are drawn with the job
+  page's overlay classes, `css/overlay_preview.css` and the scoped
+  `tokens.css`, on a 16:9 frame scaled to the card, **as at the end of the
+  clip**: the clock stopped on the official time, the result and the speed
+  shown (the speed only with the clock, as in a clip). Under it the
+  sentences of "Testar": the line or why none, when it appears, the clock's
+  stop, the speed, the fetch, unknown icons, the car's row as a list. A
+  text the check refuses gets "Teste não feito: …".
+* **Not in the brief, decided here:**
+  * Penalty names are shared by every prova in the JSON (`penalties` at
+    the top), so they have one card above the provas, "Nomes das
+    penalidades (todas as provas)"; each prova has the "Mostrar as
+    penalidades" box. There is no penalties column to pick: the icons come
+    from the result column's display (§32).
+  * A block switched on starts with its required values empty (`column:
+    ""`), so the check asks for them beside the field rather than the form
+    guessing a column; N starts at 3 s, the design's example.
+  * Number fields carry min/max only as input hints; a value past them is
+    still written, and the check's sentence says why beside it. An emptied
+    N is written as null for the same reason.
+  * The generated controls belong to no form (`form` names a form that does
+    not exist): they are never posted, and Enter in a field does not save.
+  * "Adicionar prova" offers the active synced provas not yet configured;
+    another id needs the JSON view (a manual prova never gets a result,
+    §32).
+  * Two rows of a map with the very same word cannot both live in JSON;
+    the second is flagged "Igual a outra linha: só a última vale."
+    (words equal only by case or accents are the check's `same_verdict_word`).
+  * On a phone (under 600 px) the block's tables become one entry per row,
+    and the preview's car row is a list, so nothing is wider than the screen.
+* **Deployment: VPS only**, orchestrator and review UI together (the
+  review UI calls the three new routes). Workers are unchanged.
+* **Not checked**: the real API's `resultados` list on a live event (only
+  the docs' example was seen; the fake serves it for four fixture tables);
+  Safari on an iPhone (the form was driven in Chromium, desktop and a
+  390 px phone viewport; the scripts' decisions are tested in Node on
+  stand-ins, the routes against the real orchestrator).

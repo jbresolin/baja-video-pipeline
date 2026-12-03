@@ -21,6 +21,8 @@ from shared.models import (
     EnrollmentTokensResponse,
     Event,
     EventsResponse,
+    PassResultsConfigCheckRequest,
+    PassResultsConfigCheckResponse,
     PassResultsSettings,
     PassResultTestRequest,
     PassResultTestResponse,
@@ -28,6 +30,8 @@ from shared.models import (
     ProvasResponse,
     ReorderProvasRequest,
     ResultsSyncReport,
+    ResultsTableColumnsResponse,
+    ResultsTablesResponse,
     SaveTeamRequest,
     SettingsResponse,
     TeamRow,
@@ -179,6 +183,24 @@ class AdminClient(OrchestratorClient):
         """ "Testar": the text for one prova, car and passagem, with `config_text` if sent."""
         response = self._request("POST", "/admin/pass-results/test", json=_body(request))
         return self._parse(PassResultTestResponse, response)
+
+    # --- The pass-results form on Settings (LIVESTACK-77) ---
+
+    def check_pass_results_config(self, config_text: str) -> PassResultsConfigCheckResponse:
+        """The check a save runs, one problem per part; nothing is stored."""
+        body = _body(PassResultsConfigCheckRequest(config_text=config_text))
+        response = self._request("POST", "/admin/pass-results/check", json=body)
+        return self._parse(PassResultsConfigCheckResponse, response)
+
+    def results_tables(self) -> ResultsTablesResponse:
+        """The event's results tables, as the results API lists them."""
+        response = self._request("GET", "/admin/pass-results/tables")
+        return self._parse(ResultsTablesResponse, response)
+
+    def results_table_columns(self, short_id: str) -> ResultsTableColumnsResponse:
+        """One table's columns ("MAN" → the event's "26BR_MAN"), fetched now."""
+        response = self._request("GET", f"/admin/pass-results/tables/{_segment(short_id)}")
+        return self._parse(ResultsTableColumnsResponse, response)
 
     def audit(self, area: AdminArea, limit: int = 10) -> list[Event]:
         params = {"area": area.value, "limit": limit}

@@ -1,5 +1,12 @@
 {% extends "admin/_layout.html" %}
 {% block title %}{{ t("admin.section.settings") }}{% endblock %}
+{# The pass-results form's preview (LIVESTACK-77) draws the pills like the
+   job page's overlay preview: BajaOvrLay's tokens, scoped, and its CSS. #}
+{% block head %}
+<link rel="stylesheet" href="{{ overlay_theme_url('tokens.css') }}">
+<link rel="stylesheet" href="{{ static('css/overlay_preview.css') }}">
+<link rel="stylesheet" href="{{ static('css/results_configurator.css') }}">
+{% endblock %}
 {% block admin_content %}
 <form method="post" action="/review/admin/settings" class="stacked settings-form">
   <label for="event_id">{{ t("settings.event_id") }}</label>
@@ -145,3 +152,5 @@
   </dd>
 </dl>
 {% endblock %}
+{% block scripts %}{{ super() }}
+<script type="module" src="{{ static('js/results_configurator.js') }}"></script>{% endblock %}

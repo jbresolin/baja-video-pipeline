@@ -1,0 +1,67 @@
+/* Configurações → "Resultados das passagens": the form per prova (LIVESTACK-77).
+
+   One column at every width, so João can read and edit it on his phone;
+   the cards are <details>, closed by default. The preview's pills use
+   css/overlay_preview.css and the scoped tokens.css, as on the job page;
+   only their frame (16:9, scaled to the card's width) is set here. */
+
+.view-switch { display: flex; gap: 0.4rem; margin: 0.5rem 0 1rem; }
+.view-switch button[aria-pressed="true"] { background: var(--info-bg); border-color: var(--accent); font-weight: 600; }
+
+.configurator { display: grid; gap: 0.75rem; }
+.configurator-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 0.6rem 0.9rem; }
+.configurator-card > summary { cursor: pointer; font-weight: 650; padding: 0.2rem 0; }
+.configurator-card .problem-count { color: var(--error-ink); font-weight: 600; }
+.configurator-section { border: 0; border-top: 1px solid var(--line); margin: 0.8rem 0 0; padding: 0.4rem 0 0; min-width: 0; }
+.configurator-section > legend { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 650; padding: 0 0.3rem 0 0; }
+
+.config-field { margin: 0; min-width: 0; }
+.config-field > label > input, .config-field > label > select { display: block; margin-top: 0.25rem; }
+.configurator > button.primary { justify-self: start; }
+.config-field.check-field label.check { margin: 0.75rem 0 0.25rem; }
+.config-field.choices { margin: 0.75rem 0 0; }
+.config-field .inline-fields input { min-width: 4rem; }
+.config-field input[type="number"] { max-width: 9rem; }
+
+/* Rows (verdict words, penalty names) and items (extra columns): each a small box. */
+.config-rows, .config-group { border: 1px solid var(--line); border-radius: var(--radius); padding: 0.4rem 0.7rem 0.7rem; margin: 0.75rem 0 0; }
+.config-rows > legend, .config-group > legend { font-size: 0.82rem; font-weight: 600; color: var(--muted); }
+.config-row, .config-item { border-top: 1px dashed var(--line); padding: 0.3rem 0 0.4rem; }
+.config-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 0 0.75rem; align-items: end; }
+.config-row > .link-button, .config-item > .link-button { justify-self: start; margin-top: 0.4rem; }
+.config-row > .row-note, .config-row > .field-problem { grid-column: 1 / -1; }
+
+/* A problem beside its field: the check's sentence, in the error colour. */
+.field-problem:empty { display: none; }
+.field-problem p { margin: 0.25rem 0 0; font-size: 0.85rem; }
+.configurator-summary { margin: 0.25rem 0; font-size: 0.9rem; }
+.configurator-note { margin: 0 0 0.75rem; }
+.configurator-add { margin: 0.25rem 0; }
+.link-button.danger { color: var(--error-ink); }
+
+/* The live preview: the clip's 16:9 frame, the stage scaled to its width. */
+.configurator-preview { border-top: 1px solid var(--line); margin: 0.9rem 0 0.6rem; padding-top: 0.4rem; }
+.configurator-preview h4 { margin: 0.3rem 0 0; font-size: 0.95rem; }
+.configurator-stage-frame {
+  position: relative; width: 100%; aspect-ratio: 16 / 9; margin: 0.6rem 0;
+  border-radius: var(--radius); overflow: hidden;
+  /* Stands in for the picture: dark and plain, so the pills read as on a clip. */
+  background: linear-gradient(160deg, #3b4a3a 0%, #6c6a55 55%, #2f3b47 100%);
+}
+.configurator-overlay { display: block; }
+.configurator-cells { display: grid; grid-template-columns: max-content 1fr; gap: 0.15rem 0.75rem; margin: 0.25rem 0 0.6rem; font-size: 0.85rem; }
+.configurator-cells dt { color: var(--muted); }
+.configurator-cells dd { margin: 0; min-width: 0; }
+.configurator-cells code { white-space: pre-wrap; word-break: break-word; }
+.configurator-problem { margin: 0.3rem 0; }
+
+/* On a phone: the block's tables become one entry per row, no wider than the screen. */
+@media (max-width: 600px) {
+  .pass-results table.admin-table, .pass-results table.admin-table tbody,
+  .pass-results table.admin-table tr, .pass-results table.admin-table td { display: block; width: auto; }
+  .pass-results table.admin-table thead { display: none; }
+  .pass-results table.admin-table tr { border-bottom: 1px solid var(--line); padding: 0.3rem 0; }
+  .pass-results table.admin-table td { border: 0; padding: 0.1rem 0.4rem; word-break: break-word; }
+  .configurator-cells { grid-template-columns: 1fr; }
+  .configurator-card { padding: 0.5rem 0.6rem; }
+}

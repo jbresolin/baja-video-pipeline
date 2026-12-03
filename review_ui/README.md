@@ -225,6 +225,24 @@ passagem: the line or why none, the fetch time, unnamed penalty icons and
 the car's row from the results API, shown as text); next to it, each
 configured prova's name, table and fetch status.
 
+**The form per prova** (LIVESTACK-77, design §46). With scripts on, the
+block opens on "Formulário": a card per configured prova (prova, table,
+runs, "Mostrar por padrão", the result as a number or "Passou / não
+passou" with its extras and timing, the clock, the speed), the shared
+penalty names, "Adicionar prova", and under each open card a live
+"Prévia" for a car and a passagem, drawn with the overlay theme like the
+job page's preview. Every change is written into the JSON box, which
+"Salvar" posts as before; the box, "Salvar" and "Testar" are "Avançado
+(JSON)". Each problem of the save's own check shows beside its field.
+`static/js/results_configurator.js` starts it; `results_config_model.js` /
+`_changes.js` edit the JSON, `_fields.js` / `_result_fields.js` /
+`_field_parts.js` say which fields, `_render.js` makes them, `_problems.js`
+places the check's sentences, `_preview.js` / `_preview_panel.js` draw the
+preview, `_requests.js` calls `routes_admin_pass_results_api.py`
+(`/review/api/admin/pass-results/…`: tables, columns, check, preview),
+whose words are in `pass_results_configurator_view.py` and
+`catalog/results_configurator.py`.
+
 **Welcome message** (LIVESTACK-44). Configurações has the text the bot
 sends to new contacts, its placeholders (`{nome}`, `{prova}`) and a preview
 filled with example values (refreshed while typing by `js/welcome.js`,
@@ -341,6 +359,7 @@ base Caddy as `bvp-review-ui:8001` on `baja-edge`.
 | `routes_queue.py`, `routes_job.py`, `routes_clips_fleet.py` | HTML pages and their refresh fragments |
 | `routes_api.py` | JSON endpoints for the page scripts (review actions, "Renderizar agora", proxy request, team lookup, the passagem panel) |
 | `routes_admin_pass_results.py` | Configurações → "Resultados das passagens": "Salvar" and "Testar" (LIVESTACK-47) |
+| `routes_admin_pass_results_api.py`, `pass_results_configurator_view.py` | The form per prova's JSON endpoints (tables, columns, check, preview) and their words (LIVESTACK-77) |
 | `routes_admin_inline.py` | JSON endpoints behind the admin toggles that change a row in place (provas active/order, contacts allow/block): they answer with the re-rendered rows (`templates/admin/_provas_rows.html`, `_contact_row.html`) and `static/js/admin.js` swaps them in, so the page neither reloads nor scrolls |
 | `errors.py` | Error page for browsers, JSON errors for scripts, 401 sign-in challenge |
 | `job_view.py`, `queue_view.py`, `clips_and_fleet_view.py` | Plain functions that turn API data into what the pages show |

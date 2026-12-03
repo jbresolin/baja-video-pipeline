@@ -133,7 +133,7 @@ def trial_prova_choices(typed_text: str, saved: PassResultsSettings | None) -> l
 # --- A configuration refused with 422 ---
 
 
-def _problem_words(details: dict) -> str | Markup:
+def problem_words(details: dict) -> str | Markup:
     """The problem code and its parameters in pt-BR ("o valor deve estar entre 0 e 3")."""
     problem = str(details.get("problem", ""))
     key = f"pass_results.config_problem.{problem}"
@@ -161,7 +161,7 @@ def config_refusal(error: OrchestratorError, *, for_test: bool) -> Markup:
     UI has no words for.
     """
     details = error.details or {}
-    problem = _problem_words(details)
+    problem = problem_words(details)
     path = details.get("path")
     reason = markup("pass_results.refused.at", path=path, problem=problem) if path else problem
     key = "pass_results.refused.test" if for_test else "pass_results.refused.save"

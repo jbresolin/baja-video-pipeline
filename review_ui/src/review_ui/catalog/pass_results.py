@@ -61,9 +61,10 @@ TEXT: dict[str, str] = {
     "pass_results.title": "Resultados das passagens",
     "pass_results.hint": (
         "Quais provas mostram o resultado oficial na tarja do clipe, de qual coluna da API de "
-        "resultados, e o nome de cada penalidade. É um texto JSON; o formato está em "
-        "<code>docs/design.md</code> §32. Chaves que começam com <code>_</code> são ignoradas "
-        "(servem de comentário). Vazio desliga os resultados."
+        "resultados, e o nome de cada penalidade. Por baixo é um texto JSON (formato em "
+        "<code>docs/design.md</code> §32), que “Avançado (JSON)” mostra inteiro; chaves que "
+        "começam com <code>_</code> são ignoradas (servem de comentário). Vazio desliga os "
+        "resultados."
     ),
     "pass_results.config": "Configuração (JSON)",
     "pass_results.unavailable": (

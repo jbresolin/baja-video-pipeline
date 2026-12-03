@@ -19,8 +19,9 @@ from review_ui.catalog import text
 from review_ui.clips_and_fleet_view import active_workers
 from review_ui.forms import read_form
 from review_ui.orchestrator_client import OrchestratorError, OrchestratorUnavailableError
+from review_ui.pass_results_configurator_view import configurator_page_data
 from review_ui.pass_results_settings_view import PassResultsForm, pass_results_block
-from review_ui.request_context import admin_client_for, render_page
+from review_ui.request_context import admin_client_for, orchestrator_for, render_page
 from shared.duplicate_video_message import MAX_DUPLICATE_VIDEO_MESSAGE_LENGTH
 from shared.models import (
     MAX_PASS_RESULTS_CONFIG_LENGTH,
@@ -217,6 +218,8 @@ def settings_page_response(
         pass_results=pass_results_block(
             saved_pass_results(admin), pass_results_form or PassResultsForm(), utc_now()
         ),
+        # The form per prova (LIVESTACK-77): the provas to configure, the cars to preview.
+        pass_results_configurator=configurator_data(request, admin),
     )
     context["error"] = error
     return render_page(request, "admin/settings.html", context, status_code=status_code)
@@ -232,6 +235,21 @@ def saved_pass_results(admin) -> PassResultsSettings | None:
         return None
     except OrchestratorUnavailableError:
         return None
+
+
+def configurator_data(request: Request, admin) -> dict:
+    """The synced provas and the teams for the pass-results form; empty lists
+    when they cannot be read (the form still works, with nothing to pick)."""
+    try:
+        provas = orchestrator_for(request).provas()
+        teams = admin.teams()
+    except OrchestratorError as error:
+        if error.status_code in (401, 403):
+            raise
+        return configurator_page_data([], [])
+    except OrchestratorUnavailableError:
+        return configurator_page_data([], [])
+    return configurator_page_data(provas, teams)
 
 
 @router.get("/settings", response_class=HTMLResponse)
