@@ -246,8 +246,11 @@ from it. Partial raws nobody resumed for 24 h are deleted at start.
   never fetches results), the overlay gets a third pill *under* the role
   pill (`overlay_result.py`): sized like the theme's scoreboard rows
   (`--board-row-height`, `--size-board`), in capitals, shrunk then cut with
-  "…" like the other pills; the times' unit is a smaller capital, 65 %
-  (LIVESTACK-53). The name and role pills do not move. Bebas
+  "…" like the other pills; the times' unit ("11,32 m", in the first part
+  and after the "→") is split off before the capitals and drawn as typed,
+  in Roboto Condensed Medium like the clock's, muted, at 0.75 of the line
+  (LIVESTACK-78, installer 0.11.1; a smaller Bebas capital before,
+  LIVESTACK-53). The name and role pills do not move. Bebas
   Neue has no "→", so the arrow is drawn as a shape (`overlay_arrow.py`).
   The text is in the clip's sidecar (a corrected result renders again)
   and in the render-inputs report. When the task carries `pass_clock`
