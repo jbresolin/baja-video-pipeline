@@ -13,7 +13,7 @@ from PIL import Image, ImageDraw
 
 from worker import overlay_tokens as theme
 from worker.overlay_arrow import arrow_width, draw_arrow
-from worker.overlay_text import TextRun, font
+from worker.overlay_text import TextRun, font, font_for_run
 
 # Shapes are drawn this many times larger and scaled down, for smooth corners.
 SUPERSAMPLE = 4
@@ -123,9 +123,11 @@ def _draw_runs(
             draw_arrow(layer, x, baseline, text_font, font_px, colour)
             x += arrow_width(font_px)
         else:
-            # A smaller run (a unit) sits on the same baseline.
+            # A smaller run (a unit), in its own font or not, sits on the
+            # same baseline as the line.
             run_px = font_px * run.size_ratio
-            run_font = text_font if run.size_ratio == 1.0 else font(run_px)
+            is_plain_text = run.size_ratio == 1.0 and not run.in_unit_font
+            run_font = text_font if is_plain_text else font_for_run(run, font_px)
             spacing = run.tracking_em * run_px
             for index, character in enumerate(run.text):
                 # Measuring the prefix keeps the font's kerning; letter-spacing

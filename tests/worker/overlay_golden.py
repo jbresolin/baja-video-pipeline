@@ -62,11 +62,12 @@ GOLDEN_CASES: dict[tuple[str, str], tuple[OverlayText, Path]] = {
 }
 
 
-# The result pill (LIVESTACK-47): four full overlays (name + role +
-# result) at 1920x1080, prova "Manobrabilidade". The first three result
-# lines are what the orchestrator builds from the real results data in
-# tests/fixtures/results_api/26BR_MAN*.json (the orchestrator's tests check
-# it produces exactly these strings), so the golden images show real data.
+# The result pill (LIVESTACK-47): five full overlays (name + role +
+# result) at 1920x1080, prova "Manobrabilidade" (the fifth: Tração). The
+# first three result lines are what the orchestrator builds from the real
+# results data in tests/fixtures/results_api/26BR_MAN*.json (the
+# orchestrator's tests check it produces exactly these strings), so the
+# golden images show real data.
 RESULT_CLEAN = "59 s"  # car 26, passagem 1: no penalties
 RESULT_CONES = "66 s · 4 cones → 86 s"  # car 26, passagem 2
 RESULT_CONES_GATES = "58 s · 8 cones, 2 saídas de pista → 118 s"  # car 2, passagem 1
@@ -77,6 +78,9 @@ RESULT_LONG = (
     "109 s · 17 cones, 2 saídas de pista, 2 toques na barreira de pneus, "
     "2 queimas de largada, 3 advertências do fiscal → 204 s"
 )
+# A Tração distance (LIVESTACK-78): the unit "m" as typed, lowercase. The
+# team, school and distance are invented.
+RESULT_TRACAO = "11,32 m"
 CAR_26_TEXT = OverlayText(
     prova="Manobrabilidade",
     car_number=26,
@@ -113,6 +117,17 @@ RESULT_GOLDEN_CASES: dict[str, tuple[OverlayText, Path]] = {
             pass_result=RESULT_LONG,
         ),
         GOLDEN_PATH.with_name("overlay-result-long-1080p.png"),
+    ),
+    "tracao": (
+        replace(
+            CAR_26_TEXT,
+            prova="Tração",
+            car_number=31,
+            team_name="Baja Vale Verde",
+            school_short="UFVV",
+            pass_result=RESULT_TRACAO,
+        ),
+        GOLDEN_PATH.with_name("overlay-result-tracao-1080p.png"),
     ),
 }
 

@@ -41,6 +41,7 @@ from worker.overlay_text import (
     run_width,
     runs_width,
     truncate_runs,
+    unit_font,
 )
 
 WITH_RESULT = replace(CAR_26_TEXT, pass_result="66 s · 4 cones → 86 s")
@@ -52,26 +53,29 @@ WITH_RESULT = replace(CAR_26_TEXT, pass_result="66 s · 4 cones → 86 s")
 def test_the_line_is_split_into_words_separators_and_an_arrow():
     runs = result_runs("58 s · 8 cones, 2 saídas de pista → 118 s")
     # Capitals (the face has no lowercase), accents kept ("SAÍDAS"); each
-    # time's unit is a run of its own.
+    # time's unit is a run of its own, as typed (LIVESTACK-78: it is drawn
+    # in Roboto Condensed, which has lowercase; test_overlay_result_unit.py).
     assert [run.text for run in runs] == [
-        "58 ", "S", "·", "8 CONES, 2 SAÍDAS DE PISTA", "→", "118 ", "S",
+        "58 ", "s", "·", "8 CONES, 2 SAÍDAS DE PISTA", "→", "118 ", "s",
     ]  # fmt: skip
-    # The "·" is muted like the role pill's; the "→" is marked to be drawn
-    # as a shape, in the normal text colour; nothing else is.
-    assert [run.muted for run in runs] == [False, False, True, False, False, False, False]
+    # The "·" is muted like the role pill's, and so are the units (like the
+    # clock's, LIVESTACK-78); the "→" is marked to be drawn as a shape, in
+    # the normal text colour; nothing else is.
+    assert [run.muted for run in runs] == [False, True, True, False, False, False, True]
     assert [run.arrow for run in runs] == [False, False, False, False, True, False, False]
 
 
-def test_the_times_unit_is_smaller_so_it_reads_like_a_lowercase_s():
-    # LIVESTACK-53: the face has only capitals; the time's "S" (and the
-    # corrected time's) is drawn at 65 % on the same baseline. The penalty
-    # words are not units of the time: they stay full size.
+def test_the_times_unit_is_smaller_than_the_line():
+    # The time's "s" (and the corrected time's) is drawn at 75 % on the
+    # same baseline (LIVESTACK-53 made it smaller; LIVESTACK-78 set 0.75
+    # for Roboto Condensed). The penalty words are not units of the time:
+    # they stay full size.
     runs = result_runs("58 s · 8 cones → 118 s")
-    assert [run.size_ratio for run in runs] == [1.0, UNIT_SIZE_RATIO, 1.0, 1.0, 1.0, 1.0, 0.65]
-    assert UNIT_SIZE_RATIO == 0.65
+    assert [run.size_ratio for run in runs] == [1.0, UNIT_SIZE_RATIO, 1.0, 1.0, 1.0, 1.0, 0.75]
+    assert UNIT_SIZE_RATIO == 0.75
     # A longer unit too; a time without a unit is one run.
     assert [(run.text, run.size_ratio) for run in result_runs("66,5 seg")] == [
-        ("66,5 ", 1.0), ("SEG", 0.65),
+        ("66,5 ", 1.0), ("seg", 0.75),
     ]  # fmt: skip
     assert [run.text for run in result_runs("66")] == ["66"]
 
@@ -79,13 +83,14 @@ def test_the_times_unit_is_smaller_so_it_reads_like_a_lowercase_s():
 def test_the_small_unit_is_measured_at_its_own_size():
     number, unit = result_runs("59 s")
     width = runs_width([number, unit], 30, 1.0)
-    small_s = font(30 * 0.65).getlength("S") + theme.RESULT_TRACKING_EM * 30 * 0.65
+    # Roboto Condensed's "s" at 75 % of 30 px, without letter-spacing (LIVESTACK-78).
+    small_s = unit_font(30 * 0.75).getlength("s")
     assert width == pytest.approx(run_width(number, 30, 1.0) + small_s)
 
 
 def test_a_clean_run_and_a_decimal_comma_are_one_number():
-    assert [run.text for run in result_runs("59 s")] == ["59 ", "S"]
-    assert [run.text for run in result_runs("59,4 s")] == ["59,4 ", "S"]
+    assert [run.text for run in result_runs("59 s")] == ["59 ", "s"]
+    assert [run.text for run in result_runs("59,4 s")] == ["59,4 ", "s"]
 
 
 # --- Where the pill is ---
@@ -235,7 +240,7 @@ def test_a_far_too_long_line_shrinks_to_75_percent_then_ends_with_an_ellipsis():
 
 
 def test_a_cut_never_ends_on_the_arrow():
-    # Setup: room for exactly "66 S · 4 CONES →" and an ellipsis, so the
+    # Setup: room for exactly "66 s · 4 CONES →" and an ellipsis, so the
     # naive cut would leave the arrow dangling at the end ("4 CONES → …").
     runs = result_runs("66 s · 4 cones → 86 s")
     font_px = 22.5
@@ -244,19 +249,21 @@ def test_a_cut_never_ends_on_the_arrow():
     cut = truncate_runs(runs, font_px, room, 1.0)
 
     # The arrow (and the result it pointed to) went; the words before it
-    # end with the ellipsis instead: "66 S · 4 CONES…".
+    # end with the ellipsis instead: "66 s · 4 CONES…".
     assert not any(run.arrow for run in cut)
     assert cut[-1].text == "4 CONES" + ELLIPSIS
 
 
-# --- The four pictures against the approved references ---
+# --- The five pictures against the approved references ---
 
 
 @pytest.mark.parametrize("case", sorted(RESULT_GOLDEN_CASES))
 def test_each_result_case_matches_its_golden_image(tmp_path, case):
-    # Car 26 (clean run, cones), car 2 (cones and track exits) and a long
-    # made-up line, each a whole overlay at 1920x1080. Each picture was
-    # checked by eye: the arrow, the "·", the accents and the shrunk line.
+    # Car 26 (clean run, cones), car 2 (cones and track exits), a long
+    # made-up line and a made-up Tração distance ("11,32 m", LIVESTACK-78),
+    # each a whole overlay at 1920x1080. Each picture was checked by eye:
+    # the arrow, the "·", the accents, the shrunk line and the lowercase
+    # units in Roboto Condensed.
     text, golden_path = RESULT_GOLDEN_CASES[case]
 
     rendered = render_golden(tmp_path / "overlay.png", text)

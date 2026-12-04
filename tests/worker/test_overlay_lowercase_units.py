@@ -15,9 +15,11 @@ What these tests prove:
     pills are as wide as that font says;
   * what is drawn really is the lowercase letter: the unit's ink is about
     as tall as Roboto Condensed's x-height, much lower than a capital;
-  * the digits are still Bebas Neue, for Pillow and for ffmpeg;
-  * the result line under the lower third did not change: its time unit
-    is still a small Bebas capital (out of scope, by the brief).
+  * the digits are still Bebas Neue, for Pillow and for ffmpeg.
+
+The result line's time unit was left a small Bebas capital here (out of
+scope); LIVESTACK-78 made it lowercase Roboto Condensed too
+(test_overlay_result_unit.py).
 
 What they do not cover: the whole frames (the golden images in
 test_overlay_clock.py and test_overlay_speed.py), the overlay preview in
@@ -42,9 +44,8 @@ from worker.overlay_clock import (
     draw_clock_pill,
     write_clock_pill,
 )
-from worker.overlay_result import result_runs
 from worker.overlay_speed import SPEED_SIZE, draw_speed_pill
-from worker.overlay_text import UNIT_SIZE_RATIO, font, unit_font
+from worker.overlay_text import font, unit_font
 
 # Every unit the repository's configurations and examples use for a clock
 # or a speed, as typed. Each one must be drawable.
@@ -267,19 +268,3 @@ def test_the_drawn_speed_unit_has_lowercase_letters():
     # Assert: the "m" is clearly shorter than the "k" and "h" (a capital "M"
     # would be as tall as the "K" and "H"): lowercase letters are drawn.
     assert m_alone < whole - 6, f"the 'm' ({m_alone}) must be shorter than 'k'/'h' ({whole})"
-
-
-# --- The result line did not change (out of scope) ---
-
-
-def test_the_result_lines_time_unit_stays_a_small_bebas_capital():
-    # Arrange: car 26's first Manobrabilidade result line with its time unit.
-    line = "37,81 s"
-
-    # Act: split it into the pill's runs, as the worker does before drawing.
-    runs = result_runs(line)
-
-    # Assert: the unit is still a capital at 65 % (drawn in Bebas Neue like
-    # the whole line), not the clock's lowercase Roboto unit.
-    assert [run.text for run in runs] == ["37,81 ", "S"], "the result line keeps its capitals"
-    assert runs[1].size_ratio == UNIT_SIZE_RATIO == 0.65, "and its small-capital unit"
