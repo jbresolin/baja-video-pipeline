@@ -195,18 +195,19 @@ def test_a_number_results_pills(js):
     parts = js["pills"]["number"]
 
     # Assert: the car chip and team, the role pill with the passagem, the
-    # line split as the clip splits it (times with their small unit), the clock.
+    # line split as the clip splits it (times with their small unit, as
+    # typed: LIVESTACK-78), the clock.
     assert parts["name"] == [{"text": "26", "kind": "chip"}, {"text": "SERRA AZUL", "kind": "team"}]
     assert [part["text"] for part in parts["role"]] == ["MANOBRABILIDADE", "PASSAGEM 2", "FESA"]
     assert parts["result"] == [
-        {"text": "66", "kind": "words", "unit": "S"},
+        {"text": "66", "kind": "words", "unit": "s"},
         {"text": "·", "kind": "separator"},
         {"text": "4 CONES", "kind": "words"},
         {"text": "→", "kind": "arrow"},
-        {"text": "86", "kind": "words", "unit": "S"},
+        {"text": "86", "kind": "words", "unit": "s"},
     ], "the result pill as the worker draws it"
     # The clock's unit is drawn as typed, in lowercase Roboto Condensed
-    # (LIVESTACK-76, design §47); the result line above stays in capitals.
+    # (LIVESTACK-76, design §47), like the result line's units above.
     assert parts["clock"] == {"digits": "66,0", "unit": "s"}, (
         "the clock stopped on the official time"
     )

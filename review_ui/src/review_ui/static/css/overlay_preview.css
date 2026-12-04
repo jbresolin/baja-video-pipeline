@@ -60,11 +60,14 @@
   height: var(--board-row-height); padding: 0 var(--space-4);
   font-size: var(--size-board); letter-spacing: var(--tracking-row);
 }
-/* A time's unit in the result pill: a capital at 65 % of the text, so it
-   reads like a lowercase "s" (worker.overlay_text.UNIT_SIZE_RATIO). The
-   result line stays all Bebas Neue; only the clock's and the speed's units
-   are lowercase (LIVESTACK-76). */
-.overlay-preview .ovl-unit { font-size: 0.65em; }
+/* A time's unit in the result pill ("11,32 m"): as typed, in Roboto
+   Condensed 500 like the clock's, muted, no tracking, at 0.75 of the line's
+   Bebas Neue (LIVESTACK-78; worker.overlay_text.UNIT_SIZE_RATIO, change
+   both). The rest of the line stays Bebas capitals. */
+.overlay-preview .ovl-unit {
+  font-family: 'Roboto Condensed', sans-serif; font-weight: 500;
+  font-size: 0.75em; color: var(--text-muted); letter-spacing: 0;
+}
 /* The clock: João's 80 px digits in the on-air clock pill (--size-time 56
    in --strip-height) grown in proportion, as the worker draws it; its unit
    after a thin space (1/6 em), as configured ("s"), muted, in Roboto
