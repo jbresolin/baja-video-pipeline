@@ -32,8 +32,9 @@ public. So the page scripts call the UI's own JSON endpoints under
 
 Job page keys: `Space`/`k` play, `i`/`o` set in/out, `Shift+i`/`o` jump to
 them, `←`/`→` one frame, `Shift+←`/`→` one second, `-`/`=` nudge the last
-mark by a frame, `p` play the cut, `Ctrl+S` save, `Ctrl+Enter`
-ready/reprocess/retry, `?` shows the list. A frame is `1 / Job.frame_rate`
+mark by a frame, `p` play the cut, `f` fullscreen with the overlay
+preview, `Ctrl+S` save, `Ctrl+Enter` ready/reprocess/retry, `?` shows the
+list. A frame is `1 / Job.frame_rate`
 seconds (the proxy's fps, measured by the holder that uploaded it), or
 1/30 s when the job has no frame rate yet; the server puts the value in
 `data-frame-rate` on the page and the shortcut list shows it.
@@ -203,7 +204,9 @@ result block; it never blocks).
 
 **"Pré-visualizar overlay"** (under the player, any job with a proxy):
 `js/overlay_preview.js` draws the clip's lower third over the proxy in
-HTML/CSS, with the worker's own `tokens.css` and Bebas Neue
+HTML/CSS, with the worker's own `tokens.css`, Bebas Neue and, for the
+clock's and the speed's lowercase units, Roboto Condensed Medium with its
+licence (LIVESTACK-76)
 (`overlay_theme/`, byte-for-byte copies; `overlay_preview.py` serves the
 tokens scoped to `.overlay-preview`, since names like `--radius` mean
 something else in `app.css`). The texts come from the server (the names a
@@ -279,7 +282,12 @@ automaticamente: duplicado de <first job>", the first job "Também recebido
 de: Maria, 14:40" (status strip); Configurações holds the bot's reply.
 *Girar*: the page's own control bar under the picture (play, frame step,
 time, the cut bar as scrubber) never turns; the geometry is
-`playerLayout`/`cropBandBox` in `js/render_options.js`. *Contatos*: a row
+`playerLayout`/`cropBandBox` in `js/render_options.js`. *Fullscreen*
+(LIVESTACK-76): the picture, the overlay preview and the control bar sit
+in `#player-frame`, which is what goes fullscreen (the ⛶ button, `f`, a
+double-click on the picture); the video's own fullscreen, which would
+leave the overlay behind, is swapped for it at once, or a note says to use
+⛶ or `f` when the browser refuses (`js/player_fullscreen.js`). *Contatos*: a row
 says how many of the sender's videos wait without a prova, and saving asks
 whether to apply the default prova to them (`js/admin.js`).
 

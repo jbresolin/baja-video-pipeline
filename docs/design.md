@@ -2405,3 +2405,110 @@ storage**: the configuration is still the one JSON text of §32.
   Safari on an iPhone (the form was driven in Chromium, desktop and a
   390 px phone viewport; the scripts' decisions are tested in Node on
   stand-ins, the routes against the real orchestrator).
+
+## 47. Lowercase units and the fullscreen preview (LIVESTACK-76, 2026-12-03)
+
+Two things from João's use of the clock, the speed and the job page
+(brief "21 — Lowercase units and fullscreen preview"). Installer 0.11.0;
+**no contract change, no migration, no new render feature**.
+
+* **The clock's and the speed's units in lowercase.** Bebas Neue has no
+  lowercase, so "s" and "km/h" came out as small capitals "S" and "KM/H"
+  (§36, §40). Where a unit is drawn as its own piece (the clock's, the
+  speed's) it is now written **as configured** (`clock.unit`,
+  `speed.unit`, trimmed, no longer uppercased; a unit typed "S" stays
+  "S") in **Roboto Condensed Medium** (weight 500), same muted colour,
+  same thin space (1/6 em of the digits), same baseline. The digits stay
+  Bebas Neue, for Pillow and for ffmpeg's drawtext.
+* **Its size: 0.7 of the digits** (`UNIT_FONT_SIZE_RATIO` in
+  `worker/overlay_clock.py`, shared by the speed through `clock_size`):
+  56 px beside the clock's 80 px digits, 39.2 px beside the speed's 56 px.
+  Roboto Condensed's x-height is 0.528 em, so the "s" is about 53 % of the
+  Bebas digits' height (the digits are 0.70 em) and the "k" and "h" about
+  three quarters of it. Proposed on the golden images for João (0.65 and
+  0.75 were the neighbours tried); changing it is that constant and the
+  `0.7` in `.ovl-clock-unit` / `.ovl-speed-unit`
+  (`review_ui/static/css/overlay_preview.css`). The pill is as wide as
+  Roboto Condensed says the unit is, so the clock pill moved a few pixels.
+* **The font file.** From the npm package `@fontsource/roboto-condensed`
+  5.3.0 (`files/roboto-condensed-latin-500-normal.woff`), unpacked by
+  fontTools into `worker/overlay_theme/RobotoCondensed-Medium.ttf` (a
+  plain TTF, so any Pillow build reads it; the same WOFF always gives the
+  same bytes), with the package's `LICENSE` beside it
+  (`RobotoCondensed-LICENSE.txt`) and `RobotoCondensed-ORIGIN.md` (version,
+  SHA-256 of each source and vendored file), all written by
+  `tools/refresh_unit_font.py`, which also copies the TTF and the licence
+  into `review_ui/overlay_theme/` (tests keep the copies equal and the files
+  equal to what ORIGIN records). It ships with the installer as data like
+  Bebas Neue. **Licence: SIL OFL 1.1, not Apache 2.0** as the brief said:
+  Google moved Roboto to the OFL (font version 3.x); the package's
+  `package.json`, `metadata.json` and `LICENSE` all say OFL 1.1, and only
+  the font's own name table still points at the Apache licence. Both
+  allow shipping it; the OFL text is what ships. `installer/MAINTAINERS.md`
+  lists both fonts' licences. The latin subset has every character the
+  configured units use ("s", "seg", "km/h", "quilômetros/hora"), a–z,
+  A–Z, Portuguese accents and "/", "%", "°" (a test, like the verdict's
+  Bebas glyph test).
+* **The overlay preview** (job page) draws the same: a second
+  `@font-face` ('Roboto Condensed', 500) in the scoped tokens stylesheet,
+  the font served at `/review/overlay-theme/RobotoCondensed-Medium.ttf`,
+  the units' rules at 0.7, `clockUnitText` without capitals. The shared
+  test vectors (`tests/fixtures/pass_clock/vectors.json`) hold times, not
+  sizes, so they did not change.
+* **Out of scope: the result line and the names stay all Bebas Neue.** A
+  unit inside the result line keeps §36's look: "37,81 s" is drawn as
+  "37,81" and a Bebas capital "S" at 65 % of the line's 30 px (19.5 px),
+  in the text colour, after an ordinary space. With a clock in the corner
+  the two units now differ ("37,81 s" lowercase and muted top right,
+  "37,81 S" small capital under the lower third); the result line was not
+  changed.
+* **Golden images** (`tests/worker/golden/`): the four clock frames
+  (`overlay-clock-{start,mid,frozen,alone}-1080p.png`), the three speed
+  frames (`overlay-speed-{running,frozen-with-speed,missing}-1080p.png`)
+  and the two vertical framings (`overlay-clock-vertical-{bars,blurred}-
+  1080p.png`) changed only in the corner pills; every other golden image
+  is unchanged.
+* **Rollout.** The review UI (job page, preview) goes with the VPS update;
+  the units go with 0.11.0 on the PCs. Either order works (no field
+  changed on the wire). Until a holder runs 0.11.0 its clips draw the old
+  capitals, which João accepted, so no render feature routes the units.
+  The look is not a render input (§36), so delivered clips are not
+  flagged; "Salvar e reprocessar" on a 0.11.0 PC redraws one. (A clip
+  0.10.0 rendered but had not uploaded when the PC was updated is
+  uploaded as it is: its sidecar's inputs still match.)
+* **The overlay preview in fullscreen.** The browser's own fullscreen
+  shows only the `<video>`, without the preview layer over it. The
+  picture, the layer **and the page's control bar** now sit in one
+  container, `#player-frame`, which is what goes fullscreen
+  (`js/player_fullscreen.js`): a ⛶ button at the end of the control bar,
+  the **`f`** key (in the shortcuts box; nothing else on the page or in
+  the player uses it, and browsers give a bare `f` no page action), and a
+  double-click on the picture (the page's own handler, the browser's
+  default prevented). When the video still becomes
+  `document.fullscreenElement` (its own button: Firefox has no
+  `controlsList`), the page leaves that fullscreen and asks for the
+  container's at once; over the container's own fullscreen, leaving it is
+  enough. Where supported, `controlslist="nofullscreen"` hides the native
+  button. In fullscreen the picture fills the screen above the control
+  bar, the layer is placed from the video's size exactly as on the page
+  (`overlay_preview.js` and `render_options.js` follow the video's
+  resizes), the marks' keys and nudges work (read on the document), and
+  Esc leaves.
+* **Not in the brief, decided here:** the control bar goes fullscreen
+  with the picture (the brief's "player and overlay layer"): the button,
+  the time and the cut bar stay usable there. A double-click opens the
+  page's fullscreen itself, so the swap is rarely needed. Browsers allow
+  fullscreen only shortly after a click or a key, and the swap's request
+  comes after the browser's own; **if it is refused** the page does not
+  leave the reviewer in the video's fullscreen without the overlay: it
+  has already left it, and a note says "A tela cheia do próprio vídeo não
+  mostra o overlay. Use o botão ⛶ embaixo do vídeo ou a tecla f." Without
+  the Fullscreen API on elements the button is hidden and `f` does
+  nothing. The `f` line and the button appear only with a proxy (no
+  player, nothing to put in fullscreen).
+* **Not checked**: a real browser (Firefox: whether the swap's request is
+  allowed right after the video's own fullscreen, and whether its
+  double-click still opens the video's fullscreen after the page's
+  handler; both end in the container or the note), only Node on stand-ins
+  and the page's HTML; the units drawn on a worker PC (Windows Pillow
+  reading the TTF; CI draws them on Linux with Pillow and ffmpeg 9.0).

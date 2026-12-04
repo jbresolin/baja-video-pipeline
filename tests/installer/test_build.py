@@ -139,7 +139,17 @@ def test_the_overlay_theme_package_really_holds_the_files_to_bundle():
     from importlib import resources
 
     theme = resources.files("worker.overlay_theme")
-    for name in ("tokens.css", "BebasNeue-Regular.ttf", "BebasNeue-LICENSE.txt", "ORIGIN.md"):
+    names = (
+        "tokens.css",
+        "BebasNeue-Regular.ttf",
+        "BebasNeue-LICENSE.txt",
+        "ORIGIN.md",
+        # The clock's and the speed's units (LIVESTACK-76), with their licence.
+        "RobotoCondensed-Medium.ttf",
+        "RobotoCondensed-LICENSE.txt",
+        "RobotoCondensed-ORIGIN.md",
+    )
+    for name in names:
         assert theme.joinpath(name).is_file(), name
 
 

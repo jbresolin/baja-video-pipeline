@@ -19,9 +19,11 @@ from worker.overlay_arrow import arrow_width
 ELLIPSIS = "…"
 # Font sizes tried, as fractions of the theme's size, before cutting the text.
 SHRINK_STEPS = (1.0, 0.95, 0.9, 0.85, 0.8, 0.75)
-# A unit after a number ("66 s") is drawn this much smaller than the
-# number (LIVESTACK-53). Bebas Neue has only capitals, and a small "S"
-# reads like a lowercase one without a second font.
+# A unit after a number in the result line ("66 s") is drawn this much
+# smaller than the number (LIVESTACK-53). Bebas Neue has only capitals, and
+# a small "S" reads like a lowercase one. The clock's and the speed's units
+# have their own font since LIVESTACK-76 (unit_font below,
+# worker.overlay_clock.UNIT_FONT_SIZE_RATIO); the result line keeps this.
 UNIT_SIZE_RATIO = 0.65
 
 
@@ -46,6 +48,15 @@ class TextRun:
 def font(size_px: float) -> ImageFont.FreeTypeFont:
     """The vendored Bebas Neue at `size_px` (fractional sizes allowed)."""
     return ImageFont.truetype(theme.font_path(), size_px)
+
+
+@lru_cache(maxsize=16)
+def unit_font(size_px: float) -> ImageFont.FreeTypeFont:
+    """The vendored Roboto Condensed Medium at `size_px`: the clock's and the speed's units.
+
+    It has lowercase letters, which Bebas Neue lacks (LIVESTACK-76).
+    """
+    return ImageFont.truetype(theme.unit_font_path(), size_px)
 
 
 def run_width(run: TextRun, font_px: float, scale: float) -> float:

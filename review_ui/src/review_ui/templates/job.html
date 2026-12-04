@@ -45,40 +45,49 @@
      data-duration="{{ job.duration_s if job.duration_s is not none else '' }}"
      data-frame-rate="{{ frame_rate }}">
   <section class="player-pane" aria-label="{{ t('job.player') }}">
-    {% if job.proxy_available %}
-    {# The stage turns the player with "Girar" and shows the "Cortar" band (js/render_options.js). #}
-    <div class="player-stage" id="player-stage">
-      <video id="player" src="{{ media_url(job.proxy_url or '/proxies/' ~ job.id ~ '.mp4') }}"
-             {% if job.thumbnail_url %}poster="{{ media_url(job.thumbnail_url) }}"{% endif %}
-             preload="auto" controls playsinline{% if job.no_audio %} muted{% endif %}></video>
-      <div class="crop-band" id="crop-band" hidden></div>
-      {# "Pré-visualizar overlay" (LIVESTACK-48): js/overlay_preview.js draws the
-         clip's overlay over the proxy, the clock running from currentTime. #}
-      <div class="overlay-preview" id="overlay-preview" hidden aria-hidden="true"></div>
-    </div>
-    {% else %}
-    <div class="player-empty">
-      <p>{{ t("job.proxy_missing") }}</p>
-      <button type="button" data-regenerate-proxy>{{ t("job.request_proxy") }}</button>
-    </div>
-    {% endif %}
-    {# The page's own controls, outside the stage, so "Girar" never turns them
-       (LIVESTACK-51 item 4); the cut bar is the scrubber. #}
-    <div class="transport" role="group" aria-label="{{ t('player.controls') }}">
+    {# What goes fullscreen (LIVESTACK-76, js/player_fullscreen.js): the picture,
+       the overlay preview and the page's control bar together, never the
+       <video> alone, which would leave the overlay behind. #}
+    <div class="player-frame" id="player-frame">
       {% if job.proxy_available %}
-      <button type="button" class="player-button" data-player="frame-back" title="{{ t('player.frame_back') }}" aria-label="{{ t('player.frame_back') }}">⏮</button>
-      <button type="button" class="player-button" data-player="play" id="play-button">▶</button>
-      <button type="button" class="player-button" data-player="frame-forward" title="{{ t('player.frame_forward') }}" aria-label="{{ t('player.frame_forward') }}">⏭</button>
-      {% endif %}
-      <span class="timecode" id="current-time">{{ 0|timecode }}</span>
-      <div class="cut-bar" id="cut-bar" title="{{ t('job.cut_bar.title') }}">
-        <span class="cut-range" id="cut-range"></span>
-        <span class="largada-mark" id="largada-mark" hidden></span>
-        <span class="speed-mark" id="speed-mark" hidden></span>
-        <span class="result-mark" id="result-mark" hidden></span>
-        <span class="playhead" id="playhead"></span>
+      {# The stage turns the player with "Girar" and shows the "Cortar" band (js/render_options.js). #}
+      <div class="player-stage" id="player-stage">
+        {# controlslist="nofullscreen": the browser's own fullscreen button, hidden where supported. #}
+        <video id="player" src="{{ media_url(job.proxy_url or '/proxies/' ~ job.id ~ '.mp4') }}"
+               {% if job.thumbnail_url %}poster="{{ media_url(job.thumbnail_url) }}"{% endif %}
+               preload="auto" controls controlslist="nofullscreen" playsinline{% if job.no_audio %} muted{% endif %}></video>
+        <div class="crop-band" id="crop-band" hidden></div>
+        {# "Pré-visualizar overlay" (LIVESTACK-48): js/overlay_preview.js draws the
+           clip's overlay over the proxy, the clock running from currentTime. #}
+        <div class="overlay-preview" id="overlay-preview" hidden aria-hidden="true"></div>
       </div>
-      <span class="timecode total" id="total-time">{{ (job.duration_s or 0)|timecode }}</span>
+      {% else %}
+      <div class="player-empty">
+        <p>{{ t("job.proxy_missing") }}</p>
+        <button type="button" data-regenerate-proxy>{{ t("job.request_proxy") }}</button>
+      </div>
+      {% endif %}
+      {# The page's own controls, outside the stage, so "Girar" never turns them
+         (LIVESTACK-51 item 4); the cut bar is the scrubber. #}
+      <div class="transport" role="group" aria-label="{{ t('player.controls') }}">
+        {% if job.proxy_available %}
+        <button type="button" class="player-button" data-player="frame-back" title="{{ t('player.frame_back') }}" aria-label="{{ t('player.frame_back') }}">⏮</button>
+        <button type="button" class="player-button" data-player="play" id="play-button">▶</button>
+        <button type="button" class="player-button" data-player="frame-forward" title="{{ t('player.frame_forward') }}" aria-label="{{ t('player.frame_forward') }}">⏭</button>
+        {% endif %}
+        <span class="timecode" id="current-time">{{ 0|timecode }}</span>
+        <div class="cut-bar" id="cut-bar" title="{{ t('job.cut_bar.title') }}">
+          <span class="cut-range" id="cut-range"></span>
+          <span class="largada-mark" id="largada-mark" hidden></span>
+          <span class="speed-mark" id="speed-mark" hidden></span>
+          <span class="result-mark" id="result-mark" hidden></span>
+          <span class="playhead" id="playhead"></span>
+        </div>
+        <span class="timecode total" id="total-time">{{ (job.duration_s or 0)|timecode }}</span>
+        {% if job.proxy_available %}
+        <button type="button" class="player-button" data-player="fullscreen" aria-pressed="false" title="{{ t('script.player.fullscreen') }}" aria-label="{{ t('script.player.fullscreen') }}">⛶</button>
+        {% endif %}
+      </div>
     </div>
     {% if job.proxy_available and preview %}
     {# On by default (João, 2026-11-20): reviewers should see what goes on air. #}
@@ -105,6 +114,7 @@
         {% if pass_box and pass_box.from_mark %}<dt><kbd>r</kbd></dt><dd>{{ t("shortcuts.result_mark") }}</dd>{% endif %}
         <dt><kbd>-</kbd> / <kbd>=</kbd></dt><dd>{{ t("shortcuts.nudge") }}</dd>
         <dt><kbd>p</kbd></dt><dd>{{ t("shortcuts.play_cut") }}</dd>
+        {% if job.proxy_available %}<dt><kbd>f</kbd></dt><dd>{{ t("shortcuts.fullscreen") }}</dd>{% endif %}
         <dt><kbd>Ctrl</kbd>+<kbd>S</kbd></dt><dd>{{ t("shortcuts.save") }}</dd>
         <dt><kbd>Ctrl</kbd>+<kbd>Enter</kbd></dt><dd>{{ t("shortcuts.primary") }}</dd>
         <dt><kbd>Esc</kbd></dt><dd>{{ t("shortcuts.leave_field") }}</dd>

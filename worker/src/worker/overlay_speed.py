@@ -11,11 +11,12 @@ from the frame where the car crosses the speed trap to the end of the clip:
           │ 37,2 km/h    │   the speed: right-aligned with the clock,
           └──────────────┘   one row gap below it, smaller
 
-Same family and colours as the clock: the number in the text colour, the
-unit a capital at UNIT_SIZE_RATIO of the number in the muted colour after
-a thin space (the face has only capitals, so "KM/H" small reads like the
-clock's small "S"). The pill is the theme's on-air clock pill grown to
-SPEED_SIZE, like the clock's own, so both keep the same proportions.
+Same fonts and colours as the clock: the number in Bebas Neue in the text
+colour, the unit as configured ("km/h") in Roboto Condensed Medium at
+UNIT_FONT_SIZE_RATIO of the number, muted, after a thin space, like the
+clock's "s" (LIVESTACK-76; it was a small capital "KM/H" before). The pill
+is the theme's on-air clock pill grown to SPEED_SIZE, like the clock's
+own, so both keep the same proportions.
 
 The speed never changes during the clip, so the whole pill (number and
 unit) is one small PNG drawn here; ffmpeg lays it on from the speed mark
@@ -31,11 +32,12 @@ from shared.models import RenderSpeed
 from worker import overlay_tokens as theme
 from worker.overlay_clock import THIN_SPACE_EM, ClockLayout, ClockSize, clock_size
 from worker.overlay_draw import PlacedImage, baseline_for_centre, even_region, paste_rounded_box
-from worker.overlay_text import font
+from worker.overlay_text import font, unit_font
 
 # João's choice on the golden images (2026-11-20, PR #29): 56 px digits,
 # 0.7 of the clock's 80 px and the theme's own on-air clock size, in its
-# 72 px pill; the unit 36 px. Changing it is this line and --speed-size in
+# 72 px pill; the unit 39.2 px (UNIT_FONT_SIZE_RATIO, LIVESTACK-76).
+# Changing it is this line and --speed-size in
 # review_ui/static/css/overlay_preview.css.
 SPEED_SIZE = clock_size(56)
 
@@ -54,7 +56,8 @@ class SpeedLayout:
     text_left: float
     baseline: float
     font_px: float
-    # The unit after it ("KM/H"), from `unit_left` on the same baseline; "" = none.
+    # The unit after it ("km/h"), in the units' font, from `unit_left` on the
+    # same baseline; "" = none.
     unit_text: str
     unit_left: float
     unit_font_px: float
@@ -63,8 +66,8 @@ class SpeedLayout:
 
 
 def speed_unit_text(speed: RenderSpeed) -> str:
-    """The unit as drawn: in capitals like every overlay text; "" for none."""
-    return speed.unit.strip().upper()
+    """The unit as drawn: as configured ("km/h"), in the units' font; "" for none."""
+    return speed.unit.strip()
 
 
 def layout_speed_under_clock(
@@ -77,7 +80,7 @@ def layout_speed_under_clock(
     height = size.height_px * scale
     number_width = font(font_px).getlength(speed.text)
     unit = speed_unit_text(speed)
-    unit_width = THIN_SPACE_EM * font_px + font(unit_font_px).getlength(unit) if unit else 0.0
+    unit_width = THIN_SPACE_EM * font_px + unit_font(unit_font_px).getlength(unit) if unit else 0.0
     width = 2 * padding + number_width + unit_width
     clock_right = clock.left + clock.width
     left = clock_right - width
@@ -127,7 +130,7 @@ def draw_speed_pill(layout: SpeedLayout) -> PlacedImage:
         draw.text(
             (layout.unit_left - region_x, layout.baseline - region_y),
             layout.unit_text,
-            font=font(layout.unit_font_px),
+            font=unit_font(layout.unit_font_px),
             fill=theme.MUTED_TEXT_COLOUR,
             anchor="ls",
         )

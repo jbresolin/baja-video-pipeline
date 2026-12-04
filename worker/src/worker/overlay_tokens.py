@@ -21,6 +21,10 @@ from importlib import resources
 THEME_PACKAGE = "worker.overlay_theme"
 TOKENS_FILE = "tokens.css"
 FONT_FILE = "BebasNeue-Regular.ttf"
+# The clock's and the speed's units (LIVESTACK-76): Bebas Neue has no
+# lowercase, so "s" and "km/h" are drawn in Roboto Condensed Medium
+# (tools/refresh_unit_font.py vendored it; RobotoCondensed-ORIGIN.md).
+UNIT_FONT_FILE = "RobotoCondensed-Medium.ttf"
 
 _COMMENT = re.compile(r"/\*.*?\*/", re.DOTALL)
 _DECLARATION = re.compile(r"(--[a-z0-9-]+)\s*:\s*([^;]+);")
@@ -119,6 +123,11 @@ def vendored_theme_version() -> str:
 def font_path() -> str:
     """Filesystem path of the vendored Bebas Neue TTF (Pillow wants a path)."""
     return str(resources.files(THEME_PACKAGE).joinpath(FONT_FILE))
+
+
+def unit_font_path() -> str:
+    """Filesystem path of the vendored Roboto Condensed Medium TTF, the units' font."""
+    return str(resources.files(THEME_PACKAGE).joinpath(UNIT_FONT_FILE))
 
 
 _TOKENS = load_vendored_tokens()

@@ -205,7 +205,9 @@ def test_a_number_results_pills(js):
         {"text": "→", "kind": "arrow"},
         {"text": "86", "kind": "words", "unit": "S"},
     ], "the result pill as the worker draws it"
-    assert parts["clock"] == {"digits": "66,0", "unit": "S"}, (
+    # The clock's unit is drawn as typed, in lowercase Roboto Condensed
+    # (LIVESTACK-76, design §47); the result line above stays in capitals.
+    assert parts["clock"] == {"digits": "66,0", "unit": "s"}, (
         "the clock stopped on the official time"
     )
     assert parts["speed"] is None, "no speed in Manobrabilidade"
@@ -224,10 +226,11 @@ def test_a_clock_with_the_speed_under_it(js):
     # Arrange / Act: AVF, car 1.
     parts = js["pills"]["clock and speed"]
 
-    # Assert: no line, the clock and the speed with their units in capitals.
+    # Assert: no line, the clock and the speed with their units as typed
+    # (lowercase Roboto Condensed since LIVESTACK-76, design §47).
     assert parts["result"] == [], "AVF has no result line"
-    assert parts["clock"] == {"digits": "4,35", "unit": "S"}
-    assert parts["speed"] == {"digits": "37,2", "unit": "KM/H"}, "Bebas Neue has only capitals"
+    assert parts["clock"] == {"digits": "4,35", "unit": "s"}, "the clock's unit as configured"
+    assert parts["speed"] == {"digits": "37,2", "unit": "km/h"}, "the speed's unit as configured"
 
 
 def test_a_missing_value_draws_only_the_names(js):
