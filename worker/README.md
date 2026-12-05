@@ -211,7 +211,9 @@ from it. Partial raws nobody resumed for 24 h are deleted at start.
   "Baixar clipe" uploads; `speed`, LIVESTACK-67, installer 0.8.0, the top
   speed under the clock; `general_video`, LIVESTACK-74, installer 0.9.0,
   videos with no car or passagem; `result_from_time`, LIVESTACK-75,
-  installer 0.10.0, the result line from a moment of the clip). An orchestrator older than contract 2.6.0
+  installer 0.10.0, the result line from a moment of the clip;
+  `layout_engine_1`, LIVESTACK-80, installer 0.12.0, the layout engine
+  version this worker runs: no task needs it yet). An orchestrator older than contract 2.6.0
   refuses that field with 400: the beat is resent without it, and it is
   left out for 5 minutes. Acts on `lost` leases, `accepting_new_raws`,
   `deletable_job_ids` and `role`.
@@ -240,63 +242,41 @@ from it. Partial raws nobody resumed for 24 h are deleted at start.
   `rotation` ("Girar"), decide the plan (`shared.framing`): a 16:9 picture
   gets the old `scale=-2:1080`, any other is fitted and filled per
   `framing` (blurred, black bars, or a cropped band at `crop_position`).
-  The overlay is always drawn 1920 wide. `no_audio` ("Sem áudio") renders
-  without sound. When the task carries `pass_result_text` (LIVESTACK-47,
-  e.g. "66 s · 4 cones → 86 s", built by the orchestrator; the worker
-  never fetches results), the overlay gets a third pill *under* the role
-  pill (`overlay_result.py`): sized like the theme's scoreboard rows
-  (`--board-row-height`, `--size-board`), in capitals, shrunk then cut with
-  "…" like the other pills; the times' unit ("11,32 m", in the first part
-  and after the "→") is split off before the capitals and drawn as typed,
-  in Roboto Condensed Medium like the clock's, muted, at 0.75 of the line
-  (LIVESTACK-78, installer 0.11.1; a smaller Bebas capital before,
-  LIVESTACK-53). The name and role pills do not move. Bebas
-  Neue has no "→", so the arrow is drawn as a shape (`overlay_arrow.py`).
-  The text is in the clip's sidecar (a corrected result renders again)
-  and in the render-inputs report. When the task carries `pass_clock`
-  (LIVESTACK-48; its look since LIVESTACK-53, installer 0.7.0), a running
-  clock goes in the frame's top-right corner (right margin = the lower
-  third's left, top at `--stage-safe-top`), bigger than the pills
-  (80 px digits in the on-air clock's `--strip-height` pill grown in
-  proportion) and with its unit after a thin space ("66,0 s": the unit as
-  configured, in Roboto Condensed Medium at 0.7 of the digits, muted, since
-  LIVESTACK-76, installer 0.11.0; Bebas Neue has no lowercase, and the
-  font ships beside it with its licence): Pillow draws its pill
-  and unit, sized for the official time (`overlay_clock.py`), and ffmpeg's
-  `drawtext` writes the digits on every frame from the frame's time, with
-  the same font file and colour (`shared/ffmpeg_clock.py`), from the
-  largada on, frozen on the official time. With a clock the result pill is
-  its own small PNG, laid on from the freeze frame to the end
-  (`OverlayLayout.result`); without one it stays in the still PNG, unless
-  the task carries `pass_result_start_s` (LIVESTACK-75, installer 0.10.0:
-  a prova without a clock whose result appears from the reviewer's
-  "Resultado" mark or for the last N seconds of the clip). Then the same
-  pill, in the same place, is that small PNG of its own
-  (`overlay_result.write_timed_result`), laid on from the start to the end
-  of the clip with the speed's microsecond rule
-  (`shared/ffmpeg_timed_result.py`); the start is in the sidecar (a 0.9.0
-  sidecar, without it, is rendered again) and in the report. The
-  clock is in the sidecar and the report too (a 0.6.0 sidecar, without
-  the unit, is rendered again). When the task also carries `pass_speed`
-  (LIVESTACK-67, "Aceleração e Velocidade", installer 0.8.0), the run's
-  top speed ("37,2 km/h") goes in a smaller pill under the clock,
-  right-aligned with it, one row gap below: 56 px digits in the on-air
-  clock pill, the unit ("km/h") in Roboto Condensed and muted like the
-  clock's (`overlay_speed.py`, `SPEED_SIZE`). It never changes, so the
-  whole pill is one PNG, laid on from the speed mark to the end of the
-  clip (`shared/ffmpeg_clock.py`, the same microsecond rule as the
-  largada). Only under a clock: a speed without one is not drawn. The
-  speed is in the sidecar (a sidecar from before 0.8.0, without it, is
-  rendered again) and in the report. A general video (LIVESTACK-74,
-  `general_video` in the task) has no car: the name pill holds its title
-  with no car chip, the role pill its second line, else its prova, else
-  nothing (`overlay.lay_out_general_video`); with `no_lower_third` ("Sem
-  tarja") no overlay PNG is made at all. The four general fields are in
-  the sidecar and the report. Then it tells the orchestrator what the clip was rendered
+  `no_audio` ("Sem áudio") renders without sound.
+  **The overlay is drawn by the layout engine** (LIVESTACK-80, installer
+  0.12.0, design §49; `shared/layout_engine/`, its README says where to
+  start): nothing about the look is in the worker's code. The task's
+  fields become a *data document* (`overlay_data.py`; the result line is
+  split into parts in `overlay_result_parts.py`), and the vendored *layout*
+  with its *theme* says what is drawn, where and when (`overlay_look.py`;
+  the files are `overlay_theme/ardosia-v1.layout.json` and
+  `ardosia.theme.json`, the format is `docs/layouts.md`). The look is the
+  one of 0.11.1, pixel for pixel: the lower third bottom-left (name pill
+  with the car chip, role pill; a general video, LIVESTACK-74, has its
+  title with no chip and its second line, else its prova); the result
+  line under it when the task carries `pass_result_text` (LIVESTACK-47;
+  capitals, the times' unit as typed in Roboto Condensed, LIVESTACK-78,
+  the "→" drawn as a shape, shrunk then cut with "…"); the running clock
+  top right when it carries `pass_clock` (LIVESTACK-48/53), its unit
+  after a thin space (LIVESTACK-76); the top speed under the clock when
+  it carries `pass_speed` (LIVESTACK-67), only under a clock. The engine
+  gives ffmpeg still pictures, always 1920 wide, each on for its window
+  (`<job>.lower-third.png` for the whole clip; `<job>.clock.png` from the
+  largada; `<job>.result.png` from the clock's stop, or without a clock
+  from `pass_result_start_s`, LIVESTACK-75, else it is part of the lower
+  third's picture; `<job>.speed.png` from the speed mark), and ffmpeg's
+  `drawtext` writes the clock's digits on every frame from the frame's
+  time, with the same font file and colour, frozen on the official time.
+  Every moment is compared in whole microseconds (`shared/pass_clock.py`).
+  With `no_lower_third` ("Sem tarja") nothing is laid on at all. The
+  result text and start, the clock, the speed and the four general fields
+  are in the clip's sidecar (a change renders again; a sidecar from a
+  worker before the field existed is rendered again too) and in the
+  render-inputs report. Then it tells the orchestrator what the clip was rendered
   from (LIVESTACK-43, `PUT /jobs/{id}/render-inputs` under the lease:
   cuts, review fields, the render options, the overlay texts as drawn,
-  the SHA-256 of the vendored `overlay_theme/tokens.css` and of the
-  clip), so the review UI
+  the SHA-256 of the vendored layout and theme together
+  (`overlay_look.LOOK_VERSION`) and of the clip), so the review UI
   can warn when a reviewer edits a job whose clip is already on air. A
   refused report is logged and the clip is delivered anyway. A reprocess
   arrives with a `…-vN.mp4` `clip_relative_path`, so the studio puts the
