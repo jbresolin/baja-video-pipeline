@@ -84,7 +84,7 @@ def vertical_reply_for(
 def send_vertical_reply(context: OrchestratorContext, reply: PendingVerticalReply) -> None:
     """Send it (after the DB work is committed) and record the attempt as an event."""
     try:
-        accepted = context.evolution.send_text(
+        accepted = context.whatsapp.send_text(
             reply.target.reply_jid, reply.text, quoted=reply.target.quoted
         )
     except Exception:  # noqa: BLE001 - a failed reply must never fail the worker's upload
@@ -108,5 +108,5 @@ def send_vertical_reply(context: OrchestratorContext, reply: PendingVerticalRepl
                 actor=SYSTEM_ACTOR,
                 kind="vertical_reply_failed",
                 job_id=reply.job_id,
-                reason="Evolution did not accept the reply (see the orchestrator log)",
+                reason="WhatsApp did not accept the reply (see the orchestrator log)",
             )

@@ -93,13 +93,22 @@ class Settings(BaseSettings):
     intake_mode: IntakeMode = IntakeMode.OPEN
     installer_download_url: str = DEFAULT_INSTALLER_DOWNLOAD_URL
 
-    # --- WhatsApp / Evolution ---
+    # --- WhatsApp: through the gateway, or straight to Evolution (design §49) ---
     whatsapp_media_base_url: str = DEFAULT_MEDIA_BASE_URL
+    # Gateway mode: both set. The orchestrator then sends replies through the
+    # WhatsApp gateway and never talks to Evolution (it needs no Evolution key).
+    whatsapp_gateway_url: str = ""
+    whatsapp_gateway_token: SecretStr = SecretStr("")
+    # This pipeline's service name in the gateway's config file.
+    whatsapp_gateway_service: str = "video-pipeline"
+    # Direct mode (kept for one release): neither gateway variable set, and
+    # the Evolution key below is required.
     evolution_url: str = "http://evolution:8080"
     # BVP_EVOLUTION_API_KEY is the canonical name (design §17); the older
     # BVP_EVOLUTION_INSTANCE_TOKEN is accepted as an alias.
     evolution_api_key: SecretStr = Field(
-        validation_alias=AliasChoices("BVP_EVOLUTION_API_KEY", "BVP_EVOLUTION_INSTANCE_TOKEN")
+        default=SecretStr(""),
+        validation_alias=AliasChoices("BVP_EVOLUTION_API_KEY", "BVP_EVOLUTION_INSTANCE_TOKEN"),
     )
     evolution_instance: str = "baja-bot"
 
@@ -129,6 +138,13 @@ class Settings(BaseSettings):
     def _empty_teams_file_means_none(cls, value):
         # Compose passes BVP_TEAMS_FILE= (empty) when it is not configured.
         return None if value == "" else value
+
+    @property
+    def uses_whatsapp_gateway(self) -> bool:
+        """True in gateway mode: BVP_WHATSAPP_GATEWAY_URL and _TOKEN are both set."""
+        return bool(self.whatsapp_gateway_url.strip()) and bool(
+            self.whatsapp_gateway_token.get_secret_value().strip()
+        )
 
     @property
     def inbox_cap_bytes(self) -> int:
@@ -162,6 +178,28 @@ def is_local_url(url: str) -> bool:
     return (urlsplit(url).hostname or "").lower() in LOCAL_HOSTNAMES
 
 
+def check_whatsapp_mode(settings: Settings) -> None:
+    """Gateway mode or direct mode must be complete; ConfigError says what is missing.
+
+    Compose passes an unset variable as an empty string, so empty means unset.
+    """
+    has_url = bool(settings.whatsapp_gateway_url.strip())
+    has_token = bool(settings.whatsapp_gateway_token.get_secret_value().strip())
+    if has_url != has_token:
+        missing = "BVP_WHATSAPP_GATEWAY_TOKEN" if has_url else "BVP_WHATSAPP_GATEWAY_URL"
+        raise ConfigError(
+            f"{missing} is not set: BVP_WHATSAPP_GATEWAY_URL and BVP_WHATSAPP_GATEWAY_TOKEN "
+            "go together (set both to use the WhatsApp gateway, or neither to talk to "
+            "Evolution directly)"
+        )
+    if not has_url and not settings.evolution_api_key.get_secret_value().strip():
+        raise ConfigError(
+            "missing required environment variable(s): BVP_EVOLUTION_API_KEY or "
+            "BVP_EVOLUTION_INSTANCE_TOKEN (direct Evolution mode), or set "
+            "BVP_WHATSAPP_GATEWAY_URL and BVP_WHATSAPP_GATEWAY_TOKEN (gateway mode)"
+        )
+
+
 def load_settings(**overrides) -> Settings:
     """Read the environment (plus `overrides`, for tests); raise ConfigError if incomplete."""
     try:
@@ -182,6 +220,7 @@ def load_settings(**overrides) -> Settings:
             lines.append("invalid environment variable(s): " + "; ".join(invalid))
         raise ConfigError("\n".join(lines)) from error
 
+    check_whatsapp_mode(settings)
     if settings.dev_mode and not is_local_url(settings.public_base_url):
         raise ConfigError(
             "BVP_DEV_MODE=1 is only allowed on a developer machine: BVP_PUBLIC_BASE_URL must be "

@@ -8,6 +8,12 @@ Nothing touches the network: requests go to the app in memory
 (SyncAsgiTransport) and the app's outgoing calls go to the fakes. Time is a
 ManualClock, and background tasks do not run by themselves; call
 orchestrator.background.sweepers.* to run one pass.
+
+WhatsApp works in two modes for one release (design §49), and the harness
+builds either: `build_harness(folder)` talks to the fake Evolution directly,
+`build_harness(folder, whatsapp_mode=GATEWAY_MODE)` goes through the fake
+WhatsApp gateway, which stands in front of the same fake Evolution. Either
+way `harness.evolution` holds what reached WhatsApp.
 """
 
 from dataclasses import dataclass, field
@@ -22,6 +28,11 @@ from orchestrator.clock import ManualClock
 from orchestrator.config import load_settings
 from orchestrator.context import OrchestratorContext
 from orchestrator.testing.fake_results_api import FAKE_RESULTS_API_URL, FakeResultsApi
+from orchestrator.testing.fake_whatsapp_gateway import (
+    FAKE_GATEWAY_FORWARD_HEADERS,
+    FAKE_WHATSAPP_GATEWAY_URL,
+    FakeWhatsAppGateway,
+)
 from orchestrator.testing.fakes import (
     FAKE_CDN_BASE_URL,
     FAKE_EVOLUTION_URL,
@@ -42,6 +53,7 @@ from shared.testing.credentials import (
     PLACEHOLDER_EVOLUTION_API_KEY,
     PLACEHOLDER_PASSWORD,
     PLACEHOLDER_WEBHOOK_SECRET,
+    PLACEHOLDER_WHATSAPP_GATEWAY_TOKEN,
     REVIEWER_USERNAME,
 )
 
@@ -59,6 +71,9 @@ PUBLIC_BASE_URL = "https://review.example.test"
 # dev-mode harness defaults to this one.
 DEV_PUBLIC_BASE_URL = "http://127.0.0.1:8000"
 TAILNET_BASE_URL = "http://100.64.0.1:8080"
+# The two ways the orchestrator reaches WhatsApp (design §49).
+DIRECT_MODE = "evolution-direct"
+GATEWAY_MODE = "whatsapp-gateway"
 # Plenty of room: workers in tests accept new raws unless a test says otherwise.
 ROOMY_FREE_BYTES = 500_000_000_000
 
@@ -128,10 +143,16 @@ class OrchestratorHarness:
     evolution: FakeEvolutionApi
     tailscale: FakeTailscaleApi
     results_api: FakeResultsApi
+    # The fake WhatsApp gateway in gateway mode; None in direct mode.
+    gateway: FakeWhatsAppGateway | None = None
+    # What the webhook's sender puts on each post: the shared secret, plus
+    # in gateway mode the headers the gateway adds when it forwards an event.
+    webhook_headers: dict[str, str] = field(
+        default_factory=lambda: {WEBHOOK_SECRET_HEADER: WEBHOOK_SECRET}
+    )
 
     # The static admin token (scripts), and two signed-in users.
     admin_headers = {"Authorization": f"Bearer {ADMIN_TOKEN}"}
-    webhook_headers = {WEBHOOK_SECRET_HEADER: WEBHOOK_SECRET}
     reviewer_auth: SessionLogin = field(
         default_factory=lambda: SessionLogin(REVIEWER_NAME, REVIEWER_PASSWORD)
     )
@@ -194,11 +215,27 @@ class OrchestratorHarness:
         return response.json()
 
 
+def whatsapp_settings_for(whatsapp_mode: str) -> dict[str, str]:
+    """The WhatsApp settings of one mode, exactly as a real .env would have them."""
+    if whatsapp_mode == GATEWAY_MODE:
+        # No Evolution key at all: in gateway mode only the gateway holds one.
+        return {
+            "whatsapp_gateway_url": FAKE_WHATSAPP_GATEWAY_URL,
+            "whatsapp_gateway_token": PLACEHOLDER_WHATSAPP_GATEWAY_TOKEN,
+        }
+    return {"evolution_url": FAKE_EVOLUTION_URL, "evolution_api_key": PLACEHOLDER_EVOLUTION_API_KEY}
+
+
 def build_harness(
-    data_dir: Path, *, clock_start: datetime | None = None, **setting_overrides
+    data_dir: Path,
+    *,
+    clock_start: datetime | None = None,
+    whatsapp_mode: str = DIRECT_MODE,
+    **setting_overrides,
 ) -> OrchestratorHarness:
     """A whole orchestrator wired to the fakes. `clock_start` sets the
-    ManualClock's first moment (default 2026-10-25 12:00 UTC)."""
+    ManualClock's first moment (default 2026-10-25 12:00 UTC); `whatsapp_mode`
+    is DIRECT_MODE (the default) or GATEWAY_MODE."""
     data_dir.mkdir(parents=True, exist_ok=True)
     # Imported into the users table on the first start (domain/first_start.py).
     reviewers_file = write_reviewers_file(
@@ -220,8 +257,7 @@ def build_harness(
             ),
             "tailnet_base_url": TAILNET_BASE_URL,
             "whatsapp_media_base_url": FAKE_CDN_BASE_URL,
-            "evolution_url": FAKE_EVOLUTION_URL,
-            "evolution_api_key": PLACEHOLDER_EVOLUTION_API_KEY,
+            **whatsapp_settings_for(whatsapp_mode),
             "results_api_url": FAKE_RESULTS_API_URL,
             "tailscale_oauth_client_id": FAKE_TAILSCALE_CLIENT_ID,
             "tailscale_oauth_client_secret": FAKE_TAILSCALE_CLIENT_SECRET,
@@ -232,14 +268,24 @@ def build_harness(
     clock = ManualClock(clock_start)
     cdn, evolution = FakeWhatsAppCdn(), FakeEvolutionApi()
     tailscale, results_api = FakeTailscaleApi(), FakeResultsApi()
+    gateway = None
+    webhook_headers = {WEBHOOK_SECRET_HEADER: WEBHOOK_SECRET}
+    if whatsapp_mode == GATEWAY_MODE:
+        gateway = FakeWhatsAppGateway(evolution, PLACEHOLDER_WHATSAPP_GATEWAY_TOKEN)
+        webhook_headers.update(FAKE_GATEWAY_FORWARD_HEADERS)
     context = build_context(
         settings,
         clock=clock,
         media_http_client=httpx.Client(transport=cdn.transport()),
         evolution_http_client=httpx.Client(transport=evolution.transport()),
+        whatsapp_gateway_http_client=(
+            httpx.Client(transport=gateway.transport()) if gateway is not None else None
+        ),
         tailscale_http_client=httpx.Client(transport=tailscale.transport()),
         results_api_http_client=httpx.Client(transport=results_api.transport()),
     )
     app = create_app(context, run_background_tasks=False)
     client = httpx.Client(transport=SyncAsgiTransport(app), base_url="http://orchestrator.test")
-    return OrchestratorHarness(context, client, clock, cdn, evolution, tailscale, results_api)
+    return OrchestratorHarness(
+        context, client, clock, cdn, evolution, tailscale, results_api, gateway, webhook_headers
+    )

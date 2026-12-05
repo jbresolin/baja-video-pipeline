@@ -11,9 +11,9 @@ from dataclasses import dataclass, field
 
 import httpx
 
-from orchestrator.clients.evolution import EvolutionClient
 from orchestrator.clients.results_api import ResultsApiClient
 from orchestrator.clients.tailscale import TailscaleClient
+from orchestrator.clients.whatsapp import WhatsAppClient
 from orchestrator.clock import Clock
 from orchestrator.config import Settings
 from orchestrator.counters import TaskCounters
@@ -48,7 +48,9 @@ class OrchestratorContext:
     admin_settings: AdminSettingsStore
     # Downloads WhatsApp media from the CDN (only URLs under BVP_WHATSAPP_MEDIA_BASE_URL).
     media_http_client: httpx.Client
-    evolution: EvolutionClient
+    # Bot replies and the WhatsApp status: the gateway's client, or Evolution's
+    # in direct mode (clients/whatsapp.py, design §49).
+    whatsapp: WhatsAppClient
     tailscale: TailscaleClient
     # The Baja results API: the configured event's provas and teams.
     results_api: ResultsApiClient

@@ -1,6 +1,6 @@
 """Contract: intake (Evolution webhook, dev upload), enrollment and health."""
 
-from fastapi import APIRouter, Depends, File, Form, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Header, UploadFile
 
 from shared.models import (
     CreateEnrollmentTokenRequest,
@@ -48,9 +48,24 @@ def health() -> dict[str, str]:
         **error_responses(400, 401, 413),
     },
 )
-def evolution_webhook(payload: EvolutionWebhook) -> IntakeResponse:
-    """Exact route Caddy forwards: `POST /intake/evolution-webhook`, with the
-    `X-Webhook-Secret` header (wrong or missing → 401).
+def evolution_webhook(
+    payload: EvolutionWebhook,
+    x_gateway_delivery_id: str | None = Header(
+        default=None,
+        alias="X-Gateway-Delivery-Id",
+        description="Set by the WhatsApp gateway: its id for this delivery. Logged only.",
+    ),
+    x_gateway_route: str | None = Header(
+        default=None,
+        alias="X-Gateway-Route",
+        description="Set by the WhatsApp gateway: the route that chose this service. Logged only.",
+    ),
+) -> IntakeResponse:
+    """`POST /intake/evolution-webhook`, with the `X-Webhook-Secret` header
+    (wrong or missing → 401). The body is Evolution's webhook, posted by
+    Evolution itself (direct mode) or forwarded unchanged by the WhatsApp
+    gateway, which sends the same secret header and adds `X-Gateway-*`
+    headers (design §49, docs/whatsapp-gateway.md).
 
     * Only `event == "messages.upsert"` with `data.key.fromMe == false`,
       and the sender's `messages.edited` / `messages.delete`, are

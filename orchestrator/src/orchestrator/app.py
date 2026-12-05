@@ -4,7 +4,8 @@
     app = create_app(build_context(settings))
 
 Tests call build_context() with fakes for the clock and the four outside
-services (WhatsApp CDN, Evolution, Tailscale, the Baja results API) and pass
+services (WhatsApp CDN, Evolution or the WhatsApp gateway, Tailscale, the Baja
+results API) and pass
 run_background_tasks=False, then drive the sweepers by hand.
 """
 
@@ -31,6 +32,8 @@ from orchestrator.background.runner import start_background_tasks
 from orchestrator.clients.evolution import EvolutionClient
 from orchestrator.clients.results_api import ResultsApiClient
 from orchestrator.clients.tailscale import TailscaleClient
+from orchestrator.clients.whatsapp import WhatsAppClient
+from orchestrator.clients.whatsapp_gateway import WhatsAppGatewayClient
 from orchestrator.clock import Clock
 from orchestrator.config import Settings
 from orchestrator.context import OrchestratorContext
@@ -47,12 +50,36 @@ MEDIA_TIMEOUT = httpx.Timeout(connect=10, read=60, write=60, pool=10)
 API_TIMEOUT = httpx.Timeout(10)
 
 
+def build_whatsapp_client(
+    settings: Settings,
+    evolution_http_client: httpx.Client | None,
+    whatsapp_gateway_http_client: httpx.Client | None,
+) -> WhatsAppClient:
+    """The gateway's client when the gateway variables are set, else Evolution's (design §49)."""
+    if settings.uses_whatsapp_gateway:
+        logger.info("WhatsApp through the gateway at %s", settings.whatsapp_gateway_url)
+        return WhatsAppGatewayClient(
+            whatsapp_gateway_http_client or httpx.Client(timeout=API_TIMEOUT),
+            settings.whatsapp_gateway_url,
+            settings.whatsapp_gateway_token.get_secret_value(),
+            settings.whatsapp_gateway_service,
+        )
+    logger.info("WhatsApp straight through Evolution at %s (direct mode)", settings.evolution_url)
+    return EvolutionClient(
+        evolution_http_client or httpx.Client(timeout=API_TIMEOUT),
+        settings.evolution_url,
+        settings.evolution_api_key.get_secret_value(),
+        settings.evolution_instance,
+    )
+
+
 def build_context(
     settings: Settings,
     *,
     clock: Clock | None = None,
     media_http_client: httpx.Client | None = None,
     evolution_http_client: httpx.Client | None = None,
+    whatsapp_gateway_http_client: httpx.Client | None = None,
     tailscale_http_client: httpx.Client | None = None,
     results_api_http_client: httpx.Client | None = None,
     layout: VpsLayout | None = None,
@@ -76,11 +103,8 @@ def build_context(
         layout=layout,
         admin_settings=AdminSettingsStore(database, settings, clock),
         media_http_client=media_http_client or httpx.Client(timeout=MEDIA_TIMEOUT),
-        evolution=EvolutionClient(
-            evolution_http_client or httpx.Client(timeout=API_TIMEOUT),
-            settings.evolution_url,
-            settings.evolution_api_key.get_secret_value(),
-            settings.evolution_instance,
+        whatsapp=build_whatsapp_client(
+            settings, evolution_http_client, whatsapp_gateway_http_client
         ),
         tailscale=TailscaleClient(
             tailscale_http_client or httpx.Client(timeout=API_TIMEOUT),

@@ -19,8 +19,11 @@
 #     POST /enroll on the public side (the only public orchestrator route,
 #     design §8; an empty body must come back 400 from the orchestrator);
 #   * /metrics answers with the admin token;
-#   * the Evolution instance is connected (state "open") and its webhook
-#     points at the orchestrator;
+#   * WhatsApp. Gateway mode (BVP_WHATSAPP_GATEWAY_URL set, README §8): the
+#     WhatsApp gateway answers /status, the session is "open", and this
+#     pipeline's service is up there and forwards to the orchestrator;
+#     Evolution is not asked. Direct mode: the Evolution instance is
+#     connected (state "open") and its webhook points at the orchestrator;
 #   * /srv/pipeline/reviewers.txt, if it is still there, parses (it is only
 #     imported into the users table on the first start; README §4);
 #   * the data folders and files belong to uid 10001 and the inbox is its
@@ -81,15 +84,23 @@ load_env() {
     # shellcheck disable=SC1090
     . "$ENV_FILE"
     set +a
-    local name
-    for name in PIPELINE_DOMAIN TAILSCALE_IP EVOLUTION_URL BVP_EVOLUTION_API_KEY \
-        BVP_EVOLUTION_INSTANCE BVP_ADMIN_TOKEN; do
+    # The WhatsApp variables depend on the mode (README §8, design §49).
+    local name required="PIPELINE_DOMAIN TAILSCALE_IP BVP_ADMIN_TOKEN"
+    if gateway_mode; then
+        required="$required WHATSAPP_GATEWAY_URL"
+    else
+        required="$required EVOLUTION_URL BVP_EVOLUTION_API_KEY BVP_EVOLUTION_INSTANCE"
+    fi
+    for name in $required; do
         if [[ -z "${!name:-}" ]]; then
             echo "compose-smoke: $name is not set in $ENV_FILE" >&2
             exit 2
         fi
     done
 }
+
+# The same switch as stack_lib.sh and the orchestrator.
+gateway_mode() { [[ -n "${BVP_WHATSAPP_GATEWAY_URL:-}" ]]; }
 
 # --- checks -------------------------------------------------------------------
 
@@ -157,6 +168,22 @@ check_evolution() {
     decide webhook --got "$status" --url "$WEBHOOK_URL" <"$BODY"
 }
 
+# Gateway mode: everything about WhatsApp is read from the gateway's status.
+check_whatsapp_gateway() {
+    local status
+    status="$(fetch "$WHATSAPP_GATEWAY_URL/status")"
+    decide gateway-status --got "$status" \
+        --service "${BVP_WHATSAPP_GATEWAY_SERVICE:-video-pipeline}" --url "$WEBHOOK_URL" <"$BODY"
+}
+
+check_whatsapp() {
+    if gateway_mode; then
+        check_whatsapp_gateway
+    else
+        check_evolution
+    fi
+}
+
 check_reviewers() {
     decide reviewers "$DATA_DIR/reviewers.txt"
 }
@@ -195,7 +222,7 @@ main() {
     check_caddy_tailnet
     check_orchestrator_public
     check_metrics
-    check_evolution
+    check_whatsapp
     check_reviewers
     check_disk_layout
     "$PYTHON" "$HELPER" report "$RESULTS"

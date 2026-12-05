@@ -24,6 +24,7 @@ flows and nothing else (Tailscale denies everything by default).
 | 8000/tcp | VPS, Docker networks only | Orchestrator (FastAPI). Not published on the host; only the base Caddy, `pipeline-edge` and Evolution's webhook reach it, so no grant | — |
 | 22/tcp | staging VPS (`baja-staging`) | SSH over the tailnet | admins and prod (pre-existing) only |
 | 8081/tcp | staging VPS, Tailscale IP only | Evolution Manager/API (base stack) | admins only |
+| 8082/tcp | staging VPS, Tailscale IP only | WhatsApp gateway status/admin (base stack; design §49). `up.sh`/`down.sh` and the smoke test use it from the VPS itself | admins only (no grant: member devices reach it, tagged ones do not; the policy tests deny it to workers and the studio). João's shared-in devices would need `tcp:8082` added to their grant |
 | 8710/tcp | each worker (`tag:worker`) | Worker file server (peer raw fetches) | `tag:worker` |
 | 8720/tcp | streaming PC (`tag:studio`) | Studio receiver (clip push) | `tag:worker` |
 | 8700/tcp | every worker and the studio, **127.0.0.1 only** | Worker setup/status page (design §17). Not on the tailnet, so no grant and no firewall rule | the local user only |
