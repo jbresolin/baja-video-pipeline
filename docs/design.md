@@ -1228,8 +1228,14 @@ installer 0.6.0.
 * **The official time** is the `clock.column` value of the run, the raw
   time, not the corrected one, read by the same table lookup as the result
   line (`pass_text.run_value`), from the same fetched tables. It becomes
-  whole **clock units** once, on the orchestrator, rounded down
-  (`shared.pass_clock.official_units`: 59.44 s with 1 decimal = 594). No
+  whole **clock units** once, on the orchestrator, **rounded half up**
+  like the result line's number (`shared.pass_clock.official_units`:
+  31.79 s with 1 decimal = 318). Until 2026-12-05 it was rounded down, and
+  a clip showed "31,7 s" on the clock over "31,8 s" in the result line;
+  the two must always agree (`tests/orchestrator/
+  test_clock_matches_result_line.py`). The running count is still rounded
+  down, so a time that rounds up stops up to half a unit after the
+  official instant. No
   official time = no clock (the job page says why, with the result line's
   sentences); a negative value is "not a number".
 * **The rule** (`shared/pass_clock.py`; `review_ui/static/js/pass_clock.js`):

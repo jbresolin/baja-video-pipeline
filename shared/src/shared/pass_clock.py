@@ -19,7 +19,9 @@ which the Python tests, the JavaScript test and the real-ffmpeg test read.
 
 The clock counts in *units* of the last decimal shown: with 1 decimal,
 66 s is 660 units. The official time is turned into units once, by the
-orchestrator (official_units), so no float rounding happens later.
+orchestrator (official_units), so no float rounding happens later. That
+one conversion rounds half up, like the result line, so both show the same
+number; the running count is rounded down.
 
 The result (LIVESTACK-53): with a clock, the result pill appears when the
 clock freezes, never while it runs, and stays to the end of the clip. The
@@ -48,7 +50,7 @@ the pill is on from shown_from_mark_at. They were named for the speed
 """
 
 import math
-from decimal import ROUND_FLOOR, Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 MICROSECONDS_PER_SECOND = 1_000_000
 DECIMAL_COMMA = ","
@@ -65,9 +67,18 @@ def units_per_second(decimals: int) -> int:
 
 
 def official_units(official_s: Decimal, decimals: int) -> int:
-    """The official time in clock units, rounded down: 59.44 s with 1 decimal → 594."""
+    """The official time in clock units, rounded half up: 31.79 s with 1 decimal → 318.
+
+    Rounded exactly like the result line (orchestrator pass_text), so the
+    frozen clock and the result under it always show the same number. It
+    used to be rounded down, and on 2026-12-05 a clip showed "31,7 s" on
+    the clock over "31,8 s" in the result line for an official 31.79 s.
+    The running clock still counts rounded down (9,99 s shows "9,9"); only
+    the number it stops on changed. So a time that rounds up freezes up to
+    half a unit after the official instant (31.79 s freezes at 31.80 s).
+    """
     step = Decimal(1).scaleb(-decimals)
-    return int(official_s.quantize(step, rounding=ROUND_FLOOR).scaleb(decimals))
+    return int(official_s.quantize(step, rounding=ROUND_HALF_UP).scaleb(decimals))
 
 
 def elapsed_microseconds(raw_time_s: float, largada_s: float) -> int:

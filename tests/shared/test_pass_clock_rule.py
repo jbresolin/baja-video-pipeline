@@ -128,14 +128,38 @@ def test_javascript_says_when_the_clip_ends_before_the_clock_stops(javascript_an
 # --- The pieces of the rule, one by one ---
 
 
-def test_the_official_time_is_rounded_down_into_clock_units():
-    # 59.44 s shown with 1 decimal is 59,4 (594 units), not 59,5: the clock
-    # never shows a time the car did not reach.
-    assert official_units(Decimal("59.44"), 1) == 594
-    assert official_units(Decimal("59.45"), 1) == 594
-    assert official_units(Decimal("66"), 1) == 660
-    assert official_units(Decimal("66"), 0) == 66
-    assert official_units(Decimal("1.2349"), 3) == 1234
+# Each row: the official time, the decimals shown, the units the clock must
+# stop on, and why the row is here.
+OFFICIAL_TIMES_INTO_UNITS = [
+    # The clip that showed the bug (2026-12-05): 31.79 s must stop on 31,8,
+    # the number the result line shows, not 31,7.
+    ("31.79", 1, 318),
+    # Below the half: rounds down, as it always did.
+    ("59.44", 1, 594),
+    # Exactly on the half: half goes up, like the result line.
+    ("59.45", 1, 595),
+    # A whole number of seconds is itself, with one decimal or none.
+    ("66", 1, 660),
+    ("66", 0, 66),
+    # Three decimals: 1.2349 is nearer 1,235 than 1,234.
+    ("1.2349", 3, 1235),
+    # Rounding up may carry into the seconds: 9.96 s is 10,0.
+    ("9.96", 1, 100),
+]
+
+
+@pytest.mark.parametrize(("official", "decimals", "expected_units"), OFFICIAL_TIMES_INTO_UNITS)
+def test_the_official_time_is_rounded_half_up_into_clock_units(official, decimals, expected_units):
+    # Arrange: an official time as the results API gives it.
+    official_time = Decimal(official)
+
+    # Act: turn it into the units the clock stops on.
+    units = official_units(official_time, decimals)
+
+    # Assert: the nearest unit, halves up.
+    assert units == expected_units, (
+        f"{official} s with {decimals} decimal(s) must stop on {expected_units} units"
+    )
 
 
 def test_elapsed_time_is_counted_in_whole_microseconds():

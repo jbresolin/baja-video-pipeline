@@ -35,10 +35,11 @@ def click_testar(harness, prova_id: str, car_number: int, passagem: int) -> dict
 
 # Each row: car, passagem, the clock's stop, the speed, and why the row exists.
 TESTAR_CASES = [
-    # Run 1 of each table: 4.354 s (rounded down to 4,35) and 37.18 km/h.
+    # Run 1 of each table: 4.354 s (nearest hundredth: 4,35) and 37.18 km/h.
     pytest.param(1, 1, "4,35", "37,2", id="run-1"),
-    # Run 2 pairs with run 2: 4.328 s and 36.49 km/h.
-    pytest.param(1, 2, "4,32", "36,5", id="run-2"),
+    # Run 2 pairs with run 2: 4.328 s (rounds up to 4,33, like a result
+    # line would show it) and 36.49 km/h.
+    pytest.param(1, 2, "4,33", "36,5", id="run-2"),
     # Car 2's second run was never run: neither a stop nor a speed.
     pytest.param(2, 2, None, None, id="no-speed"),
 ]
