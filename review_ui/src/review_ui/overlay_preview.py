@@ -18,14 +18,13 @@ name the tokens ask for ('Bebas Neue'), and 'Roboto Condensed' at weight
 500, which css/overlay_preview.css asks for on the units.
 """
 
+import hashlib
 import re
 from functools import cache
 from pathlib import Path
 
 from fastapi import APIRouter
 from fastapi.responses import FileResponse, Response
-
-from review_ui import __version__
 
 THEME_DIR = Path(__file__).parent / "overlay_theme"
 TOKENS_FILE = "tokens.css"
@@ -38,7 +37,10 @@ PREVIEW_SELECTOR = ".overlay-preview"
 # The rule that opens the declarations: ":root {" at the start of a line
 # (the word also appears in a comment, which must stay as it is).
 _ROOT_RULE = re.compile(r"^:root(\s*\{)", re.MULTILINE)
-# Browsers cache it for a day; the review UI's version in the URL changes on deploy.
+# Browsers cache a theme file for a day. Its URL carries a hash of the
+# file's own content (overlay_theme_url), so a changed file has a new URL
+# and is fetched at once; the hand-bumped package version did not change
+# on deploys (2026-12-04, static_files.py).
 CACHE_SECONDS = 24 * 3600
 
 router = APIRouter(prefix=URL_PREFIX)
@@ -77,9 +79,19 @@ def _served_tokens_css() -> str:
     return scoped_tokens_css((THEME_DIR / TOKENS_FILE).read_text(encoding="utf-8"))
 
 
+@cache
+def _content_hash(file_name: str) -> str:
+    """The first 12 hex digits of the SHA-256 of a theme file as it is served."""
+    if file_name == TOKENS_FILE:
+        served_bytes = _served_tokens_css().encode("utf-8")
+    else:
+        served_bytes = (THEME_DIR / file_name).read_bytes()
+    return hashlib.sha256(served_bytes).hexdigest()[:12]
+
+
 def overlay_theme_url(file_name: str) -> str:
-    """The URL of a theme file, versioned like the static files."""
-    return f"{URL_PREFIX}/{file_name}?v={__version__}"
+    """The URL of a theme file; the hash of its content in the query changes when it does."""
+    return f"{URL_PREFIX}/{file_name}?v={_content_hash(file_name)}"
 
 
 @router.get(f"/{TOKENS_FILE}")

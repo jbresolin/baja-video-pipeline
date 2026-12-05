@@ -10,7 +10,6 @@ from contextlib import asynccontextmanager
 
 import httpx
 from fastapi import FastAPI
-from fastapi.staticfiles import StaticFiles
 
 from review_ui import (
     __version__,
@@ -29,6 +28,7 @@ from review_ui import (
 )
 from review_ui.errors import register_error_handlers
 from review_ui.settings import ReviewUiSettings
+from review_ui.static_files import RevalidatedStaticFiles
 from review_ui.templating import STATIC_DIR, STATIC_URL_PREFIX, build_templates
 
 
@@ -62,7 +62,7 @@ def create_app(
     app.state.orchestrator_http_client = http_client
     app.state.templates = build_templates(settings)
 
-    app.mount(STATIC_URL_PREFIX, StaticFiles(directory=STATIC_DIR), name="static")
+    app.mount(STATIC_URL_PREFIX, RevalidatedStaticFiles(directory=STATIC_DIR), name="static")
     app.include_router(routes_queue.router)
     app.include_router(routes_job.router)
     app.include_router(routes_clips_fleet.router)
