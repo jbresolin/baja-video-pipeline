@@ -123,7 +123,7 @@ def test_every_bundled_module_becomes_a_hidden_import(tmp_path):
 
 
 def test_the_overlay_theme_files_are_bundled_as_data(tmp_path):
-    # The clip overlay reads its font (TTF) and tokens.css from the package
+    # The clip overlay reads its layout, theme and fonts (TTF) from the package
     # worker.overlay_theme. PyInstaller only bundles Python modules unless
     # told, so without --collect-data the frozen worker would crash when
     # drawing its first overlay.
@@ -140,6 +140,9 @@ def test_the_overlay_theme_package_really_holds_the_files_to_bundle():
 
     theme = resources.files("worker.overlay_theme")
     names = (
+        # The layout the clips are drawn from and its theme (LIVESTACK-80).
+        "ardosia-v1.layout.json",
+        "ardosia.theme.json",
         "tokens.css",
         "BebasNeue-Regular.ttf",
         "BebasNeue-LICENSE.txt",
