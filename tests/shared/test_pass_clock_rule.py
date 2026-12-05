@@ -5,7 +5,7 @@ ffmpeg) and the clock in the job page's preview (drawn by the browser)
 must show exactly the same thing at the same moment of the video, or the
 preview would mislead the reviewer. The rule lives in one place per
 language: shared/pass_clock.py (whose numbers the ffmpeg expression in
-shared/ffmpeg_clock.py uses) and review_ui/static/js/pass_clock.js.
+shared/layout_engine/ffmpeg_clock.py follows) and review_ui/static/js/pass_clock.js.
 
 One file of test vectors, tests/fixtures/pass_clock/vectors.json, lists
 moments (raw time, largada, official time, decimals) and the text the

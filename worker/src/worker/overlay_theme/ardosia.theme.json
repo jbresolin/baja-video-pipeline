@@ -1,0 +1,58 @@
+{
+  "name": "ardosia",
+  "version": 1,
+  "fonts": {
+    "display": {
+      "asset": "sha256:c924b89e164834fe93dc44dccba2f35b0583d86639b1c3c67476c987e3ad082e",
+      "name": "BebasNeue-Regular.ttf",
+      "licence": "SIL Open Font License 1.1 (BebasNeue-LICENSE.txt)"
+    },
+    "units": {
+      "asset": "sha256:1ff3956cd44d5988d65215d463dae7fb76a40f08c04bb18495e47a41888ae3cf",
+      "name": "RobotoCondensed-Medium.ttf",
+      "licence": "SIL Open Font License 1.1 (RobotoCondensed-LICENSE.txt)"
+    }
+  },
+  "tokens": {
+    "panel-base": "rgb(20 25 48 / 0.84)",
+    "text": "#e8ecf4",
+    "text-muted": "#aab4c8",
+    "chip-car-background": "#386db4",
+    "chip-car-text": "#ffffff",
+
+    "bug-left": "96px",
+    "stage-safe-top": "54px",
+    "lower-third-bottom": "140px",
+    "lower-third-max-width": "1300px",
+    "row-gap": "3px",
+
+    "radius": "8px",
+    "radius-chip": "4px",
+    "name-height": "64px",
+    "role-height": "40px",
+    "board-row-height": "40px",
+    "strip-height": "72px",
+    "space-2": "8px",
+    "space-3": "12px",
+    "space-4": "16px",
+    "space-5": "20px",
+    "glyph-nudge": "3px",
+
+    "size-name": "44px",
+    "size-role": "22px",
+    "size-board": "30px",
+    "size-chip-large": "40px",
+    "size-time": "56px",
+    "tracking-row": "0.02em",
+    "tracking-caption": "0.06em",
+
+    "chip-size": "48px",
+    "clip-clock-size": "80px",
+    "clip-clock-height": "103px",
+    "clip-clock-padding": "29px",
+    "clip-clock-radius": "11px",
+    "unit-ratio": 0.7,
+    "unit-ratio-result": 0.75,
+    "thin-space": "0.16666666666666666em"
+  }
+}

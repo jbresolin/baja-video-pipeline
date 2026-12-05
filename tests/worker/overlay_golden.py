@@ -12,10 +12,13 @@ from pathlib import Path
 
 from PIL import Image, ImageChops
 
+from shared.layout_engine.arrange import Arrangement
+from shared.layout_engine.engine import draw_overlay
+from shared.layout_engine.still import compose_frame
 from shared.models import RenderClock, RenderSpeed
-from worker.overlay import OverlayText, lay_out_overlay, render_overlay_png
-from worker.overlay_clock import compose_clock
-from worker.overlay_speed import draw_speed_pill
+from shared.pass_clock import freeze_elapsed_microseconds, microseconds
+from worker.overlay_data import OverlayText
+from worker.overlay_look import arrange_clip_overlay
 
 GOLDEN_PATH = Path(__file__).parent / "golden" / "overlay-car1-1080p.png"
 # Exactly what the orchestrator sends for car 1 of the fake results API
@@ -133,9 +136,9 @@ RESULT_GOLDEN_CASES: dict[str, tuple[OverlayText, Path]] = {
 
 
 # The running clock (LIVESTACK-48): the overlay as a frame of the clip
-# shows it, the clock drawn with Pillow (worker.overlay_clock.compose_clock;
+# shows it, the clock drawn with Pillow (shared.layout_engine.still;
 # the render writes the same text with ffmpeg's drawtext, in the same font,
-# colour and place, minus Pillow's 0.02 em tracking). Car 26's second
+# colour and place). Car 26's second
 # Manobrabilidade run
 # ("66 s · 4 cones → 86 s"), official time 66 s with one decimal: at the
 # largada (0,0, the tens place blank), mid-run (33,4) and frozen (66,0;
@@ -223,34 +226,62 @@ GENERAL_GOLDEN_CASES: dict[str, tuple[OverlayText, Path]] = {
 }
 
 
+# The golden frames are of a clip cut from the raw's start to well after
+# anything in them happens: the largadas are at 1.0 and 12.345 s, the
+# longest run 66 s.
+GOLDEN_CUT_IN_S = 0.0
+GOLDEN_CUT_OUT_S = 600.0
+
+
+def arrange_golden(
+    text: OverlayText, frame_width: int = 1920, frame_height: int = 1080
+) -> Arrangement:
+    """The overlay of `text` arranged by the layout engine, in the worker's vendored look."""
+    return arrange_clip_overlay(
+        text,
+        cut_in_s=GOLDEN_CUT_IN_S,
+        cut_out_s=GOLDEN_CUT_OUT_S,
+        frame_width=frame_width,
+        frame_height=frame_height,
+    )
+
+
+def frame_at(text: OverlayText, source_us: int, frame_width: int = 1920, frame_height: int = 1080):
+    """The overlay as the frame at `source_us` (microseconds of the raw) shows it.
+
+    Drawn with Pillow alone (shared.layout_engine.still): every layer that
+    is on at that moment, and the clock's digits where ffmpeg writes them.
+    """
+    arrangement = arrange_golden(text, frame_width, frame_height)
+    layers = draw_overlay(arrangement)
+    return compose_frame(layers, arrangement.clip, (frame_width, frame_height), source_us)
+
+
+def moment_the_clock_shows(clock: RenderClock, units: int) -> int:
+    """The first moment (microseconds of the raw) at which the clock shows `units`."""
+    return microseconds(clock.largada_s) + freeze_elapsed_microseconds(units, clock.decimals)
+
+
 def render_speed_frame(text: OverlayText, units: int, speed_shown: bool) -> Image.Image:
     """A clip frame with the clock at `units` and, when `speed_shown`, the speed under it.
 
-    Drawn with Pillow alone, like render_clock_frame (the render lays the
-    same speed picture on with ffmpeg, from the speed mark).
+    The frame is the one at the moment the clock first shows `units`; to
+    show the speed, a frame at or after the speed mark (the clock must
+    already be stopped on `units` by then, as it is in the golden cases).
     """
-    canvas = render_clock_frame(text, units)
-    layout = lay_out_overlay(text, frame_width=1920, frame_height=1080)
-    if speed_shown and layout.speed is not None:
-        speed = draw_speed_pill(layout.speed)
-        canvas.alpha_composite(speed.image, dest=speed.position)
-    return canvas
+    source_us = moment_the_clock_shows(text.clock, units)
+    if speed_shown:
+        source_us = max(source_us, microseconds(text.speed.speed_mark_s))
+    return frame_at(text, source_us)
 
 
 def render_clock_frame(text: OverlayText, units: int) -> Image.Image:
-    """The still overlay with the clock at `units`, as one transparent 1920x1080 frame.
+    """The overlay with the clock at `units`, as one transparent 1920x1080 frame.
 
-    The result pill is drawn only once the clock shows the official time:
+    The result pill is in it only once the clock shows the official time:
     with a clock, the result appears when it stops (LIVESTACK-53).
     """
-    layout = lay_out_overlay(text, frame_width=1920, frame_height=1080)
-    canvas = layout.still.copy()
-    canvas.alpha_composite(
-        compose_clock(layout.clock, units, text.clock.decimals), dest=layout.clock.region[:2]
-    )
-    if layout.result is not None and units == text.clock.official_units:
-        canvas.alpha_composite(layout.result.image, dest=layout.result.position)
-    return canvas
+    return frame_at(text, moment_the_clock_shows(text.clock, units))
 
 
 def golden_case_id(choice: tuple[str, str]) -> str:
@@ -260,7 +291,9 @@ def golden_case_id(choice: tuple[str, str]) -> str:
 
 
 def render_golden(destination: Path, text: OverlayText = GOLDEN_TEXT) -> Image.Image:
-    render_overlay_png(destination, text, frame_width=1920, frame_height=1080)
+    """The overlay of a clip without a clock, saved as a PNG and read back."""
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    frame_at(text, microseconds(GOLDEN_CUT_IN_S)).save(destination, format="PNG")
     return Image.open(destination).convert("RGBA")
 
 

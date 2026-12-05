@@ -13,6 +13,12 @@ dependencies = [
     "tzdata>=2024.1",
 ]
 
+[project.optional-dependencies]
+# Drawing overlays with the layout engine (shared.layout_engine) needs
+# Pillow. Only what draws asks for it (the worker: "shared[drawing]"); the
+# services that only build command lines or check layouts do not.
+drawing = ["pillow>=11"]
+
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"

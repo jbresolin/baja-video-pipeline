@@ -31,8 +31,7 @@ import pytest
 
 from review_ui.overlay_preview import THEME_DIR, UNIT_FONT_FILE
 from review_ui.templating import STATIC_DIR
-from worker.overlay_clock import UNIT_FONT_SIZE_RATIO
-from worker.overlay_tokens import unit_font_path
+from tests.worker.overlay_theme_values import UNIT_FONT_SIZE_RATIO, unit_font_path
 
 
 def css_rule(selector):

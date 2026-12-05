@@ -132,6 +132,10 @@ BajaOvrLay, `ORIGIN.md`) and Roboto Condensed Medium for the clock's and the
 speed's units (`RobotoCondensed-LICENSE.txt`, SIL OFL 1.1; from the npm
 package `@fontsource/roboto-condensed`, `RobotoCondensed-ORIGIN.md`). The
 review UI ships the same two fonts and licences for the overlay preview.
+The same folder holds the layout and the theme the clips are drawn from
+(`ardosia-v1.layout.json`, `ardosia.theme.json`, design §49); they name the
+fonts by content hash, so a font file must not be replaced without updating
+the theme (a test says so).
 
 ## What happens on a volunteer's PC
 

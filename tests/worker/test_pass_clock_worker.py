@@ -6,8 +6,8 @@ time in clock units, the decimals). The worker:
 
 * says it can draw it (the render feature "clock"), so the orchestrator
   sends such tasks only to workers of version 0.6.0 or newer;
-* draws the clock's pill (worker.overlay_clock) and gives it to the render
-  command, whose drawtext writes the digits (shared.ffmpeg_clock);
+* draws the clock's pill (the layout's "clock" layer) and gives it to the render
+  command, whose drawtext writes the digits (shared.layout_engine.ffmpeg_graph);
 * remembers the clock in the clip's sidecar, so a changed largada or
   official time renders the clip again;
 * reports it back with the other render inputs.
@@ -87,11 +87,12 @@ def test_with_a_clock_the_result_pill_is_its_own_input_shown_from_the_freeze(har
     )
 
     # The result pill went to ffmpeg as a picture of its own, switched on
-    # at the freeze (66 000 000 µs after the largada)...
+    # at the freeze: 66 s after the largada (2.5 s raw), which is
+    # 66 500 000 µs into a clip cut in at 2 s...
     assert [Path(arg).name for arg in seen] == [f"{job.job_id}.result.png"]
     command = final_render_command(harness)
     graph = command[command.index("-filter_complex") + 1]
-    assert ",66000000)'" in graph
+    assert "enable='gte(round(t*1000000)-66500000,0)'" in graph
     # ...and is cleaned up afterwards.
     assert not Path(seen[0]).exists()
 

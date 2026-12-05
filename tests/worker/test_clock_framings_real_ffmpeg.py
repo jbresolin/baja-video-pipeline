@@ -23,11 +23,11 @@ from PIL import Image
 
 from shared.framing import plan_frame
 from shared.models import Framing, RenderClock
+from tests.worker import overlay_theme_values as theme
 from tests.worker.framing_golden import FRAMING_GOLDEN_CASES, SOURCE_SIZE, render_framing_frame
 from tests.worker.overlay_golden import CLOCK_TEXT, count_differing_pixels
+from tests.worker.overlay_parts import lay_out_overlay
 from tests.worker.test_clock_real_ffmpeg import make_flat_raw, render_with_clock, shown_texts
-from worker import overlay_tokens as theme
-from worker.overlay import lay_out_overlay
 
 ffmpeg_missing = shutil.which("ffmpeg") is None or shutil.which("ffprobe") is None
 pytestmark = [

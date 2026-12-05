@@ -2571,3 +2571,144 @@ Two things from João's use of the clock, the speed and the job page
 * **Not checked**: the previews in a real browser (only Node on the parts
   and the stylesheet's text), and the unit drawn on a worker PC (CI draws
   it on Linux with Pillow and ffmpeg 9.0).
+
+## 49. The layout engine: overlays from a layout file (LIVESTACK-80, 2026-12-05)
+
+Every overlay element was worker code written for it (Pillow) with a
+JavaScript twin for the previews; a change as small as a lowercase unit
+needed both, new golden images and an installer on every PC (§47, §48).
+Brief "24 — Layout engine (flex worker)": the worker becomes a general
+renderer, *render video X, with cuts Y, drawing overlays with the data Z,
+in the layout A*. This is its first part (PR 1): the engine, and today's
+look written as the first layout file. Installer 0.12.0; **no contract
+change, no migration**; one new render feature that nothing requires yet.
+Layouts as VPS configuration, server-drawn previews and the end of the
+JavaScript twin are LIVESTACK-81.
+
+* **Where it is.** `shared/layout_engine/` (its README says where to start
+  reading). The format, for people who write layouts, is
+  [layouts.md](layouts.md); this section is the decisions.
+* **Acceptance: not one pixel changed.** Every golden image drawn with
+  Pillow is reproduced byte for byte, every channel, alpha included
+  (`tests/worker/test_first_layout_goldens.py`; the older golden tests
+  keep their tolerance beside it). The two frames of a vertical video go
+  through ffmpeg's scaler and blur and keep their tolerance; they were
+  byte-identical too where this was developed. Before the old drawing
+  code was deleted, both were run side by side on about 2 000 random
+  overlays (names, results, clocks, speeds; 1080, 720 and 2160 lines,
+  608 px wide): every picture identical. The frame-exact tests with the
+  real ffmpeg pass with their expectations untouched.
+* **The four steps.** resolve (which elements show for this data, with
+  what content) → measure → place → draw, each filling in the same tree
+  of nodes (`nodes.py`). Sizes stay fractions and are rounded only where
+  something is drawn, exactly where the old code rounded; that, and
+  adding widths in drawing order, is what made the pictures identical.
+* **The vocabulary** is the brief's: box, group, text (runs), image,
+  clock; lengths in `px`, `%w`, `%h`, `em`; placement of an anchor point
+  on a point of the canvas, a safe area or another element; stacks whose
+  hidden children take no room; overflow `shrink` / `ellipsis` / `wrap`;
+  bindings with named transforms (no expressions); conditions
+  present / absent / true / false / equals with all / any; windows with
+  named moments; `fade` and `slide`; theme tokens. All of it is in the
+  engine and tested, though today's look uses no image, no transition,
+  no window end, no count-down, no `%` and no wrap.
+* **Three things today's look needed that the brief did not list**, each
+  added to the format rather than special-cased in code:
+  * **overrides**: fields of an element that take another value while a
+    condition holds. The name pill is padded 8 px on the left beside the
+    car chip, 20 px without one, and 8 px on the right when it holds
+    only the chip; no static padding and gap gives all three.
+  * **the arrow run**: the result line's "→" is a shape (Bebas Neue has
+    no such glyph, §32), with its proportions in the layout.
+  * **"the first moment that exists"**: a window's moment may be a list.
+    The result line appears at `clock-digits.freeze`, else at
+    `marks.result`, else it is on from the start: one element instead of
+    three copies with conditions.
+* **Hidden without a condition.** A text with no runs left, an image
+  whose data names none, a clock without its start moment, and a box
+  whose children are all hidden are not drawn; an element placed on a
+  hidden element is hidden too (the speed under the clock). The first
+  layout needs only one `show` (the lower third, for "Sem tarja").
+* **Timing is top-level.** Only a top-level element has windows, a place
+  and a z-order. The result line is therefore its own element, placed
+  under the lower third's safe-area corner, not a child of the stack: it
+  is what the old code did (the name and role pills never move).
+* **Layers.** Neighbours in drawing order with the same windows and no
+  transition are merged into one PNG. A layer on for the whole clip is a
+  frame-sized picture laid with the step the render always had
+  (`overlay=x=0:y=main_h-overlay_h`, no time test), so a clip without
+  timed parts has **the same ffmpeg command as before**; any other layer
+  is cut to an even box, as the clock's, the result's and the speed's
+  pictures already were. Files are `<job>.<id of the first element>.png`:
+  `.lower-third.png` (was `.overlay.png`), `.clock.png`, `.result.png`,
+  `.speed.png`.
+* **Time.** Whole microseconds of the source video, each time rounded on
+  its own (`shared.pass_clock`), in Python and in ffmpeg's expressions
+  alike. So **the data document's marks are seconds of the source video,
+  with the cut given beside them**, not clip seconds as the brief's draft
+  said: subtracting the cut-in as floats first can move a mark by a
+  microsecond and a pill by a frame (the vectors file has such cases).
+  One form serves every window, `gte(round(t*1000000)±N,0)`; the result
+  at the clock's stop used to compare the elapsed time with the official
+  time instead, which is the same frames written differently.
+* **The clock** counts up or down in units of its last decimal, stops at
+  a count or at a moment, and is written in seconds or minutes
+  (`clock_face.py`). Counting up to an official time it agrees with every
+  case of `tests/fixtures/pass_clock/vectors.json`. Its box is sized as
+  the old one was: a digit slot is a "0" plus the letter spacing, and
+  the digits end before the last slot's spacing. The expression clamps
+  the count at 0, so a clock shown before its start waits on its first
+  value.
+* **Fades and slides** are worked on in a region: the region is cut out
+  of the frame, the layer is laid on a copy (at its sliding position,
+  with its clock's digits), the copy is mixed with the untouched region
+  by the alpha, and the result is put back. No per-frame images; exact
+  to the frame (checked with the real ffmpeg: the frames at each edge, a
+  fade's midpoint, a slide's position on every frame). A slide moves in
+  steps of 2 px, as ffmpeg places pictures on 4:2:0 video.
+* **The data document** (`data_document.py`, version 1) is built by the
+  worker from today's task fields (`worker/overlay_data.py`), since the
+  orchestrator still sends those. The result arrives as one written
+  line, so the worker splits it into parts (value with unit, text,
+  separator, arrow: `worker/overlay_result_parts.py`, the old split
+  rule); the structured result of the brief (value, penalties as a
+  list, verdict) comes with LIVESTACK-81 as additive fields. What a
+  general video carries (never a car, a result, a clock or a speed) is
+  decided when the document is built, not in the layout. `event.logo`
+  and `team.logo` are there for the image element; nothing fills them yet.
+* **Theme.** `ardosia.theme.json` holds the tokens the layout names,
+  under BajaOvrLay's own names where they come from its tokens.css. The
+  CSS stays vendored (the review UI's preview still draws from its
+  copy); a test holds every shared token to the CSS's value
+  (`tools/overlay_theme_css.py`, the old parser, now only for that). The
+  clip's own numbers (80 px clock in a 103 px pill, the units' 0.7 and
+  0.75) are tokens of the theme without a CSS counterpart.
+* **Assets** are named by content hash (`sha256:…`) and, for now, found
+  in the worker's theme folder by hashing its files
+  (`assets.FolderAssets`). A store that downloads and caches takes its
+  place in LIVESTACK-81; nothing else changes.
+* **Versions.** A layout says which engine version it needs; this engine
+  runs version 1 and refuses any other, when the layout is read and
+  again when it is rendered. A worker declares `layout_engine_1` (one
+  render feature per version). `overlay_theme_version` in the
+  render-inputs report is now the SHA-256 of the layout file followed by
+  the theme file (it was tokens.css's): still "which look this worker
+  draws", and it changes once for every clip with this release.
+* **Pillow** is an extra of `shared` (`shared[drawing]`), which the
+  worker asks for. `shared.ffmpeg` imports only the engine's
+  command-building modules, and a test checks that importing it does not
+  import Pillow, so the orchestrator's and the review UI's images are
+  unchanged.
+* **Deleted**: `worker/overlay.py`, `overlay_arrow.py`, `overlay_clock.py`,
+  `overlay_draw.py`, `overlay_result.py`, `overlay_speed.py`,
+  `overlay_text.py`, `overlay_tokens.py`, `shared/ffmpeg_clock.py` and
+  `shared/ffmpeg_timed_result.py`. Their tests were kept with their
+  expectations and now ask the engine (`tests/worker/overlay_parts.py`).
+  The review UI's JavaScript preview is untouched.
+* **Rollout.** 0.12.0 on the PCs; the VPS needs nothing (no contract
+  change, and its images do not use the engine yet). A 0.11.1 PC and a
+  0.12.0 PC draw the same picture, so the order does not matter.
+* **Not checked**: the frozen 0.12.0 worker drawing a clip on a Windows
+  PC (CI builds the installer and runs its checks; the pictures are
+  compared on Linux), and render time on real footage (a clip without
+  transitions runs the same ffmpeg steps as before).

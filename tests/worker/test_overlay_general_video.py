@@ -19,7 +19,7 @@ it drew and renders again when the title changes.
 
 What they deliberately do not cover: the look of the pills themselves
 (sizes, colours, capitals: test_overlay.py checks those for car videos,
-and general videos use the very same drawing code).
+and general videos use the very same pills of the layout).
 
 To refresh the golden images after a deliberate change of the look:
     uv run python tests/worker/overlay_golden.py
@@ -30,6 +30,7 @@ from dataclasses import replace
 import pytest
 from PIL import Image
 
+from tests.worker import overlay_theme_values as theme
 from tests.worker.overlay_golden import (
     GENERAL_GOLDEN_CASES,
     GENERAL_TEXT,
@@ -37,10 +38,9 @@ from tests.worker.overlay_golden import (
     count_differing_pixels,
     render_golden,
 )
+from tests.worker.overlay_parts import is_muted, lay_out_overlay, runs_of
 from tests.worker.test_overlay import pill_rows
 from tests.worker.test_process import hold_raw, process_task
-from worker import overlay_tokens as theme
-from worker.overlay import lay_out_overlay
 
 # What the orchestrator sends for an interview with a second line.
 GENERAL_TASK_FIELDS = dict(
@@ -99,12 +99,12 @@ def test_the_small_pill_is_the_second_line_else_the_prova(second_line, prova, ex
     # Arrange: an interview with this second line and prova.
     text = replace(GENERAL_TEXT, general_second_line=second_line, prova=prova)
 
-    # Act: what the small pill says.
-    parts = text.general_role_parts()
+    # Act: what the small pill says (its text runs; none when there is no pill).
+    runs = runs_of(text, "role")
 
     # Assert: in capitals, never muted (it is the pill's main text).
-    assert [words for words, _ in parts] == expected_small_pill, "the small pill's text"
-    assert all(not muted for _, muted in parts), "the small pill's words are not muted"
+    assert [run.text for run in runs] == expected_small_pill, "the small pill's text"
+    assert all(not is_muted(run) for run in runs), "the small pill's words are not muted"
 
 
 def test_a_general_lower_third_has_no_car_chip_and_no_result_clock_or_speed():
@@ -152,7 +152,7 @@ def test_a_general_video_with_a_title_is_rendered_with_its_lower_third(harness, 
 
     # Assert: the overlay picture is laid on, as for any clip.
     command = harness.media.command_for("final render")
-    assert any(arg.endswith(".overlay.png") for arg in command), "the lower third is laid on"
+    assert any(arg.endswith(".lower-third.png") for arg in command), "the lower third is laid on"
     assert harness.orchestrator.failures == [], "the render must succeed"
 
 

@@ -60,7 +60,7 @@ def test_render_command_uses_cuts_overlay_and_loudnorm(harness, raw_bytes):
     assert command[command.index("-t") + 1] == "7.500"
     # The overlay PNG drawn by the worker is the second input, placed
     # bottom-left (x=0, y=bottom) by the shared builder.
-    assert any(arg.endswith(".overlay.png") for arg in command)
+    assert any(arg.endswith(".lower-third.png") for arg in command)
     assert "overlay=x=0:y=main_h-overlay_h" in " ".join(command)
     # Loudness normalisation is in the audio chain.
     assert "loudnorm" in " ".join(command)

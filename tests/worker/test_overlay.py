@@ -1,4 +1,4 @@
-"""Tests for the clip overlay PNG (worker.overlay): BajaOvrLay's lower third, drawn still.
+"""Tests for the clip overlay's lower third: BajaOvrLay's "Tarja", drawn still.
 
 Background for a beginner: every finished clip gets a picture burned in
 at the bottom-left, saying which car, team, prova and passagem it is. It
@@ -20,6 +20,7 @@ then look at the new PNG and commit it.
 import pytest
 from PIL import Image
 
+from tests.worker import overlay_theme_values as theme
 from tests.worker.overlay_golden import (
     GOLDEN_CASES,
     GOLDEN_PATH,
@@ -28,13 +29,14 @@ from tests.worker.overlay_golden import (
     golden_case_id,
     render_golden,
 )
-from worker import overlay_tokens as theme
-from worker.overlay import (
-    OverlayText,
-    layout_name_pill,
+from tests.worker.overlay_parts import (
+    ELLIPSIS,
+    is_muted,
+    name_pill,
     render_overlay_png,
+    runs_of,
 )
-from worker.overlay_text import ELLIPSIS, TextRun
+from worker.overlay_data import OverlayText
 
 
 def pill_rows(image: Image.Image, x: int) -> list[tuple[int, int]]:
@@ -70,17 +72,20 @@ def render(tmp_path, text: OverlayText, width: int = 1920, height: int = 1080) -
 def test_role_pill_parts_are_prova_passagem_and_muted_school():
     text = OverlayText("Enduro", 42, "Equipe Exemplo", 3, show_pass=True, school_short="UFMG")
     # Everything in capitals: Bebas Neue has no lowercase letters.
-    assert text.name() == "EQUIPE EXEMPLO"
-    # (text, muted): the school is the muted (greyer) part, as on air.
-    assert text.role_parts() == [("ENDURO", False), ("PASSAGEM 3", False), ("UFMG", True)]
+    assert [run.text for run in runs_of(text, "name")] == ["EQUIPE EXEMPLO"]
+    # (text, muted): the school is the muted (greyer) part, as on air, and
+    # so is the "·" the layout puts between two parts.
+    assert [(run.text, is_muted(run)) for run in runs_of(text, "role")] == [
+        ("ENDURO", False), ("·", True), ("PASSAGEM 3", False), ("·", True), ("UFMG", True),
+    ]  # fmt: skip
 
 
 def test_unknown_parts_are_left_out_and_show_pass_hides_the_passagem():
     # No school known, and the reviewer unticked "show pass".
     text = OverlayText("Suspensão", 7, None, 2, show_pass=False)
-    assert text.name() is None
+    assert runs_of(text, "name") == []
     # Accented letters are upper-cased too (ã → Ã), the face has them.
-    assert text.role_parts() == [("SUSPENSÃO", False)]
+    assert [(run.text, is_muted(run)) for run in runs_of(text, "role")] == [("SUSPENSÃO", False)]
 
 
 # --- Where the pills are ---
@@ -155,12 +160,8 @@ def test_a_narrow_frame_keeps_the_pills_inside_it(tmp_path):
 # --- Long names: shrink first, then cut ---
 
 
-def team_runs(name: str) -> list[TextRun]:
-    return [TextRun(name, tracking_em=theme.NAME_TRACKING_EM)]
-
-
 def test_a_name_that_fits_keeps_the_full_font_size():
-    pill = layout_name_pill("42", team_runs("BAJA UFMG"), max_width=1300, scale=1.0)
+    pill = name_pill(42, "Baja UFMG", max_width=1300)
     assert pill.font_px == theme.NAME_FONT_PX
     assert pill.runs[0].text == "BAJA UFMG"
 
@@ -169,9 +170,9 @@ def test_a_slightly_too_long_name_shrinks_but_is_not_cut():
     # Measure a name with no limit, then allow only 92 % of that width: it
     # must be drawn smaller (but not under 75 %) and still complete.
     name = "EQUIPE " + "X" * 10
-    full = layout_name_pill("42", team_runs(name), max_width=10_000, scale=1.0)
+    full = name_pill(42, name, max_width=10_000)
     narrower = full.width * 0.92
-    pill = layout_name_pill("42", team_runs(name), max_width=narrower, scale=1.0)
+    pill = name_pill(42, name, max_width=narrower)
     assert theme.NAME_FONT_PX * 0.75 <= pill.font_px < theme.NAME_FONT_PX
     assert pill.runs[0].text == name
     assert pill.width <= narrower
@@ -179,7 +180,7 @@ def test_a_slightly_too_long_name_shrinks_but_is_not_cut():
 
 def test_a_far_too_long_name_shrinks_to_75_percent_then_ends_with_an_ellipsis():
     name = "EQUIPE DE BAJA COM UM NOME ABSURDAMENTE LONGO " * 4
-    pill = layout_name_pill("42", team_runs(name), max_width=1300, scale=1.0)
+    pill = name_pill(42, name, max_width=1300)
     assert pill.font_px == theme.NAME_FONT_PX * 0.75
     assert pill.runs[-1].text.endswith(ELLIPSIS)
     # Never wider than --lower-third-max-width.

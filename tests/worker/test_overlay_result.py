@@ -1,4 +1,4 @@
-"""Tests for the result pill (worker.overlay_result, LIVESTACK-47).
+"""Tests for the result pill (LIVESTACK-47).
 
 Background for a beginner: the clip overlay has two "pills" (rounded
 boxes) at the bottom-left: the car and team, then the prova, passagem and
@@ -21,6 +21,8 @@ from dataclasses import replace
 import pytest
 from PIL import Image, ImageChops, ImageDraw
 
+from shared.layout_engine.text_fit import run_width, runs_width
+from tests.worker import overlay_theme_values as theme
 from tests.worker.overlay_golden import (
     CAR_26_TEXT,
     RESULT_GOLDEN_CASES,
@@ -28,21 +30,23 @@ from tests.worker.overlay_golden import (
     count_differing_pixels,
     render_golden,
 )
-from tests.worker.test_overlay import pill_right_edge, pill_rows, render
-from worker import overlay_tokens as theme
-from worker.overlay import render_lower_third
-from worker.overlay_arrow import ARROW, arrow_width
-from worker.overlay_result import layout_result_pill, result_runs
-from worker.overlay_text import (
+from tests.worker.overlay_parts import (
+    ARROW,
     ELLIPSIS,
-    UNIT_SIZE_RATIO,
-    TextRun,
+    arrow_width,
+    cut_to_fit,
     font,
-    run_width,
-    runs_width,
-    truncate_runs,
+    is_arrow,
+    is_muted,
+    render_result_alone,
+    render_result_with_the_arrow_as_a_letter,
+    result_pill,
+    result_runs,
+    shown_text,
     unit_font,
 )
+from tests.worker.overlay_theme_values import UNIT_SIZE_RATIO
+from tests.worker.test_overlay import pill_right_edge, pill_rows, render
 
 WITH_RESULT = replace(CAR_26_TEXT, pass_result="66 s · 4 cones → 86 s")
 
@@ -55,14 +59,14 @@ def test_the_line_is_split_into_words_separators_and_an_arrow():
     # Capitals (the face has no lowercase), accents kept ("SAÍDAS"); each
     # time's unit is a run of its own, as typed (LIVESTACK-78: it is drawn
     # in Roboto Condensed, which has lowercase; test_overlay_result_unit.py).
-    assert [run.text for run in runs] == [
+    assert [shown_text(run) for run in runs] == [
         "58 ", "s", "·", "8 CONES, 2 SAÍDAS DE PISTA", "→", "118 ", "s",
     ]  # fmt: skip
     # The "·" is muted like the role pill's, and so are the units (like the
     # clock's, LIVESTACK-78); the "→" is marked to be drawn as a shape, in
     # the normal text colour; nothing else is.
-    assert [run.muted for run in runs] == [False, True, True, False, False, False, True]
-    assert [run.arrow for run in runs] == [False, False, False, False, True, False, False]
+    assert [is_muted(run) for run in runs] == [False, True, True, False, False, False, True]
+    assert [is_arrow(run) for run in runs] == [False, False, False, False, True, False, False]
 
 
 def test_the_times_unit_is_smaller_than_the_line():
@@ -129,7 +133,7 @@ def test_the_pill_is_sized_like_a_scoreboard_row():
     assert theme.RESULT_PILL_HEIGHT_PX == 40
     assert theme.RESULT_FONT_PX == 30
     # A short result is laid out at exactly those sizes.
-    pill = layout_result_pill(result_runs("59 s"), max_width=1300, scale=1.0)
+    pill = result_pill("59 s", max_width=1300)
     assert pill.height == theme.RESULT_PILL_HEIGHT_PX
     assert pill.font_px == theme.RESULT_FONT_PX
     # --space-4 (16 px) on each side of the text.
@@ -179,9 +183,7 @@ def test_the_arrow_is_drawn_as_a_flat_arrow_shape(tmp_path):
     # Setup: draw the pill "1 → 2" alone, and work out where the arrow sits:
     # after the padding, the "1", and one part gap.
     runs = result_runs("1 → 2")
-    image = render_lower_third(
-        1920, 1080, chip_text=None, name_runs=[], role_runs=[], result_runs=runs
-    )
+    image = render_result_alone("1 → 2")
     on_black = Image.new("RGBA", image.size, (0, 0, 0, 255))
     on_black.alpha_composite(image)
     arrow_left = 96 + theme.RESULT_PILL_PADDING_PX + runs_width(runs[:1], 30, 1.0)
@@ -206,15 +208,11 @@ def test_the_arrow_is_drawn_as_a_flat_arrow_shape(tmp_path):
 
 
 def test_drawing_the_arrow_as_text_would_look_different(tmp_path):
-    # The same line with "→" as an ordinary character (no arrow flag): what
+    # The same line with "→" as an ordinary character (a layout without the arrow shape): what
     # the overlay would show without the shape. The two pictures differ, so
     # the golden images below would catch a return of the tofu box.
-    shape = render_lower_third(
-        1920, 1080, chip_text=None, name_runs=[], role_runs=[], result_runs=result_runs("1 → 2")
-    )
-    as_text = render_lower_third(
-        1920, 1080, chip_text=None, name_runs=[], role_runs=[], result_runs=[TextRun("1 → 2")]
-    )
+    shape = render_result_alone("1 → 2")
+    as_text = render_result_with_the_arrow_as_a_letter("1 → 2")
     assert count_differing_pixels(shape, as_text) > 50
 
 
@@ -224,7 +222,7 @@ def test_drawing_the_arrow_as_text_would_look_different(tmp_path):
 def test_the_long_golden_line_shrinks_but_is_not_cut():
     # The long golden case is too wide at 30 px for the 1300 px maximum,
     # so it is drawn smaller (not under 75 %), but still complete.
-    pill = layout_result_pill(result_runs(RESULT_LONG), max_width=1300, scale=1.0)
+    pill = result_pill(RESULT_LONG, max_width=1300)
     assert theme.RESULT_FONT_PX * 0.75 <= pill.font_px < theme.RESULT_FONT_PX
     assert [run.text for run in pill.runs] == [run.text for run in result_runs(RESULT_LONG)]
     assert pill.width <= 1300
@@ -232,10 +230,10 @@ def test_the_long_golden_line_shrinks_but_is_not_cut():
 
 def test_a_far_too_long_line_shrinks_to_75_percent_then_ends_with_an_ellipsis():
     # Three times the long line cannot fit even at 75 %: it is cut.
-    pill = layout_result_pill(result_runs(" · ".join([RESULT_LONG] * 3)), 1300, 1.0)
+    pill = result_pill(" · ".join([RESULT_LONG] * 3), max_width=1300)
     assert pill.font_px == theme.RESULT_FONT_PX * 0.75
     assert pill.runs[-1].text.endswith(ELLIPSIS)
-    assert not pill.runs[-1].arrow
+    assert not is_arrow(pill.runs[-1])
     assert pill.width <= 1300
 
 
@@ -246,11 +244,11 @@ def test_a_cut_never_ends_on_the_arrow():
     font_px = 22.5
     room = runs_width(runs[:5], font_px, 1.0) + font(font_px).getlength(ELLIPSIS)
 
-    cut = truncate_runs(runs, font_px, room, 1.0)
+    cut = cut_to_fit(runs, font_px, room)
 
     # The arrow (and the result it pointed to) went; the words before it
     # end with the ellipsis instead: "66 s · 4 CONES…".
-    assert not any(run.arrow for run in cut)
+    assert not any(is_arrow(run) for run in cut)
     assert cut[-1].text == "4 CONES" + ELLIPSIS
 
 
