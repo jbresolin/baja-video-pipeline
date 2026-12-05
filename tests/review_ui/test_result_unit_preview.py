@@ -27,8 +27,8 @@ import subprocess
 import pytest
 
 from review_ui.templating import STATIC_DIR
-from worker.overlay_result import result_runs
-from worker.overlay_text import UNIT_SIZE_RATIO
+from tests.worker.overlay_parts import in_unit_font, result_runs
+from tests.worker.overlay_theme_values import UNIT_SIZE_RATIO
 
 NODE_SCRIPT = """
 globalThis.document = { getElementById: () => null };
@@ -120,7 +120,7 @@ def test_the_preview_keeps_the_units_case(parts_per_line, line, expected_parts):
 @pytest.mark.parametrize("line", [line for line, _expected in PARTS_ROWS])
 def test_the_preview_and_the_worker_pick_the_same_units(parts_per_line, line):
     # Arrange: the units the worker draws in Roboto Condensed for this line.
-    worker_units = [run.text for run in result_runs(line) if run.in_unit_font]
+    worker_units = [run.text for run in result_runs(line) if in_unit_font(run)]
 
     # Act: the units the preview draws for the same line.
     preview_units = [part["unit"] for part in parts_per_line[line] if "unit" in part]

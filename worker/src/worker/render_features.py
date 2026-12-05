@@ -7,7 +7,11 @@ something new adds it here; the orchestrator's side is
 orchestrator/domain/render_features.py.
 """
 
+from shared.layout_engine.versions import SUPPORTED_ENGINE_VERSIONS
 from shared.models import RenderFeature
+
+# One feature per engine version this worker's code draws: "layout_engine_1".
+ENGINE_RENDER_FEATURES = [f"layout_engine_{version}" for version in SUPPORTED_ENGINE_VERSIONS]
 
 DECLARED_RENDER_FEATURES = [
     # Installer 0.4.0, LIVESTACK-50: "Girar" and fitting any picture into
@@ -15,10 +19,10 @@ DECLARED_RENDER_FEATURES = [
     RenderFeature.FRAMING.value,
     RenderFeature.NO_AUDIO.value,
     # Installer 0.5.0, LIVESTACK-47: the passagem's official result as a
-    # third pill under the lower third (worker.overlay_result).
+    # third pill under the lower third.
     RenderFeature.PASS_RESULT.value,
     # Installer 0.6.0, LIVESTACK-48: the running clock, from the largada to
-    # the official time (worker.overlay_clock, shared.ffmpeg_clock).
+    # the official time.
     RenderFeature.CLOCK.value,
     # Installer 0.7.0, LIVESTACK-53: the clock top right, bigger, with its
     # unit, and the result pill from the clock's freeze on.
@@ -30,13 +34,18 @@ DECLARED_RENDER_FEATURES = [
     RenderFeature.CLIP_PREVIEW.value,
     RenderFeature.UPLOAD_CLIP.value,
     # Installer 0.8.0, LIVESTACK-67: the top speed under the clock, from the
-    # speed-trap mark to the end of the clip (worker.overlay_speed).
+    # speed-trap mark to the end of the clip.
     RenderFeature.SPEED.value,
     # Installer 0.9.0, LIVESTACK-74: general videos, with no car and no
     # passagem: the title's lower third, or none ("Sem tarja").
     RenderFeature.GENERAL_VIDEO.value,
     # Installer 0.10.0, LIVESTACK-75: the result line from a moment of the
     # clip (the "Resultado" mark, or the last N seconds), its pill laid on
-    # from there (worker.overlay_result, shared.ffmpeg_timed_result).
+    # from there.
     RenderFeature.RESULT_FROM_TIME.value,
+    # Installer 0.12.0, LIVESTACK-80: the layout engine. All of the above is
+    # now drawn from a layout file (worker.overlay_look); the engine versions
+    # this worker runs are declared one by one, from
+    # shared.layout_engine.versions ("layout_engine_1").
+    *ENGINE_RENDER_FEATURES,
 ]

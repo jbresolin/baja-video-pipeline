@@ -18,8 +18,8 @@ test_overlay_result.py cover the pill's look for any line).
 import pytest
 from fontTools.ttLib import TTFont
 
-from worker import overlay_tokens as theme
-from worker.overlay_result import result_runs
+from tests.worker import overlay_theme_values as theme
+from tests.worker.overlay_parts import is_muted, result_runs
 
 # Each row: a line the orchestrator sends, the runs' texts, and why the row exists.
 VERDICT_LINES = [
@@ -41,7 +41,7 @@ def test_a_verdict_line_becomes_words_and_a_separator(line, expected_texts):
 
     # Assert: the words in capitals, the "·" muted, and every run full size.
     assert [run.text for run in runs] == expected_texts, f"{line!r} must split into words"
-    muted = [run.text for run in runs if run.muted]
+    muted = [run.text for run in runs if is_muted(run)]
     assert muted == ["·"] * expected_texts.count("·"), "only the '·' is muted"
     sizes = {run.size_ratio for run in runs}
     assert sizes == {1.0}, "no part is drawn smaller like a time's unit"

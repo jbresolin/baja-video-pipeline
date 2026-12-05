@@ -78,7 +78,7 @@ def overlay_rows_during_render(harness) -> list[list[tuple[int, int]]]:
         if what != "final render":
             return
         command = harness.media.command_for("final render")
-        overlay = next(arg for arg in command if arg.endswith(".overlay.png"))
+        overlay = next(arg for arg in command if arg.endswith(".lower-third.png"))
         with Image.open(overlay) as image:
             seen.append(pill_rows(image, 100))
 

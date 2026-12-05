@@ -44,8 +44,8 @@ pytestmark = [
 
 def result_region(render: Render) -> tuple[int, int, int, int]:
     """Where the result pill's own picture goes in the frame (even edges)."""
-    x, y = render.clock.result_position
-    width, height = Image.open(render.clock.result_png).size
+    x, y = render.result_position
+    width, height = Image.open(render.result_png).size
     return x, y, width, height
 
 
@@ -61,7 +61,7 @@ def result_reference(render: Render, shown: bool) -> Image.Image:
         [
             "ffmpeg", "-hide_banner", "-nostdin", "-v", "error",
             "-f", "lavfi", "-i", f"color=c={RAW_COLOUR}:size=1920x1080:rate=1",
-            "-i", str(render.overlay_png), "-i", str(render.clock.result_png),
+            "-i", str(render.overlay_png), "-i", str(render.result_png),
             "-filter_complex", f"{steps},format=yuv420p", "-frames:v", "1",
             "-f", "rawvideo", "-pix_fmt", "rgb24", "-",
         ],
@@ -97,7 +97,7 @@ def test_the_result_appears_on_the_freeze_frame_and_stays(tmp_path, flat_raw):
     # 2.01 s, between the frames at 2.0 s and 2.0333 s (30 fps).
     clock = RenderClock(largada_s=0.51, official_units=15, decimals=1)
     render = render_with_clock(tmp_path, flat_raw, clock, cut_in_s=0.0, cut_out_s=3.0)
-    assert render.clock.result_png is not None
+    assert render.result_png is not None
 
     rows = result_rows(render, clock, cut_in_s=0.0)
 
