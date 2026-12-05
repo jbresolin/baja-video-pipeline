@@ -11,10 +11,11 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from shared.ffmpeg_clock import ClockOverlay, clock_filter
 from shared.ffmpeg_picture import BlurFill, picture_filters
-from shared.ffmpeg_timed_result import TimedResultOverlay, timed_result_filter
-from shared.framing import FramePlan
+from shared.framing import OUTPUT_WIDTH, FramePlan
+from shared.layout_engine.ffmpeg_graph import overlay_filter_steps, overlay_inputs
+from shared.layout_engine.rendered import RenderedOverlay, full_frame_layer
+from shared.layout_engine.timing import ClipTimes
 
 NVENC_ENCODER = "h264_nvenc"
 X264_ENCODER = "libx264"
@@ -203,13 +204,17 @@ def build_final_render_command(
     ffmpeg_binary: str = "ffmpeg",
     tone_map_hdr: bool = False,
     frame_plan: FramePlan | None = None,
-    clock: ClockOverlay | None = None,
-    timed_result: TimedResultOverlay | None = None,
+    overlay: RenderedOverlay | None = None,
 ) -> list[str]:
     """Command that trims the raw, draws the overlay and normalises loudness.
 
-    `overlay_image` is a transparent PNG (team, car, pass) drawn in the
-    bottom-left corner; the worker renders it. Without it, no overlay.
+    `overlay` is the clip's overlay as the layout engine rendered it
+    (shared.layout_engine.engine.render_overlay): still pictures, each on
+    for its windows, and the clocks ffmpeg writes over them
+    (shared.layout_engine.ffmpeg_graph). `overlay_image` is the short form
+    for one frame-sized transparent PNG on for the whole clip, laid at
+    the bottom-left corner; give one or the other. Without either, or
+    with an overlay that has no layers, nothing is drawn on the picture.
     `has_audio=False` skips the audio chain entirely and writes a clip
     without sound: the raw has none (ffprobe), or the reviewer ticked
     "Sem áudio" (LIVESTACK-50).
@@ -218,23 +223,16 @@ def build_final_render_command(
     `frame_plan` (shared.framing.plan_frame) turns and fits a picture
     that is not 16:9 into 1920×1080; None, or a plan without framing and
     rotation, is the render used before LIVESTACK-50, unchanged.
-    `clock` (LIVESTACK-48, shared.ffmpeg_clock) adds the running clock on
-    top of the overlay, and its result pill from the freeze on when it has
-    one (LIVESTACK-53), and the top speed from its mark when it has one
-    (LIVESTACK-67); it needs `overlay_image`. None = the command is
-    exactly the one before LIVESTACK-48.
-    `timed_result` (LIVESTACK-75, shared.ffmpeg_timed_result) lays the
-    result pill on from a moment of the clip, for a clip without a clock;
-    it needs `overlay_image` too. None = the command before LIVESTACK-75.
     """
     if cut_out_s <= cut_in_s:
         raise ValueError("cut_out_s must be greater than cut_in_s")
-    if clock is not None and overlay_image is None:
-        raise ValueError("the clock is drawn on top of the overlay image; pass both")
-    if timed_result is not None and (overlay_image is None or clock is not None):
-        # With a clock the result comes in at the freeze (ClockOverlay.result_png).
-        raise ValueError("a timed result needs the overlay image and no clock")
+    if overlay is not None and overlay_image is not None:
+        raise ValueError("give the rendered overlay or one overlay image, not both")
     duration_s = cut_out_s - cut_in_s
+    if overlay_image is not None:
+        clip = ClipTimes.from_seconds(cut_in_s, cut_out_s)
+        frame_size = (OUTPUT_WIDTH, settings.height)
+        overlay = RenderedOverlay([full_frame_layer(overlay_image, frame_size)], clip, frame_size)
 
     inputs = ["-ss", f"{cut_in_s:.3f}", "-i", str(raw_path)]
     # Every step up to the finished 1920×1080 picture. The last entry is
@@ -246,50 +244,17 @@ def build_final_render_command(
         tone_map=TONE_MAP_HDR_TO_SDR if tone_map_hdr else None,
         blur=settings.blur,
     )
-    if overlay_image is None:
+    if overlay is None or not overlay.layers:
         filters = [*picture[:-1], f"{picture[-1]},format=yuv420p[video]"]
-    elif timed_result is not None:
-        # The still lower third, then the result pill from its start (LIVESTACK-75).
-        inputs += ["-i", str(overlay_image), "-i", str(timed_result.png)]
-        result_step = timed_result_filter(timed_result, source="lower_third", result_input=2)
-        filters = [
-            *picture[:-1],
-            f"{picture[-1]}[base]",
-            "[base][1:v]overlay=x=0:y=main_h-overlay_h[lower_third]",
-            result_step + ",format=yuv420p[video]",
-        ]
-    elif clock is None:
-        inputs += ["-i", str(overlay_image)]
-        filters = [
-            *picture[:-1],
-            f"{picture[-1]}[base]",
-            "[base][1:v]overlay=x=0:y=main_h-overlay_h,format=yuv420p[video]",
-        ]
     else:
-        inputs += ["-i", str(overlay_image), "-i", str(clock.pill_png)]
-        # The result pill, shown from the clock's freeze (LIVESTACK-53).
-        result_input = None
-        if clock.result_png is not None:
-            inputs += ["-i", str(clock.result_png)]
-            result_input = 3
-        # The top speed under the clock, shown from its mark (LIVESTACK-67):
-        # the next input after the ones above.
-        speed_input = None
-        if clock.speed_png is not None:
-            speed_input = 4 if result_input is not None else 3
-            inputs += ["-i", str(clock.speed_png)]
-        clocked = clock_filter(
-            clock,
-            source="lower_third",
-            pill_input=2,
-            result_input=result_input,
-            speed_input=speed_input,
-        )
+        # The overlay's pictures are the inputs after the raw (input 0).
+        inputs += overlay_inputs(overlay)
+        overlay_steps = overlay_filter_steps(overlay, source="base", first_input=1)
         filters = [
             *picture[:-1],
             f"{picture[-1]}[base]",
-            "[base][1:v]overlay=x=0:y=main_h-overlay_h[lower_third]",
-            clocked + ",format=yuv420p[video]",
+            *overlay_steps[:-1],
+            overlay_steps[-1] + ",format=yuv420p[video]",
         ]
     maps = ["-map", "[video]"]
     audio_args = ["-an"]

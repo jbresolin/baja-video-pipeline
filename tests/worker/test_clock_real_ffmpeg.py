@@ -1,9 +1,10 @@
 """The running clock in a real ffmpeg render, checked frame by frame (LIVESTACK-48).
 
 Background for a beginner: the clip's clock is not part of the still
-overlay picture. The worker draws its pill (worker.overlay_clock), and
-ffmpeg writes the digits on every frame from an expression of the
-frame's time (shared.ffmpeg_clock). These tests render real clips with
+overlay picture. The layout engine draws its pill (a layer of its own,
+shared.layout_engine.layers), and ffmpeg writes the digits on every
+frame from an expression of the frame's time
+(shared.layout_engine.ffmpeg_clock). These tests render real clips with
 the real ffmpeg and read the clock back from the frames.
 
 How a frame is read: the raw video is one flat colour, so the clock's
@@ -28,12 +29,13 @@ import pytest
 from PIL import Image, ImageChops
 
 from shared.ffmpeg import X264_ENCODER, build_final_render_command
-from shared.ffmpeg_clock import ClockOverlay, drawtext_filter
 from shared.framing import FramePlan
+from shared.layout_engine.ffmpeg_clock import drawtext_filter
+from shared.layout_engine.rendered import RenderedLayer, RenderedOverlay
 from shared.models import RenderClock
 from shared.pass_clock import clock_text, clock_units, elapsed_microseconds
-from worker.overlay import OverlayText, render_overlay
-from worker.overlay_clock import ClockLayout, write_clock_pill
+from worker.overlay_data import OverlayText
+from worker.overlay_look import render_clip_overlay
 
 ffmpeg_missing = shutil.which("ffmpeg") is None or shutil.which("ffprobe") is None
 pytestmark = [
@@ -69,18 +71,30 @@ def make_flat_raw(path: Path, duration_s: float, size: str = "640x360") -> None:
     )  # fmt: skip
 
 
+def layer_named(overlay: RenderedOverlay, name: str) -> RenderedLayer | None:
+    """The overlay's layer saved as `job.<name>.png` ("clock", "result"); None without one."""
+    for layer in overlay.layers:
+        if layer.png.name == f"job.{name}.png":
+            return layer
+    return None
+
+
 class Render:
     """A rendered clip and what it was drawn with."""
 
-    def __init__(
-        self,
-        clip: Path,
-        layout: ClockLayout,
-        overlay_png: Path,
-        clock: ClockOverlay,
-        background: str = RAW_COLOUR,
-    ):
-        self.clip, self.layout, self.overlay_png, self.clock = clip, layout, overlay_png, clock
+    def __init__(self, clip: Path, overlay: RenderedOverlay, background: str = RAW_COLOUR):
+        self.clip = clip
+        # The still lower third (a frame-sized picture).
+        self.overlay_png = layer_named(overlay, "lower-third").png
+        # The clock's pill: its picture, where it goes, and its digits for ffmpeg.
+        clock = layer_named(overlay, "clock")
+        self.clock_png, self.clock_position = clock.png, clock.position
+        self.clock_region = (*clock.position, *clock.size)
+        [self.digits] = clock.clocks
+        # The result pill's own picture, shown from the freeze; None without a result line.
+        result = layer_named(overlay, "result")
+        self.result_png = None if result is None else result.png
+        self.result_position = None if result is None else result.position
         # The colour behind the clock in the clip: the raw's, or the black
         # bars of a framed vertical video.
         self.background = background
@@ -99,11 +113,14 @@ def render_with_clock(
 ) -> Render:
     """The worker's render of `raw` with the overlay and the clock, as process.py does it."""
     text = OverlayText(**{**OVERLAY.__dict__, "clock": clock})
-    overlay_png = tmp_path / "overlay.png"
-    overlay = render_overlay(overlay_png, text, frame_width=1920)
-    assert overlay.clock is not None
-    layout = overlay.clock
-    images = write_clock_pill(layout, clock, cut_in_s, tmp_path, stem="job", result=overlay.result)
+    overlay = render_clip_overlay(
+        text,
+        cut_in_s=cut_in_s,
+        cut_out_s=cut_out_s,
+        frame_width=1920,
+        directory=tmp_path,
+        stem="job",
+    )
     clip = tmp_path / "clip.mp4"
     command = build_final_render_command(
         raw,
@@ -111,14 +128,13 @@ def render_with_clock(
         cut_in_s,
         cut_out_s,
         X264_ENCODER,
-        overlay_image=overlay_png,
         has_audio=False,
         frame_plan=frame_plan,
-        clock=images,
+        overlay=overlay,
     )
     finished = subprocess.run(command, capture_output=True, text=True, check=False)
     assert finished.returncode == 0, finished.stderr[-2000:]
-    return Render(clip, layout, overlay_png, images, background)
+    return Render(clip, overlay, background)
 
 
 def frame_times(clip: Path) -> list[float]:
@@ -133,9 +149,9 @@ def frame_times(clip: Path) -> list[float]:
     return [float(frame["pts_time"]) for frame in json.loads(probe.stdout)["frames"]]
 
 
-def clock_regions(clip: Path, layout: ClockLayout) -> list[Image.Image]:
+def clock_regions(render: Render) -> list[Image.Image]:
     """The clock's region of every frame, as RGB pictures."""
-    return frame_regions(clip, layout.region)
+    return frame_regions(render.clip, render.clock_region)
 
 
 def frame_regions(clip: Path, region: tuple[int, int, int, int]) -> list[Image.Image]:
@@ -165,21 +181,21 @@ def difference(first: Image.Image, second: Image.Image) -> int:
 def reference(render: Render, text: str | None) -> Image.Image:
     """The clock's region on a flat frame with `text` written by ffmpeg the render's way."""
     if text not in render.references:
-        x, y, width, height = render.layout.region
+        x, y, width, height = render.clock_region
         steps = "[0:v][1:v]overlay=0:0[still]"
         if text is None:
             steps += f";[still]crop={width}:{height}:{x}:{y}"
         else:
-            pill_x, pill_y = render.clock.pill_position
+            pill_x, pill_y = render.clock_position
             steps += (
                 f";[still][2:v]overlay={pill_x}:{pill_y},"
-                f"{drawtext_filter(render.clock, text, None)},crop={width}:{height}:{x}:{y}"
+                f"{drawtext_filter(render.digits, text, None)},crop={width}:{height}:{x}:{y}"
             )
         drawn = subprocess.run(
             [
                 "ffmpeg", "-hide_banner", "-nostdin", "-v", "error",
                 "-f", "lavfi", "-i", f"color=c={render.background}:size=1920x1080:rate=1",
-                "-i", str(render.overlay_png), "-i", str(render.clock.pill_png),
+                "-i", str(render.overlay_png), "-i", str(render.clock_png),
                 "-filter_complex", f"{steps},format=yuv420p", "-frames:v", "1",
                 "-f", "rawvideo", "-pix_fmt", "rgb24", "-",
             ],
@@ -202,7 +218,7 @@ def as_text(units: int | None, decimals: int) -> str | None:
 def shown_texts(render: Render, clock: RenderClock, cut_in_s: float):
     """For every frame: (raw time, what the rule says, what the frame shows) as texts."""
     rows = []
-    frames = zip(frame_times(render.clip), clock_regions(render.clip, render.layout), strict=True)
+    frames = zip(frame_times(render.clip), clock_regions(render), strict=True)
     for time_s, region in frames:
         raw_time = cut_in_s + time_s
         expected = clock_units(

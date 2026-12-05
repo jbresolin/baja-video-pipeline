@@ -53,6 +53,8 @@ def test_every_heartbeat_declares_the_render_features(harness):
         "general_video",
         # Installer 0.10.0, LIVESTACK-75: the result from a moment of the clip.
         "result_from_time",
+        # Installer 0.12.0, LIVESTACK-80: the layout engine version it runs.
+        "layout_engine_1",
     ]
     assert sent.render_features == DECLARED_RENDER_FEATURES
 
@@ -110,7 +112,7 @@ def overlay_width_during_render(harness) -> list[int]:
         if what != "final render":
             return
         command = harness.media.command_for("final render")
-        overlay = next(arg for arg in command if arg.endswith(".overlay.png"))
+        overlay = next(arg for arg in command if arg.endswith(".lower-third.png"))
         with Image.open(overlay) as image:
             widths.append(image.width)
 

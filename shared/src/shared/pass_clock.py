@@ -12,7 +12,7 @@ leading zeros, exactly `decimals` digits after the comma).
 
 Times are compared in whole microseconds, each rounded half up on its own
 (raw time and largada), so the same moment gives the same text in Python,
-in ffmpeg's expression (worker render, shared.ffmpeg_clock) and in the
+in ffmpeg's expression (worker render, shared.layout_engine.ffmpeg_clock) and in the
 browser's preview (review_ui/static/js/pass_clock.js). The three are held
 together by one file of test vectors, tests/fixtures/pass_clock/vectors.json,
 which the Python tests, the JavaScript test and the real-ffmpeg test read.

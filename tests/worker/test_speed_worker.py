@@ -7,7 +7,7 @@ written, "37,2", and its unit, "km/h"). The worker:
 
 * says it can draw it (the render feature "speed", installer 0.8.0), so
   the orchestrator sends such tasks only to workers that can;
-* draws the speed's pill (worker.overlay_speed) and gives it to the render
+* draws the speed's pill (the layout's "speed" layer) and gives it to the render
   command as one more picture, switched on from the speed mark;
 * remembers the speed in the clip's sidecar, so a moved mark or a
   corrected speed renders the clip again;
@@ -77,7 +77,8 @@ def test_a_task_with_a_speed_gives_the_render_its_pill_from_the_mark(harness, ra
     assert names == [f"{job.job_id}.speed.png"], "the speed pill must go to ffmpeg once"
     # ...switched on 4 000 000 µs into the clip (the task's cut-in is 2 s,
     # the mark 6 s raw)...
-    assert "-4000000),0)'" in final_render_graph(harness), "it must appear from the mark"
+    from_the_mark = "enable='gte(round(t*1000000)-4000000,0)'"
+    assert from_the_mark in final_render_graph(harness), "it must appear from the mark"
     # ...and cleaned up afterwards, like the overlay PNG.
     assert not Path(seen_pills[0]).exists(), "the pill file must be deleted after the render"
 

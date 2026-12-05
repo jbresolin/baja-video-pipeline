@@ -1,0 +1,277 @@
+{
+  "name": "ardosia",
+  "version": 1,
+  "engine": 1,
+  "data_version": 1,
+  "theme": "ardosia",
+  "canvas": {"width": 1920, "height": 1080},
+  "safe_areas": {
+    "title-safe": {
+      "left": "token:bug-left",
+      "right": "token:bug-left",
+      "top": "token:stage-safe-top",
+      "bottom": "token:lower-third-bottom"
+    }
+  },
+  "elements": [
+    {
+      "type": "group",
+      "id": "lower-third",
+      "show": {"field": "video.lower_third", "is": "true"},
+      "place": {"anchor": "bottom-left", "to": "title-safe.bottom-left"},
+      "direction": "column",
+      "gap": "token:row-gap",
+      "children": [
+        {
+          "type": "box",
+          "id": "name-pill",
+          "background": "token:panel-base",
+          "radius": "token:radius",
+          "height": "token:name-height",
+          "max_width": "token:lower-third-max-width",
+          "padding": {"left": "token:space-2", "right": "token:space-5"},
+          "gap": "token:space-4",
+          "align": "center",
+          "overrides": [
+            {
+              "when": {"field": "team.number", "is": "absent"},
+              "set": {"padding": {"left": "token:space-5", "right": "token:space-5"}}
+            },
+            {
+              "when": {
+                "all": [
+                  {"field": "team.name", "is": "absent"},
+                  {"field": "video.title", "is": "absent"}
+                ]
+              },
+              "set": {"padding": {"left": "token:space-2", "right": "token:space-2"}}
+            }
+          ],
+          "children": [
+            {
+              "type": "box",
+              "id": "car-chip",
+              "background": "token:chip-car-background",
+              "radius": "token:radius-chip",
+              "height": "token:chip-size",
+              "min_width": "token:chip-size",
+              "padding": {
+                "left": "token:space-3",
+                "right": "token:space-3",
+                "top": "token:glyph-nudge"
+              },
+              "align": "center",
+              "justify": "center",
+              "font_size": "token:size-chip-large",
+              "children": [
+                {
+                  "type": "text",
+                  "id": "car-number",
+                  "font": "display",
+                  "color": "token:chip-car-text",
+                  "runs": [{"text": {"bind": "team.number"}}]
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "id": "name",
+              "font": "display",
+              "font_size": "token:size-name",
+              "color": "token:text",
+              "letter_spacing": "token:tracking-row",
+              "case": "upper",
+              "overflow": {"mode": "shrink"},
+              "runs": [
+                {"text": {"bind": "team.name"}},
+                {"text": {"bind": "video.title"}}
+              ]
+            }
+          ]
+        },
+        {
+          "type": "box",
+          "id": "role-pill",
+          "background": "token:panel-base",
+          "radius": "token:radius",
+          "height": "token:role-height",
+          "max_width": "token:lower-third-max-width",
+          "padding": {"left": "token:space-4", "right": "token:space-4"},
+          "align": "center",
+          "children": [
+            {
+              "type": "text",
+              "id": "role",
+              "font": "display",
+              "font_size": "token:size-role",
+              "color": "token:text",
+              "letter_spacing": "token:tracking-caption",
+              "case": "upper",
+              "overflow": {"mode": "shrink"},
+              "between": {
+                "text": "·",
+                "color": "token:text-muted",
+                "letter_spacing": "0px",
+                "gap_before": "token:space-3",
+                "gap_after": "token:space-3"
+              },
+              "runs": [
+                {"text": {"bind": "video.second_line"}},
+                {
+                  "text": {"bind": "prova.name"},
+                  "show": {"field": "video.second_line", "is": "absent"}
+                },
+                {
+                  "text": {
+                    "bind": "passagem.number",
+                    "transforms": [{"name": "prefix", "text": "PASSAGEM "}]
+                  },
+                  "show": {"field": "passagem.show", "is": "true"}
+                },
+                {
+                  "text": {"bind": "team.school_short"},
+                  "color": "token:text-muted",
+                  "letter_spacing": "0px"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "box",
+      "id": "clock",
+      "place": {"anchor": "top-right", "to": "title-safe.top-right"},
+      "windows": [{"start": "marks.largada"}],
+      "background": "token:panel-base",
+      "radius": "token:clip-clock-radius",
+      "height": "token:clip-clock-height",
+      "padding": {"left": "token:clip-clock-padding", "right": "token:clip-clock-padding"},
+      "align": "center",
+      "font_size": "token:clip-clock-size",
+      "children": [
+        {
+          "type": "clock",
+          "id": "clock-digits",
+          "font": "display",
+          "color": "token:text",
+          "letter_spacing": "token:tracking-row",
+          "counts": "up",
+          "start": "marks.largada",
+          "freeze": {"units": {"bind": "clock.official_units"}},
+          "decimals": {"bind": "clock.decimals"}
+        },
+        {
+          "type": "text",
+          "id": "clock-unit",
+          "font": "display",
+          "color": "token:text-muted",
+          "runs": [
+            {
+              "text": {"bind": "clock.unit"},
+              "font": "units",
+              "size_ratio": "token:unit-ratio",
+              "gap_before": "token:thin-space"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "box",
+      "id": "result",
+      "place": {"anchor": "top-left", "to": "title-safe.bottom-left", "y": "token:row-gap"},
+      "windows": [{"start": {"at": ["clock-digits.freeze", "marks.result", "clip.start"]}}],
+      "background": "token:panel-base",
+      "radius": "token:radius",
+      "height": "token:board-row-height",
+      "max_width": "token:lower-third-max-width",
+      "padding": {"left": "token:space-4", "right": "token:space-4"},
+      "align": "center",
+      "children": [
+        {
+          "type": "text",
+          "id": "result-line",
+          "font": "display",
+          "font_size": "token:size-board",
+          "color": "token:text",
+          "letter_spacing": "token:tracking-row",
+          "overflow": {"mode": "shrink"},
+          "runs": [
+            {
+              "each": "result.parts",
+              "runs": [
+                {
+                  "show": {"field": "item.kind", "equals": "value"},
+                  "text": {
+                    "bind": "item.number",
+                    "transforms": [{"name": "suffix", "text": " "}]
+                  }
+                },
+                {
+                  "show": {"field": "item.kind", "equals": "value"},
+                  "text": {"bind": "item.unit"},
+                  "font": "units",
+                  "size_ratio": "token:unit-ratio-result",
+                  "color": "token:text-muted",
+                  "letter_spacing": "0px"
+                },
+                {
+                  "show": {"field": "item.kind", "equals": "text"},
+                  "text": {"bind": "item.text"},
+                  "case": "upper"
+                },
+                {
+                  "show": {"field": "item.kind", "equals": "separator"},
+                  "text": "·",
+                  "color": "token:text-muted",
+                  "letter_spacing": "0px",
+                  "gap_before": "token:space-3",
+                  "gap_after": "token:space-3",
+                  "separator": true
+                },
+                {
+                  "show": {"field": "item.kind", "equals": "arrow"},
+                  "arrow": {},
+                  "gap_before": "token:space-3",
+                  "gap_after": "token:space-3"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "box",
+      "id": "speed",
+      "place": {"anchor": "top-right", "to": "clock.bottom-right", "y": "token:row-gap"},
+      "windows": [{"start": "marks.speed"}],
+      "background": "token:panel-base",
+      "radius": "token:radius",
+      "height": "token:strip-height",
+      "padding": {"left": "token:space-5", "right": "token:space-5"},
+      "align": "center",
+      "children": [
+        {
+          "type": "text",
+          "id": "speed-value",
+          "font": "display",
+          "font_size": "token:size-time",
+          "color": "token:text",
+          "runs": [
+            {"text": {"bind": "speed.text"}},
+            {
+              "text": {"bind": "speed.unit"},
+              "font": "units",
+              "size_ratio": "token:unit-ratio",
+              "color": "token:text-muted",
+              "gap_before": "token:thin-space"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

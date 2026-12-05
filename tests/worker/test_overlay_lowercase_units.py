@@ -32,20 +32,11 @@ from importlib import resources
 import pytest
 from fontTools.ttLib import TTFont
 
+from tests.worker import overlay_theme_values as theme
 from tests.worker.overlay_golden import AVF_TEXT, CLOCK_66, CLOCK_TEXT
-from worker import overlay_tokens as theme
-from worker.overlay import lay_out_overlay
-from worker.overlay_clock import (
-    CLOCK_SIZE,
-    THIN_SPACE_EM,
-    UNIT_FONT_SIZE_RATIO,
-    advance,
-    clock_pill_width,
-    draw_clock_pill,
-    write_clock_pill,
-)
-from worker.overlay_speed import SPEED_SIZE, draw_speed_pill
-from worker.overlay_text import font, unit_font
+from tests.worker.overlay_parts import advance, font, lay_out_overlay, unit_font
+from tests.worker.overlay_theme_values import THIN_SPACE_EM, UNIT_FONT_SIZE_RATIO
+from worker.overlay_look import render_clip_overlay
 
 # Every unit the repository's configurations and examples use for a clock
 # or a speed, as typed. Each one must be drawable.
@@ -159,10 +150,10 @@ def test_the_clocks_unit_is_written_as_configured(unit):
 
 def test_the_clocks_unit_is_a_little_smaller_than_its_digits():
     # Arrange: the size the worker draws the clock at (80 px digits).
-    digits_px = CLOCK_SIZE.font_px
+    digits_px = theme.CLOCK_FONT_PX
 
     # Act: read the unit's size in that clock.
-    unit_px = CLOCK_SIZE.unit_font_px
+    unit_px = clock_layout_with_unit("s").unit_font_px
 
     # Assert: UNIT_FONT_SIZE_RATIO (0.7) of the digits: 56 px for an 80 px clock.
     assert UNIT_FONT_SIZE_RATIO == 0.7, "the proposed ratio, for João to judge on the golden images"
@@ -174,10 +165,10 @@ def test_the_clock_pill_is_as_wide_as_roboto_condensed_says_its_unit_is():
     # Arrange: the 66,0 clock with its "s", and the widths of each part.
     digits = 3 * advance("0", 80) + advance(",", 80)
     unit = THIN_SPACE_EM * 80 + unit_font(56).getlength("s")
-    padding = 2 * CLOCK_SIZE.padding_px
+    padding = 2 * theme.CLOCK_PADDING_PX
 
     # Act: ask the worker how wide the pill is.
-    width = clock_pill_width(CLOCK_66)
+    width = clock_layout_with_unit("s").width
 
     # Assert: padding, the Bebas digits, the thin space and Roboto's "s".
     assert width == pytest.approx(padding + digits + unit), "the pill must fit the lowercase unit"
@@ -186,7 +177,7 @@ def test_the_clock_pill_is_as_wide_as_roboto_condensed_says_its_unit_is():
 def test_the_drawn_clock_unit_is_a_lowercase_letter():
     # Arrange: the clock pill with its "s" (no digits: ffmpeg writes those).
     layout = clock_layout_with_unit("s")
-    pill = draw_clock_pill(layout)
+    pill = layout.image
     unit_box = (
         int(layout.unit_left - layout.region[0]),
         0,
@@ -212,12 +203,18 @@ def test_the_digits_stay_bebas_neue_for_ffmpeg(tmp_path):
     # Arrange: the clock layout of car 26's second run.
     layout = clock_layout_with_unit("s")
 
-    # Act: save the pill and get what ffmpeg is told to write the digits with.
-    overlay = write_clock_pill(layout, CLOCK_66, cut_in_s=10.0, directory=tmp_path, stem="job")
+    # Act: render the overlay's pictures and get what ffmpeg is told to
+    # write the digits with (the clock's pill is the layer named "clock").
+    overlay = render_clip_overlay(
+        CLOCK_TEXT, cut_in_s=10.0, cut_out_s=100.0, frame_width=1920, directory=tmp_path, stem="job"
+    )
+    clock_layer = next(layer for layer in overlay.layers if layer.png.name == "job.clock.png")
+    [digits] = clock_layer.clocks
 
     # Assert: the digits' font is Bebas Neue, not the units' font.
-    assert str(overlay.font_path) == theme.font_path(), "ffmpeg must write the digits in Bebas Neue"
-    assert str(overlay.font_path) != theme.unit_font_path(), "never in the units' font"
+    assert layout is not None, "the clip has a clock"
+    assert str(digits.font_path) == theme.font_path(), "ffmpeg must write the digits in Bebas Neue"
+    assert str(digits.font_path) != theme.unit_font_path(), "never in the units' font"
 
 
 # --- The speed's unit ---
@@ -231,7 +228,7 @@ def test_the_speeds_unit_is_lowercase_in_roboto_at_the_same_ratio():
 
     # Assert: "km/h" as typed, at 0.7 of the 56 px number (39.2 px).
     assert speed.unit_text == "km/h", "the speed's unit must stay lowercase"
-    assert speed.unit_font_px == pytest.approx(SPEED_SIZE.font_px * UNIT_FONT_SIZE_RATIO)
+    assert speed.unit_font_px == pytest.approx(theme.SPEED_FONT_PX * UNIT_FONT_SIZE_RATIO)
     assert speed.unit_font_px == pytest.approx(39.2), "a 56 px number has a 39.2 px unit"
 
 
@@ -239,7 +236,7 @@ def test_the_speed_pill_is_as_wide_as_roboto_condensed_says_its_unit_is():
     # Arrange: the parts of "37,2 km/h" and the speed's padding.
     number = font(56).getlength("37,2")
     unit = THIN_SPACE_EM * 56 + unit_font(56 * UNIT_FONT_SIZE_RATIO).getlength("km/h")
-    padding = 2 * SPEED_SIZE.padding_px
+    padding = 2 * theme.ON_AIR_CLOCK_PADDING_PX
 
     # Act: lay the speed out.
     speed = speed_layout_with_unit("km/h")
@@ -251,7 +248,7 @@ def test_the_speed_pill_is_as_wide_as_roboto_condensed_says_its_unit_is():
 def test_the_drawn_speed_unit_has_lowercase_letters():
     # Arrange: the speed pill with "km/h", and the area after the number.
     speed = speed_layout_with_unit("km/h")
-    placed = draw_speed_pill(speed)
+    placed = speed.picture
     region_x = speed.region[0]
     unit_box = (int(speed.unit_left - region_x), 0, int(speed.left + speed.width - region_x), 72)
     only_m_box = (
