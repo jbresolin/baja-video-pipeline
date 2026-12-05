@@ -6,8 +6,12 @@
 #   sudo ./down.sh
 #
 # Steps:
-#   1. disable the Evolution instance webhook, so Evolution stops posting to
-#      a stopped orchestrator (a webhook someone pointed elsewhere is left alone);
+#   1. stop WhatsApp messages. Gateway mode (BVP_WHATSAPP_GATEWAY_URL set,
+#      README §8): set this service "down" at the WhatsApp gateway, which then
+#      drops its messages (none is kept); Evolution's webhook is not touched.
+#      Direct mode: disable the Evolution instance webhook, so Evolution stops
+#      posting to a stopped orchestrator (a webhook someone pointed elsewhere
+#      is left alone);
 #   2. remove /srv/caddy/conf.d/pipeline.caddy and reload the base Caddy;
 #   3. docker compose down. Volumes and /srv/pipeline are kept: the jobs DB,
 #      users, teams and settings (all in the DB) are there for the next up.sh.
@@ -42,6 +46,25 @@ disable_webhook() {
     fi
 }
 
+# Gateway mode's step 1: from now on the gateway drops our messages.
+set_service_down_at_gateway() {
+    local line
+    line="$(gateway_set_state down)"
+    if [[ "${line%%	*}" == "ok" ]]; then
+        log "gateway: ${line#*	}"
+    else
+        warn "gateway: ${line#*	}; the service may still be up there (README §8)"
+    fi
+}
+
+stop_whatsapp_messages() {
+    if gateway_mode; then
+        set_service_down_at_gateway
+    else
+        disable_webhook
+    fi
+}
+
 remove_caddy_routes() {
     if [[ ! -e "$CONFD_FILE" ]]; then
         log "$CONFD_FILE already gone"
@@ -72,8 +95,9 @@ stop_containers() {
 }
 
 main() {
-    load_env PIPELINE_DOMAIN EVOLUTION_URL BVP_EVOLUTION_INSTANCE BVP_EVOLUTION_API_KEY
-    disable_webhook
+    load_env PIPELINE_DOMAIN
+    require_whatsapp_settings
+    stop_whatsapp_messages
     remove_caddy_routes
     stop_containers
     if ((PROBLEMS > 0)); then

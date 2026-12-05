@@ -73,6 +73,7 @@ from shared.models.api_operations import (
     SettingsStatus,
     UpdateSettingsRequest,
     UpdateWorkerRequest,
+    WhatsAppGatewayStatus,
 )
 from shared.models.api_review import (
     CarVideosResponse,
@@ -346,6 +347,7 @@ __all__ = [
     "UpdateProvaRequest",
     "UpdateSettingsRequest",
     "UpdateWorkerRequest",
+    "WhatsAppGatewayStatus",
     "UpdateUserRequest",
     "User",
     "UserRole",

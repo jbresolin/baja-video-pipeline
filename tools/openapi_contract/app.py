@@ -150,7 +150,12 @@ from tools.openapi_contract import (
 # (ResultsTablesResponse, ResultsTableListing) and GET
 # /admin/pass-results/tables/{resultado} (ResultsTableColumnsResponse,
 # ResultsTableColumn). Admin only, nothing stored; workers unchanged.
-CONTRACT_VERSION = "2.18.0"
+# 2.19.0: WhatsApp through the gateway (LIVESTACK-83, design §49). Additive:
+# SettingsStatus.whatsapp_gateway (WhatsAppGatewayStatus, null in direct
+# mode), and POST /intake/evolution-webhook documents the X-Gateway-* headers
+# the gateway adds (optional, logged only). The orchestrator's calls TO the
+# gateway are not part of this contract: docs/whatsapp-gateway.md.
+CONTRACT_VERSION = "2.19.0"
 
 DESCRIPTION = """\
 Orchestrator API of the Baja video pipeline v2. Generated from

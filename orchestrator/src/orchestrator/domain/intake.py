@@ -252,7 +252,7 @@ def _accept_incoming_video(
 
 def send_replies(context: OrchestratorContext, replies: list[BotReply]) -> None:
     for reply in replies:
-        send_bot_reply(context.evolution, reply)
+        send_bot_reply(context.whatsapp, reply)
 
 
 def run_media_download(context: OrchestratorContext, pending: PendingMediaDownload) -> str | None:
@@ -279,7 +279,7 @@ def run_media_download(context: OrchestratorContext, pending: PendingMediaDownlo
         failed = BotReply(
             pending.target, REACTION_FAILED, (bot_messages.DOWNLOAD_FAILED_PLEASE_RESEND,)
         )
-        send_bot_reply(context.evolution, failed)
+        send_bot_reply(context.whatsapp, failed)
         return None
 
     with context.database.transaction() as connection:
@@ -313,10 +313,10 @@ def run_media_download(context: OrchestratorContext, pending: PendingMediaDownlo
         # a webhook retry of this message never gets here again.
         template = context.admin_settings.current.duplicate_video_message
         reply = duplicates.duplicate_reply(pending.target, duplicate, template, now)
-        send_bot_reply(context.evolution, reply)
+        send_bot_reply(context.whatsapp, reply)
     elif pending.confirm_when_stored:
         # Confirm only now that the file is verified and the job exists.
-        send_bot_reply(context.evolution, BotReply(pending.target, REACTION_STORED))
+        send_bot_reply(context.whatsapp, BotReply(pending.target, REACTION_STORED))
     return pending.job_id
 
 

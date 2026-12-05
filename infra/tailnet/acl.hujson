@@ -19,6 +19,9 @@
 //   8080  Caddy on the staging VPS, tailnet-side listener: worker/studio API
 //         and inbox/outbox files. Published on the VPS's Tailscale IP only.
 //   8081  Evolution Manager/API, tailnet-side, admins only.
+//   8082  WhatsApp gateway status/admin (base stack), tailnet-side, admins
+//         only. No grant below names it: members reach it through the
+//         member → member rule, tagged devices never do.
 //   8710  worker file server (peer raw fetches between workers)
 //   8720  studio receiver (finished clips pushed to the streaming PC)
 //   8700  worker setup page — localhost only, never on the tailnet.
@@ -151,6 +154,7 @@
 				"baja-staging:22",
 				"baja-staging:443",
 				"baja-staging:8081",
+				"baja-staging:8082",
 				"baja-staging:8000",
 				"tag:monitor:3001",
 				"tag:monitor:22",
@@ -168,6 +172,7 @@
 			"deny": [
 				"baja-staging:22",
 				"baja-staging:8081",
+				"baja-staging:8082",
 				"baja-prod:22",
 				"baja-prod:443",
 				"tag:worker:8710",

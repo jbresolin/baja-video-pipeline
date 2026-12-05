@@ -199,13 +199,35 @@ class EvolutionStatus(ReadByClients):
     error: str | None = None
 
 
+class WhatsAppGatewayStatus(ReadByClients):
+    """What the WhatsApp gateway says about this pipeline's service (gateway mode only).
+
+    Read by clients: unknown fields are ignored.
+    """
+
+    # The pipeline's name at the gateway (BVP_WHATSAPP_GATEWAY_SERVICE).
+    service: str
+    # "up" (messages are delivered) or "down" (dropped); None if the gateway
+    # did not answer or does not list this service.
+    service_state: str | None = None
+    # When the WhatsApp session's state last changed, as the gateway saw it.
+    session_state_since: datetime | None = None
+    # The last message the gateway handed to the orchestrator; None if none yet.
+    last_successful_delivery_at: datetime | None = None
+
+
 class SettingsStatus(ReadByClients):
     """The read-only block of the Settings page.
 
     Read by clients: unknown fields are ignored.
     """
 
+    # In gateway mode this is the gateway's view of the WhatsApp session:
+    # webhook_url and webhook_enabled are then None (the webhook is the gateway's).
     evolution: EvolutionStatus
+    # Set only when the orchestrator talks to WhatsApp through the gateway
+    # (BVP_WHATSAPP_GATEWAY_URL); None in direct Evolution mode.
+    whatsapp_gateway: WhatsAppGatewayStatus | None = None
     # Each secret from .env by name ("BVP_ADMIN_TOKEN", ...): configured or missing.
     secrets: dict[str, SecretState]
     server_disk: ServerDisk

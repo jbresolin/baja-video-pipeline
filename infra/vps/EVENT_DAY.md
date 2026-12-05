@@ -37,8 +37,10 @@ sudo ./up.sh                                 # must end with ALL CHECKS PASSED (
 ```
 
 `up.sh` checks the base stack, starts the containers, installs the public
-routes into the base Caddy, points the Evolution webhook at the
-orchestrator and runs the smoke test. Safe to run again any time.
+routes into the base Caddy, lets WhatsApp messages in (it sets the
+pipeline's service up at the WhatsApp gateway; in the old direct mode it
+points the Evolution webhook at the orchestrator; README §8) and runs the
+smoke test. Safe to run again any time.
 
 ### 2. Backups
 
@@ -251,7 +253,7 @@ sudo docker compose logs --since 10m orchestrator
 sudo docker compose logs --since 10m pipeline-edge                      # tailnet requests (workers, studio)
 ```
 
-Evolution's logs are in the base stack (its folder: `docker compose logs --since 10m evolution`).
+Evolution's logs are in the base stack (its folder: `docker compose logs --since 10m evolution`), and so are the WhatsApp gateway's (`docker compose logs --since 10m whatsapp-gateway`; its delivery log: the base stack's README §7.3).
 
 🇧🇷 Para quem emprestou o PC, durante o evento: *Deixe o PC ligado, na tomada,
 com internet e sem entrar em suspensão. Se precisar desligar, me avise antes:
@@ -358,8 +360,9 @@ your choice. To start fresh, move the file aside after step 5; the next
 sudo ./down.sh                               # exit 0; read any WARNING it prints
 ```
 
-It disables the Evolution webhook (the bot stops answering videos until the
-next `up.sh`), removes the public routes from the base Caddy and stops the
+It stops WhatsApp messages (the service goes down at the WhatsApp gateway,
+or in direct mode the Evolution webhook is disabled; either way the bot
+stops answering videos until the next `up.sh`), removes the public routes from the base Caddy and stops the
 containers. `/srv/pipeline` and the backups stay. The nightly backup timer
 stays enabled but skips every night until the next `up.sh`.
 

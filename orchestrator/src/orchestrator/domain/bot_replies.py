@@ -19,7 +19,7 @@ JID (`EvolutionMessageKey.sender_jid`), as intake does since a519a91.
 from dataclasses import dataclass, field
 from typing import Any
 
-from orchestrator.clients.evolution import EvolutionClient, message_key
+from orchestrator.clients.whatsapp import WhatsAppClient, message_key
 from shared.models import IncomingMedia, ReceivedAs
 
 REACTION_STORED = "✅"
@@ -73,8 +73,8 @@ class BotReply:
     texts: tuple[str, ...] = ()
 
 
-def send_bot_reply(evolution: EvolutionClient, reply: BotReply) -> None:
+def send_bot_reply(whatsapp: WhatsAppClient, reply: BotReply) -> None:
     """Reaction first (seen at a glance), then each text as a quoted reply."""
-    evolution.send_reaction(reply.target.key, reply.reaction)
+    whatsapp.send_reaction(reply.target.key, reply.reaction)
     for text in reply.texts:
-        evolution.send_text(reply.target.reply_jid, text, quoted=reply.target.quoted)
+        whatsapp.send_text(reply.target.reply_jid, text, quoted=reply.target.quoted)
