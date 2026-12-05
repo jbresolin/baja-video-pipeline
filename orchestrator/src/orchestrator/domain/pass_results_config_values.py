@@ -14,6 +14,8 @@ from dataclasses import dataclass
 from typing import Any
 
 MAX_DECIMALS = 3
+MAX_UNIT_LENGTH = 12
+MAX_COLUMN_LENGTH = 100
 # The speed shown at most this long before the clip's end (LIVESTACK-68):
 # a clip of a run is rarely longer, and a bigger N would just mean "the
 # whole clip", which a typo is more likely to cause than a wish.

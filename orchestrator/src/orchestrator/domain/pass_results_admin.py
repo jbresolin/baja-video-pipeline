@@ -9,7 +9,8 @@ the path of the bad key; the one in force stays. "Testar" fetches the
 prova's table now and may try a configuration that is not saved yet. A
 prova with a top speed under its clock (LIVESTACK-67) has a second table,
 the speed's: the status lists it, and "Testar" fetches it too and says
-the speed ("Velocidade: 37,2 km/h").
+the speed ("Velocidade: 37,2 km/h"). For a result with alternatives
+(LIVESTACK-89) it says which column gave the value.
 """
 
 from orchestrator.context import OrchestratorContext
@@ -148,6 +149,7 @@ def test_pass_result(
             "text": outcome.text,
             "problem": outcome.problem,
             "problem_detail": outcome.detail,
+            "result_column": _column_to_name(prova_config, outcome),
             "cells": _car_cells(table, request.car_number),
             "unknown_penalties": list(outcome.unknown_penalties),
             # The running clock's stop (LIVESTACK-48), when the prova has a clock.
@@ -158,6 +160,14 @@ def test_pass_result(
             "clock_problem_detail": None if prova_config.clock is None else clock.detail,
         }
     )
+
+
+def _column_to_name(prova_config: ProvaPassConfig, outcome: PassText) -> str | None:
+    """The column the line came from, only when it could have been another one (LIVESTACK-89)."""
+    result = prova_config.result
+    if result is None or not result.alternatives:
+        return None
+    return outcome.column
 
 
 def _result_timing(prova_config: ProvaPassConfig) -> dict:

@@ -1,0 +1,173 @@
+{
+  "event_id": "26SU",
+  "resultado_id": "26SU_TRA",
+  "name": "Tração",
+  "provas": [
+    "TRA"
+  ],
+  "spoilers_active": false,
+  "ranking": {
+    "by": "Pontos",
+    "order": "desc"
+  },
+  "columns": [
+    {
+      "header": "Pos",
+      "kind": "position",
+      "ranking": false
+    },
+    {
+      "header": "#",
+      "kind": "team_number",
+      "ranking": false
+    },
+    {
+      "header": "Equipe",
+      "kind": "team",
+      "ranking": false
+    },
+    {
+      "header": "Distância",
+      "kind": "list",
+      "ranking": false
+    },
+    {
+      "header": "Tempo",
+      "kind": "list",
+      "ranking": false
+    },
+    {
+      "header": "Pontos",
+      "kind": "formula",
+      "ranking": true
+    }
+  ],
+  "rows": [
+    {
+      "position": 1,
+      "team": {
+        "number": 2,
+        "name": "Quero-Quero Baja",
+        "school": "Instituto de Exemplo - Campus Oeste",
+        "state": "SC",
+        "disqualified": false
+      },
+      "cells": [
+        {
+          "raw": 1,
+          "display": 1
+        },
+        {
+          "raw": 2,
+          "display": 2
+        },
+        {
+          "raw": "Quero-Quero Baja",
+          "display": "Quero-Quero Baja"
+        },
+        {
+          "raw": [
+            15.81,
+            null
+          ],
+          "display": "15.81"
+        },
+        {
+          "raw": [
+            null,
+            23.03
+          ],
+          "display": "23.03"
+        },
+        {
+          "raw": 60,
+          "display": 60
+        }
+      ]
+    },
+    {
+      "position": 2,
+      "team": {
+        "number": 9,
+        "name": "Carcará Baja",
+        "school": "Universidade de Exemplo - Campus Norte",
+        "state": "PR",
+        "disqualified": false
+      },
+      "cells": [
+        {
+          "raw": 2,
+          "display": 2
+        },
+        {
+          "raw": 9,
+          "display": 9
+        },
+        {
+          "raw": "Carcará Baja",
+          "display": "Carcará Baja"
+        },
+        {
+          "raw": [
+            15.93,
+            22.6
+          ],
+          "display": "15.93<br /> 22.6"
+        },
+        {
+          "raw": [
+            null,
+            null
+          ],
+          "display": ""
+        },
+        {
+          "raw": 41.5,
+          "display": 41.5
+        }
+      ]
+    },
+    {
+      "position": 3,
+      "team": {
+        "number": 11,
+        "name": "Bugio Baja",
+        "school": "Centro Universitário de Exemplo",
+        "state": "SC",
+        "disqualified": false
+      },
+      "cells": [
+        {
+          "raw": 3,
+          "display": 3
+        },
+        {
+          "raw": 11,
+          "display": 11
+        },
+        {
+          "raw": "Bugio Baja",
+          "display": "Bugio Baja"
+        },
+        {
+          "raw": [
+            null,
+            null
+          ],
+          "display": ""
+        },
+        {
+          "raw": [
+            null,
+            null
+          ],
+          "display": ""
+        },
+        {
+          "raw": 0,
+          "display": 0
+        }
+      ]
+    }
+  ]
+}

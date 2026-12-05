@@ -66,3 +66,28 @@ them with real API answers once they can be captured.
 * Kept: the columns, positions, points and every `raw`/`display` value.
 * Changed: the team names, schools and states are **invented** (this
   repository is public).
+
+## Tração: a distance or a time, run by run (LIVESTACK-89)
+
+* `26SU_TRA.json`: the results table `26SU_TRA` of the 2026 SU event, for
+  prova TRA. A run has either a distance (the car stopped on the way,
+  column "Distância", metres) or a time (it completed the course, column
+  "Tempo", seconds): one of the two list columns has a value for the run
+  and the other has `null`.
+* **Built by hand, not fetched: the API's real answer for this table was
+  not seen.** The run values of cars 2 and 9 are the ones the 2026 SU
+  results page shows, as quoted in the LIVESTACK-89 brief (car 2:
+  Distância `15,81` then `–`, Tempo `–` then `23,03`; car 9: Distância
+  `15,93` and `22,6`, Tempo `–` and `–`). The shape is assumed to be
+  `26SU_MAN.json`'s: list columns with one slot per run, `raw` keeping a
+  `null` for an empty slot and `display` skipping it. Two slots per car,
+  the column order, the "Pontos" values and the positions are guesses (no
+  test reads the last two).
+* Car 11 is added with every slot empty, for "no result yet".
+* The team names, schools and states are **invented** (this repository is
+  public).
+
+Replace it with the API's real answer once it can be captured; if the
+real shape differs (a `"-"` instead of `null`, another column name), the
+tests of `tests/orchestrator/test_result_alternatives_*.py` say what the
+pipeline expects.

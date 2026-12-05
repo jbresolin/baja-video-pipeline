@@ -64,6 +64,12 @@ reviewer's "Resultado" mark; neither = the whole clip. Both, or either
 next to a `clock` block, are refused. The checks are in
 pass_results_config_result_start.py.
 
+Whichever column has a value (LIVESTACK-89, docs/design.md §50): a number
+result may list other columns under `"or"`, read in order when its own
+has no value for the run (Tração: "Tempo", or else "Distância"), each
+with its own unit and decimals. Never with a verdict or a clock. The
+checks are in pass_results_config_alternatives.py.
+
 Keys starting with "_" are ignored anywhere, so a "_comment" can say why
 something is set (JSON has no comments). Any other unknown key is an
 error: a typo such as "show_by_defalt" would otherwise be silently ignored.
@@ -75,6 +81,12 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
+from orchestrator.domain.pass_results_config_alternatives import (
+    ResultAlternative,
+    checked_alternatives,
+    refuse_alternatives_with_clock,
+)
+from orchestrator.domain.pass_results_config_extras import ExtraSpec, checked_extras
 from orchestrator.domain.pass_results_config_result_start import (
     WHOLE_CLIP,
     ResultStartSpec,
@@ -82,6 +94,8 @@ from orchestrator.domain.pass_results_config_result_start import (
     refuse_result_start_with_clock,
 )
 from orchestrator.domain.pass_results_config_values import (
+    MAX_COLUMN_LENGTH,
+    MAX_UNIT_LENGTH,
     ConfigError,
     PenaltyNames,
     checked_bool,
@@ -101,24 +115,7 @@ from orchestrator.domain.pass_results_config_verdict import (
 PROVA_ID = re.compile(r"^[A-Za-z0-9]{1,3}$")
 # Icon class names as the results API writes them (<img class='cone'>).
 PENALTY_CLASS = re.compile(r"^[A-Za-z0-9_-]{1,40}$")
-MAX_UNIT_LENGTH = 12
-MAX_COLUMN_LENGTH = 100
-# More than this would not fit the pill anyway.
-MAX_EXTRAS = 4
 RUNS_MODES = ("list_columns", "rows")
-
-
-@dataclass(frozen=True)
-class ExtraSpec:
-    """One more column's value at the end of the line: "· 8 obstáculos".
-
-    `unit` is fixed text, or names by count like a penalty's
-    ({"one": "obstáculo", "other": "obstáculos"}: "1 obstáculo", "8 obstáculos").
-    """
-
-    column: str
-    unit: str | PenaltyNames = ""
-    decimals: int = 0
 
 
 @dataclass(frozen=True)
@@ -131,6 +128,8 @@ class ResultSpec:
     penalties and corrected_column are then refused, so they keep their
     defaults. `start` (LIVESTACK-75) says when the line appears in a prova
     without a clock: the whole clip, the last N s, or from the mark.
+    `alternatives` (LIVESTACK-89, the `or` list) are the columns read, in
+    order, when this one has no value for the run.
     """
 
     column: str
@@ -141,6 +140,7 @@ class ResultSpec:
     extra: tuple[ExtraSpec, ...] = ()
     verdict: VerdictSpec | None = None
     start: ResultStartSpec = WHOLE_CLIP
+    alternatives: tuple[ResultAlternative, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -260,6 +260,8 @@ def _prova(prova_id: str, value: Any, path: list[str]) -> ProvaPassConfig:
     if result is not None and clock is not None:
         # With a clock the result appears when it stops (LIVESTACK-75).
         refuse_result_start_with_clock(entry["result"], [*path, "result"])
+        # And the clock stops on one column's time (LIVESTACK-89).
+        refuse_alternatives_with_clock(entry["result"], [*path, "result"])
     speed = _speed(entry["speed"], [*path, "speed"]) if "speed" in entry else None
     if speed is not None and clock is None:
         # The speed pill sits under the clock and is drawn only with it.
@@ -292,6 +294,7 @@ def _result(value: Any, path: list[str]) -> ResultSpec:
             "count",
             "seconds_before_end",
             "from_mark",
+            "or",
         },
         required={"column"},
     )
@@ -299,8 +302,9 @@ def _result(value: Any, path: list[str]) -> ResultSpec:
     # not as whatever else may be wrong with its value.
     verdict = checked_verdict(entry, path)
     corrected = entry.get("corrected_column")
+    column = checked_text(entry["column"], [*path, "column"], MAX_COLUMN_LENGTH)
     return ResultSpec(
-        column=checked_text(entry["column"], [*path, "column"], MAX_COLUMN_LENGTH),
+        column=column,
         unit=checked_text(
             entry.get("unit", ""), [*path, "unit"], MAX_UNIT_LENGTH, allow_empty=True
         ),
@@ -311,34 +315,10 @@ def _result(value: Any, path: list[str]) -> ResultSpec:
             if corrected is None
             else checked_text(corrected, [*path, "corrected_column"], MAX_COLUMN_LENGTH)
         ),
-        extra=_extras(entry.get("extra", []), [*path, "extra"]),
+        extra=checked_extras(entry.get("extra", []), [*path, "extra"]),
         verdict=verdict,
         start=checked_result_start(entry, path),
-    )
-
-
-def _extras(value: Any, path: list[str]) -> tuple[ExtraSpec, ...]:
-    if not isinstance(value, list):
-        raise ConfigError(path, "wrong_type", "must be a list […]", expected="list")
-    if len(value) > MAX_EXTRAS:
-        raise ConfigError(path, "too_many", f"at most {MAX_EXTRAS} items", maximum=MAX_EXTRAS)
-    return tuple(
-        _extra(item, [*path[:-1], f"{path[-1]}[{index}]"]) for index, item in enumerate(value)
-    )
-
-
-def _extra(value: Any, path: list[str]) -> ExtraSpec:
-    entry = checked_object(value, path, allowed={"column", "unit", "decimals"}, required={"column"})
-    unit = entry.get("unit", "")
-    return ExtraSpec(
-        column=checked_text(entry["column"], [*path, "column"], MAX_COLUMN_LENGTH),
-        # Text, or names by count like a penalty's: {"one": …, "other": …}.
-        unit=(
-            checked_names_by_count(unit, [*path, "unit"])
-            if isinstance(unit, dict)
-            else checked_text(unit, [*path, "unit"], MAX_UNIT_LENGTH, allow_empty=True)
-        ),
-        decimals=checked_decimals(entry.get("decimals", 0), [*path, "decimals"]),
+        alternatives=checked_alternatives(entry, path, column),
     )
 
 

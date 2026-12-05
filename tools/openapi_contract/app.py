@@ -150,7 +150,14 @@ from tools.openapi_contract import (
 # (ResultsTablesResponse, ResultsTableListing) and GET
 # /admin/pass-results/tables/{resultado} (ResultsTableColumnsResponse,
 # ResultsTableColumn). Admin only, nothing stored; workers unchanged.
-CONTRACT_VERSION = "2.18.0"
+# 2.19.0: the result from whichever column has a value (LIVESTACK-89,
+# design §50). The configuration's `result` block may have `or`, a list of
+# up to 3 alternatives (problems `no_alternatives`, `same_column` with
+# `column`, `alternative_with_verdict`, `alternatives_not_with_clock` and
+# `not_with_verdict` with `refused_key` "or", `too_many`).
+# PassResultTestResponse.result_column. The line is still
+# ProcessTask.pass_result_text: workers unchanged; VPS only.
+CONTRACT_VERSION = "2.19.0"
 
 DESCRIPTION = """\
 Orchestrator API of the Baja video pipeline v2. Generated from
