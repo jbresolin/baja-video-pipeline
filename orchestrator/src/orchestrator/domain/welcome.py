@@ -102,7 +102,7 @@ def _send_and_record(
 ) -> WelcomeResult:
     """Send now (outside any DB transaction: Evolution may be slow), then record it."""
     text = welcome_text_for(context.admin_settings.current.welcome_message, contact)
-    error = context.evolution.send_text_reporting_failure(contact.phone, text)
+    error = context.whatsapp.send_text_reporting_failure(contact.phone, text)
     now = context.clock.now()
     with context.database.transaction() as connection:
         if error is None:

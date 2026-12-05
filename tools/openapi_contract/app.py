@@ -169,7 +169,12 @@ from tools.openapi_contract import (
 # /jobs/{id}/clip-withdrawn (ClipWithdrawnRequest). Older workers are
 # unchanged: the field is left out of their answers, and an older studio
 # keeps the clip until it is updated (the job page says so).
-CONTRACT_VERSION = "2.20.0"
+# 2.21.0: WhatsApp through the gateway (LIVESTACK-83, design §52). Additive:
+# SettingsStatus.whatsapp_gateway (WhatsAppGatewayStatus, null in direct
+# mode), and POST /intake/evolution-webhook documents the X-Gateway-* headers
+# the gateway adds (optional, logged only). The orchestrator's calls TO the
+# gateway are not part of this contract: docs/whatsapp-gateway.md.
+CONTRACT_VERSION = "2.21.0"
 
 DESCRIPTION = """\
 Orchestrator API of the Baja video pipeline v2. Generated from

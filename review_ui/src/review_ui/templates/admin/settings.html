@@ -118,18 +118,32 @@
 
 <h2>{{ t("settings.status") }}</h2>
 <dl class="status-list">
-  <dt>{{ t("settings.evolution", instance=status.evolution.instance) }}</dt>
+  {# Gateway mode (design §52): the session as the WhatsApp gateway sees it, and how
+     this pipeline stands at the gateway. Direct mode: Evolution and its webhook. #}
+  <dt>{% if status.whatsapp_gateway %}{{ t("settings.whatsapp_via_gateway", instance=status.evolution.instance) }}{% else %}{{ t("settings.evolution", instance=status.evolution.instance) }}{% endif %}</dt>
   <dd>
     {% if status.evolution.state == "open" %}<span class="badge contact-allowed">{{ t("settings.connected") }}</span>
     {% elif status.evolution.state %}<span class="badge token-revoked"><code>{{ status.evolution.state }}</code></span>
     {% else %}<span class="badge token-revoked">{{ t("settings.no_answer") }}</span>{% endif %}
+    {% if status.whatsapp_gateway and status.whatsapp_gateway.session_state_since %}<span class="small">{{ t("settings.gateway.since") }} {{ m.time(status.whatsapp_gateway.session_state_since, relative=true) }}</span>{% endif %}
     {% if status.evolution.error %}{{ m.english(status.evolution.error, class="small") }}{% endif %}
   </dd>
+  {% if status.whatsapp_gateway %}
+  <dt>{{ t("settings.gateway.service", service=status.whatsapp_gateway.service) }}</dt>
+  <dd>
+    {% if status.whatsapp_gateway.service_state == "up" %}<span class="badge contact-allowed">{{ t("settings.gateway.service.up") }}</span>
+    {% elif status.whatsapp_gateway.service_state == "down" %}<span class="badge token-revoked">{{ t("settings.gateway.service.down") }}</span>
+    {% else %}{{ t("unknown_value") }}{% endif %}
+    · {{ t("settings.gateway.last_delivery") }}
+    {% if status.whatsapp_gateway.last_successful_delivery_at %}{{ m.time(status.whatsapp_gateway.last_successful_delivery_at, relative=true) }}{% else %}{{ t("settings.gateway.no_delivery_yet") }}{% endif %}
+  </dd>
+  {% else %}
   <dt>{{ t("settings.webhook") }}</dt>
   <dd>
     {% if status.evolution.webhook_enabled %}{{ t("settings.webhook.on") }}{% elif status.evolution.webhook_enabled is false %}<strong>{{ t("settings.webhook.off") }}</strong>{% else %}{{ t("unknown_value") }}{% endif %}
     {% if status.evolution.webhook_url %}· <code>{{ status.evolution.webhook_url }}</code>{% endif %}
   </dd>
+  {% endif %}
   <dt>{{ t("settings.secrets") }}</dt>
   <dd>
     <ul class="plain">

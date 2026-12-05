@@ -24,6 +24,10 @@ github.com/EvolutionAPI/evolution-api):
 A reply that fails is logged and dropped: it must never break intake.
 The admin Settings page also asks for the instance's connection state and
 webhook (instance_status).
+
+This is the DIRECT mode's client (design §52): used only when the WhatsApp
+gateway variables are not set, and to be removed after the first event on
+the gateway. Both clients implement clients/whatsapp.py's WhatsAppClient.
 """
 
 import logging
@@ -31,19 +35,10 @@ from typing import Any
 
 import httpx
 
-from shared.models import EvolutionStatus
+from orchestrator.clients.whatsapp import phone_number_from_jid
+from shared.models import EvolutionStatus, WhatsAppGatewayStatus
 
 logger = logging.getLogger(__name__)
-
-
-def phone_number_from_jid(jid: str) -> str:
-    """ "5511999999999@s.whatsapp.net" → "5511999999999" (what sendText expects)."""
-    return jid.split("@", 1)[0]
-
-
-def message_key(remote_jid: str, message_id: str) -> dict[str, Any]:
-    """The key of a message someone sent us, exactly as the webhook carried it."""
-    return {"remoteJid": remote_jid, "fromMe": False, "id": message_id}
 
 
 class EvolutionClient:
@@ -101,6 +96,10 @@ class EvolutionClient:
             logger.warning("%s failed: %s", what, reason)
             return reason
         return None
+
+    def whatsapp_status(self) -> tuple[EvolutionStatus, WhatsAppGatewayStatus | None]:
+        """The Settings page's WhatsApp block. No gateway part in direct mode."""
+        return self.instance_status(), None
 
     def instance_status(self) -> EvolutionStatus:
         """Connection state and webhook of the Baja Bot instance, for the Settings page.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Decision logic for up.sh and down.sh: what to do with the Evolution webhook.
+"""Decision logic for up.sh and down.sh: the Evolution webhook, or the gateway service state.
 
 up.sh and down.sh run the commands (docker, curl, envsubst); this file only
 reads text and decides, so the decisions are unit-testable on any machine
@@ -16,6 +16,13 @@ line, tab separated:
 Actions:
     up:   set | ok
     down: disable | none | foreign
+
+That is DIRECT mode. In GATEWAY mode (README §8, design §52) Evolution's
+webhook belongs to the WhatsApp gateway and is never touched from here:
+up.sh and down.sh set this pipeline's service state at the gateway instead
+(PUT /services/{name}/state), and `gateway-state-result` reads the answer:
+
+    ok | error <TAB> <what the operator should read>
 """
 
 import argparse
@@ -104,9 +111,58 @@ def webhook_body(enabled: bool, url: str, secret: str) -> dict:
     return {"webhook": webhook}
 
 
+def gateway_state_body(state: str) -> dict:
+    """`PUT /services/{name}/state` body (docs/whatsapp-gateway.md)."""
+    return {"state": state}
+
+
+def decide_gateway_state_result(
+    http_status: str, body: str, service: str, wanted: str
+) -> tuple[str, str]:
+    """Read the gateway's answer to PUT /services/{service}/state.
+
+    `http_status` is curl's %{http_code} ("000" = no connection at all).
+    Every failure names the setting to look at, because the three likely
+    mistakes (base stack down, wrong token, wrong service name) look alike
+    from the outside.
+    """
+    if http_status == "000":
+        return "error", (
+            "the WhatsApp gateway did not answer at WHATSAPP_GATEWAY_URL "
+            "(is the base stack up? README §8)"
+        )
+    if http_status == "401":
+        return "error", (
+            "the gateway refused the token: BVP_WHATSAPP_GATEWAY_TOKEN must be this "
+            "service's `token` in the gateway's config.yaml"
+        )
+    if http_status == "403":
+        return "error", (
+            f"the token is not {service!r}'s: BVP_WHATSAPP_GATEWAY_SERVICE must be the "
+            "service's name in the gateway's config.yaml"
+        )
+    if http_status != "200":
+        return "error", f"the gateway answered HTTP {http_status}: {body.strip()[:200]}"
+    try:
+        state = json.loads(body).get("state")
+    except (json.JSONDecodeError, AttributeError):
+        return "error", "the gateway's answer is not JSON"
+    if state != wanted:
+        return "error", f"the gateway says {service} is {state!r}, not {wanted!r}"
+    if wanted == "up":
+        return "ok", f"service {service} is up at the gateway: messages are delivered"
+    return "ok", f"service {service} is down at the gateway: messages are dropped, none is kept"
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="up.sh / down.sh helper")
     commands = parser.add_subparsers(dest="command", required=True)
+    gateway_body = commands.add_parser("gateway-state-body", help="print the PUT state body")
+    gateway_body.add_argument("--state", choices=["up", "down"], required=True)
+    gateway_result = commands.add_parser("gateway-state-result", help="stdin: the PUT's answer")
+    gateway_result.add_argument("--got", required=True, help="curl's %%{http_code}")
+    gateway_result.add_argument("--service", required=True)
+    gateway_result.add_argument("--want", choices=["up", "down"], required=True)
     action = commands.add_parser("webhook-action", help="stdin: GET /webhook/find body")
     action.add_argument("--mode", choices=["up", "down"], required=True)
     action.add_argument("--url", required=True)
@@ -114,6 +170,16 @@ def main(argv: list[str] | None = None) -> int:
     body.add_argument("--enabled", choices=["true", "false"], required=True)
     body.add_argument("--url", required=True)
     arguments = parser.parse_args(argv)
+
+    if arguments.command == "gateway-state-body":
+        print(json.dumps(gateway_state_body(arguments.state)))
+        return 0
+    if arguments.command == "gateway-state-result":
+        verdict, message = decide_gateway_state_result(
+            arguments.got, sys.stdin.read(), arguments.service, arguments.want
+        )
+        print(f"{verdict}\t{message}")
+        return 0
 
     # The secret comes from the environment, never argv (visible in `ps`).
     if arguments.command == "webhook-body":

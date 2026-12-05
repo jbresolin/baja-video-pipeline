@@ -28,7 +28,8 @@ BASE_CADDY_CONFIG=/etc/caddy/Caddyfile
 
 CONFD_TEMPLATE="$SCRIPT_DIR/conf.d/pipeline.caddy"
 CONFD_FILE="$CONFD_DIR/pipeline.caddy"
-# Where Evolution posts: the orchestrator's alias on baja-edge (docker-compose.yml).
+# Where the webhook is posted (by Evolution in direct mode, by the WhatsApp
+# gateway in gateway mode): the orchestrator's alias on baja-edge (docker-compose.yml).
 WEBHOOK_URL="http://bvp-orchestrator:8000/intake/evolution-webhook"
 COMPOSE=(docker compose -f "$SCRIPT_DIR/docker-compose.yml")
 
@@ -73,7 +74,48 @@ reload_base_caddy() {
     docker exec -w /etc/caddy "$BASE_CADDY" caddy reload --config "$BASE_CADDY_CONFIG"
 }
 
-# --- Evolution instance webhook (README §8) ---------------------------------
+# --- WhatsApp: through the gateway, or Evolution directly (README §8) --------
+
+# The same switch the orchestrator uses (design §52): with
+# BVP_WHATSAPP_GATEWAY_URL in .env the stack is in gateway mode, and nothing
+# here ever touches Evolution's webhook.
+gateway_mode() { [[ -n "${BVP_WHATSAPP_GATEWAY_URL:-}" ]]; }
+
+# require_whatsapp_settings: the variables of the mode in use must be set.
+require_whatsapp_settings() {
+    local name
+    if gateway_mode; then
+        for name in WHATSAPP_GATEWAY_URL BVP_WHATSAPP_GATEWAY_TOKEN; do
+            [[ -n "${!name:-}" ]] ||
+                die "$name is not set in $ENV_FILE (gateway mode: BVP_WHATSAPP_GATEWAY_URL is set; README §8)"
+        done
+        GATEWAY_SERVICE="${BVP_WHATSAPP_GATEWAY_SERVICE:-video-pipeline}"
+        return 0
+    fi
+    for name in EVOLUTION_URL BVP_EVOLUTION_INSTANCE BVP_EVOLUTION_API_KEY; do
+        [[ -n "${!name:-}" ]] ||
+            die "$name is not set in $ENV_FILE (direct Evolution mode; README §8)"
+    done
+}
+
+# gateway_set_state up|down: tell the gateway this pipeline is up or down and
+# print "<ok|error><TAB><message>" (stack_ctl.py reads the answer). The
+# token goes to curl through a file, so it never shows up in `ps`.
+gateway_set_state() {
+    local state="$1" request headers status
+    request="$(mktemp)"
+    headers="$(mktemp)"
+    "$PYTHON" "$HELPER" gateway-state-body --state "$state" >"$request"
+    printf 'Authorization: Bearer %s\nContent-Type: application/json\n' \
+        "$BVP_WHATSAPP_GATEWAY_TOKEN" >"$headers"
+    status="$(fetch -X PUT -H "@$headers" --data-binary "@$request" \
+        "$WHATSAPP_GATEWAY_URL/services/$GATEWAY_SERVICE/state")"
+    rm -f "$request" "$headers"
+    "$PYTHON" "$HELPER" gateway-state-result --got "$status" \
+        --service "$GATEWAY_SERVICE" --want "$state" <"$BODY"
+}
+
+# --- Evolution instance webhook, direct mode only (README §8) ----------------
 
 # webhook_action up|down: ask Evolution for the current webhook and print
 # "<action><TAB><message>" (stack_ctl.py decides). Returns 1 if Evolution
