@@ -2455,7 +2455,8 @@ Two things from João's use of the clock, the speed and the job page
   the units' rules at 0.7, `clockUnitText` without capitals. The shared
   test vectors (`tests/fixtures/pass_clock/vectors.json`) hold times, not
   sizes, so they did not change.
-* **Out of scope: the result line and the names stay all Bebas Neue.** A
+* **Out of scope: the result line and the names stay all Bebas Neue.**
+  (The result line's unit followed in §48, LIVESTACK-78.) A
   unit inside the result line keeps §36's look: "37,81 s" is drawn as
   "37,81" and a Bebas capital "S" at 65 % of the line's 30 px (19.5 px),
   in the text colour, after an ordinary space. With a clock in the corner
@@ -2512,3 +2513,61 @@ Two things from João's use of the clock, the speed and the job page
   handler; both end in the container or the note), only Node on stand-ins
   and the page's HTML; the units drawn on a worker PC (Windows Pillow
   reading the TTF; CI draws them on Linux with Pillow and ffmpeg 9.0).
+
+## 48. Lowercase unit in the result line (LIVESTACK-78, 2026-12-03)
+
+§47 left the result line in Bebas capitals, so a Tração clip read
+"11,32 M" (brief "23 — Lowercase unit in the result line"). Installer
+0.11.1; **no contract change, no migration, no new render feature**.
+
+* **The split comes before the capitals.** `result_runs`
+  (`worker/overlay_result.py`) used to capitalise the whole line and only
+  then split the time's unit off, so the configured case was lost. It now
+  splits the line as sent; a time's unit (the run after its number, in
+  the first part and after the "→") is kept **as typed** ("m", "s",
+  "seg"; a unit typed "S" stays "S"), and every other word is
+  capitalised as before ("4 CONES", "PASSOU", "NÃO PASSOU"). A line
+  without a unit, and a verdict line, look exactly as before.
+* **How the unit is drawn.** In the units' font (Roboto Condensed Medium,
+  `unit_font`, as the clock's unit since §47), **muted** like the clock's,
+  **without letter-spacing** (the clock's unit has none either; the
+  line's `--tracking-row`, 0.02 em, is Bebas Neue's), after the same
+  ordinary space as before, on the line's baseline. A `TextRun` carries
+  `in_unit_font`; `font_for_run` (`worker/overlay_text.py`) measures and
+  draws such a run in Roboto Condensed, so the pill is as wide as what is
+  drawn and the shrink and the cut work as before (a cut that ends in the
+  unit puts its "…" in Roboto Condensed, which has it).
+* **Its size: 0.75 of the line** (`UNIT_SIZE_RATIO`,
+  `worker/overlay_text.py`; was 0.65 for the Bebas capital): 22.5 px
+  beside the line's 30 px. At the clock's 0.7 the "s" beside 30 px digits
+  looked thin and lost; at 0.75 its x-height is about 57 % of the Bebas
+  digits' height (the clock's, 53 %), and at 0.8 it began to compete with
+  the digits. Proposed on the golden images for João (0.65, 0.7 and 0.8
+  tried); changing it is that constant and the `0.75em` in `.ovl-unit`
+  (`review_ui/static/css/overlay_preview.css`).
+* **Colour: muted**, as the brief asks ("same muted colour"). Before, the
+  result line's small capital was in the **text** colour (§36, §47), so
+  this is a change of colour too; going back is `muted=True` in
+  `_word_runs` and `color` in `.ovl-unit`.
+* **The previews** (job page and the Settings configurator, both through
+  `resultParts` in `js/overlay_preview.js`) split the same way and draw
+  `.ovl-unit` in Roboto Condensed 500, muted, no letter-spacing, at
+  0.75em. A test runs the same lines through the worker and `resultParts`
+  in Node and checks they pick the same units. The split rule has no
+  shared vectors file (`tests/fixtures/pass_clock/vectors.json` holds
+  times and when the result shows, not result lines), so none changed.
+* **Golden images** (`tests/worker/golden/`): the four result cases
+  (`overlay-result-{clean,cones,cones-gates,long}-1080p.png`), the frozen
+  clock (`overlay-clock-frozen-1080p.png`) and the two vertical framings
+  (`overlay-clock-vertical-{bars,blurred}-1080p.png`) changed only inside
+  the result pill; a new case, `overlay-result-tracao-1080p.png` (invented
+  car 31, "11,32 m"), shows the lowercase "m". Every other golden image is
+  unchanged, pixel for pixel.
+* **Rollout.** The previews go with the VPS update; the clips with 0.11.1
+  on the PCs. Until a holder runs 0.11.1 its clips draw the old capital
+  unit, which the brief accepts, so no render feature routes it; as in
+  §47 the look is not a render input, and "Salvar e reprocessar" on a
+  0.11.1 PC redraws a clip.
+* **Not checked**: the previews in a real browser (only Node on the parts
+  and the stylesheet's text), and the unit drawn on a worker PC (CI draws
+  it on Linux with Pillow and ffmpeg 9.0).

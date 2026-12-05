@@ -90,8 +90,9 @@ def test_the_preview_draws_the_clock_top_right_with_the_clips_tokens():
     unit = unit[: unit.index("}")]
     assert "margin-left: calc(var(--clock-size) / 6)" in unit
     assert "font-size: calc(var(--clock-size) * 0.7); color: var(--text-muted)" in unit
-    # The result pill's time unit: still a capital at 65 % of the pill's text.
-    assert ".overlay-preview .ovl-unit { font-size: 0.65em; }" in css
+    # The result pill's time unit (LIVESTACK-78): as typed, at 75 % of the
+    # pill's text (its font: tests/review_ui/test_result_unit_preview.py).
+    assert "font-size: 0.75em; color: var(--text-muted)" in css
 
 
 NODE_SCRIPT = """

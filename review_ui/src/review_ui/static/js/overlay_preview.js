@@ -52,23 +52,26 @@ export function clockUnitText(unit) {
   return (unit ?? "").trim();
 }
 
-// A time with its unit, "66 S" or "66,5 SEG": the number, the unit.
+// A time with its unit, "66 s" or "66,5 seg": the number, the unit.
 const TIME_WITH_UNIT = /^(\d[\d.,]*)\s+(\S.*)$/;
 
-// The result line as the worker splits it: words, a muted "·", the "→".
-// The time (first, and after the "→") carries its unit apart, drawn
-// smaller like the clip's, so the capital reads like a lowercase "s".
+// The result line as the worker splits it (worker/overlay_result.py):
+// words in capitals, a muted "·", the "→". The time (first, and after the
+// "→") carries its unit apart, as typed ("11,32 m"), drawn like the clip's
+// in Roboto Condensed (.ovl-unit; LIVESTACK-78). The line is split before
+// the capitals, or the unit's case would be lost.
 export function resultParts(line) {
   const parts = [];
-  const pieces = line.trim().toUpperCase().split(SEPARATOR_OR_ARROW);
+  const pieces = line.trim().split(SEPARATOR_OR_ARROW);
   pieces.forEach((piece, index) => {
     const isSeparator = index % 2 === 1;
     if (!isSeparator) {
-      if (!piece.trim()) return;
+      const words = piece.trim();
+      if (!words) return;
       const isTime = !parts.length || parts[parts.length - 1].kind === "arrow";
-      const time = isTime ? piece.trim().match(TIME_WITH_UNIT) : null;
+      const time = isTime ? words.match(TIME_WITH_UNIT) : null;
       if (time) parts.push({ text: time[1], kind: "words", unit: time[2] });
-      else parts.push({ text: piece.trim(), kind: "words" });
+      else parts.push({ text: words.toUpperCase(), kind: "words" });
       return;
     }
     if (!parts.length || parts[parts.length - 1].kind !== "words") return;

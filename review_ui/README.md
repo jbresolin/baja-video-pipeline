@@ -206,7 +206,9 @@ result block; it never blocks).
 `js/overlay_preview.js` draws the clip's lower third over the proxy in
 HTML/CSS, with the worker's own `tokens.css`, Bebas Neue and, for the
 clock's and the speed's lowercase units, Roboto Condensed Medium with its
-licence (LIVESTACK-76)
+licence (LIVESTACK-76; the result line's time unit too, as typed, at 0.75
+of the line: `resultParts`, `.ovl-unit`, LIVESTACK-78, also in the
+Settings configurator's preview)
 (`overlay_theme/`, byte-for-byte copies; `overlay_preview.py` serves the
 tokens scoped to `.overlay-preview`, since names like `--radius` mean
 something else in `app.css`). The texts come from the server (the names a

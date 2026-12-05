@@ -12,8 +12,11 @@ What these tests prove:
     declares it (@font-face, family "Roboto Condensed", weight 500) in the
     tokens stylesheet scoped to the preview;
   * the preview's stylesheet draws both units in that font, at 0.7 of
-    their digits, muted, and leaves the result line's unit as it was;
+    their digits, muted;
   * the script writes the unit as configured (no capitals).
+
+The result line's unit was left a small capital here; LIVESTACK-78 drew it
+in this font too (tests/review_ui/test_result_unit_preview.py).
 
 What they do not cover: how a real browser renders it (there is no browser
 test setup); the worker's drawing (tests/worker/test_overlay_lowercase_units.py).
@@ -90,17 +93,6 @@ def test_each_unit_is_drawn_in_the_units_font_at_the_workers_ratio(selector, dig
     assert f"font-size: calc(var({digits_size}) * {ratio});" in rule, f"{selector} size"
     assert "color: var(--text-muted);" in rule, f"{selector} stays muted"
     assert "letter-spacing: 0;" in rule, f"{selector} has no tracking"
-
-
-def test_the_result_lines_unit_is_unchanged():
-    # Arrange: nothing; the result line is out of scope (it stays all Bebas Neue).
-
-    # Act: read the result line's unit rule.
-    rule = css_rule(".overlay-preview .ovl-unit")
-
-    # Assert: still the small capital at 65 % of the line, in the line's own font.
-    assert "font-size: 0.65em;" in rule, "the result line's unit keeps its size"
-    assert "font-family" not in rule, "and its font (Bebas Neue, from the stage)"
 
 
 NODE_SCRIPT = """

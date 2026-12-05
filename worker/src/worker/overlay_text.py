@@ -19,12 +19,17 @@ from worker.overlay_arrow import arrow_width
 ELLIPSIS = "…"
 # Font sizes tried, as fractions of the theme's size, before cutting the text.
 SHRINK_STEPS = (1.0, 0.95, 0.9, 0.85, 0.8, 0.75)
-# A unit after a number in the result line ("66 s") is drawn this much
-# smaller than the number (LIVESTACK-53). Bebas Neue has only capitals, and
-# a small "S" reads like a lowercase one. The clock's and the speed's units
-# have their own font since LIVESTACK-76 (unit_font below,
-# worker.overlay_clock.UNIT_FONT_SIZE_RATIO); the result line keeps this.
-UNIT_SIZE_RATIO = 0.65
+# A time's unit in the result line ("11,32 m", "66 s") is drawn this much
+# smaller than the line's Bebas Neue, as typed, in Roboto Condensed (the
+# units' font, unit_font below; LIVESTACK-78). Before, it was a Bebas capital
+# at 0.65 (LIVESTACK-53). The clock's unit uses 0.7 of its 80 px digits
+# (worker.overlay_clock.UNIT_FONT_SIZE_RATIO); beside the line's 30 px
+# text a 0.7 "s" (x-height 11 px) looked thin and lost, so the result line
+# takes 0.75: its "s" is about 57 % of the Bebas digits' height (the
+# clock's, 53 %). Proposed on the golden images for João (0.65, 0.7 and 0.8
+# were tried). The preview's CSS has the same number (.ovl-unit in
+# review_ui/static/css/overlay_preview.css; change both).
+UNIT_SIZE_RATIO = 0.75
 
 
 @dataclass(frozen=True)
@@ -42,6 +47,9 @@ class TextRun:
     # The run's size as a fraction of the pill's font size, on the same
     # baseline (UNIT_SIZE_RATIO for a unit).
     size_ratio: float = 1.0
+    # Drawn in the units' font (Roboto Condensed, which has lowercase
+    # letters) instead of Bebas Neue: a time's unit in the result line.
+    in_unit_font: bool = False
 
 
 @lru_cache(maxsize=64)
@@ -59,13 +67,25 @@ def unit_font(size_px: float) -> ImageFont.FreeTypeFont:
     return ImageFont.truetype(theme.unit_font_path(), size_px)
 
 
+def font_for_run(run: TextRun, font_px: float) -> ImageFont.FreeTypeFont:
+    """The font one run is drawn in, at its own size (`font_px` is the pill's).
+
+    Bebas Neue, or Roboto Condensed for a run marked in_unit_font.
+    """
+    run_px = font_px * run.size_ratio
+    if run.in_unit_font:
+        return unit_font(run_px)
+    return font(run_px)
+
+
 def run_width(run: TextRun, font_px: float, scale: float) -> float:
     """Width of one run: its glyphs, its letter-spacing after each character, its gaps."""
     if run.arrow:
         width = arrow_width(font_px)
     else:
         run_px = font_px * run.size_ratio
-        width = font(run_px).getlength(run.text) + len(run.text) * run.tracking_em * run_px
+        glyphs = font_for_run(run, font_px).getlength(run.text)
+        width = glyphs + len(run.text) * run.tracking_em * run_px
     gap = theme.ROLE_PART_GAP_PX * scale
     return width + gap * (int(run.gap_before) + int(run.gap_after))
 
