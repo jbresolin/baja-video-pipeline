@@ -21,6 +21,8 @@ from shared.models import (
     EnrollmentTokensResponse,
     Event,
     EventsResponse,
+    MusicPackAction,
+    MusicPackActionRequest,
     PassResultsConfigCheckRequest,
     PassResultsConfigCheckResponse,
     PassResultsSettings,
@@ -153,6 +155,12 @@ class AdminClient(OrchestratorClient):
         """ "Tornar master": this worker becomes the master, the current one a worker."""
         response = self._request("POST", f"/admin/workers/{_segment(worker_id)}/make-master")
         return self._parse(Worker, response)
+
+    def request_music_pack(self, worker_id: str, action: MusicPackAction) -> Worker:
+        """Ask a worker PC to install (or repair) or remove its music pack (LIVESTACK-87)."""
+        body = _body(MusicPackActionRequest(action=action))
+        path = f"/admin/workers/{_segment(worker_id)}/music-pack"
+        return self._parse(Worker, self._request("POST", path, json=body))
 
     def revoke_worker(self, worker_id: str) -> Worker:
         response = self._request("POST", f"/admin/workers/{_segment(worker_id)}/revoke")

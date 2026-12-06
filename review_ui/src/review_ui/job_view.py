@@ -14,6 +14,7 @@ from review_ui.catalog import text
 from review_ui.delivery_view import delivery_notes
 from review_ui.event_log_view import worker_label
 from review_ui.formatting import clock_text, state_label
+from review_ui.music_removal_view import NO_HOLDER_HAS_MUSIC_PACK_REASON
 from shared.models import Job, JobState, ReceivedAs, ReviewAction, TaskKind, utc_now
 from shared.state_machine import (
     DISCARDABLE_STATES,
@@ -136,6 +137,8 @@ def describe_waiting_reason(reason: str) -> WaitingReason:
         return WaitingReason(text("waiting.no_holder_can_render_general_video"), None)
     if reason == NO_HOLDER_CAN_RENDER_RESULT_FROM_TIME_REASON:
         return WaitingReason(text("waiting.no_holder_can_render_result_from_time"), None)
+    if reason == NO_HOLDER_HAS_MUSIC_PACK_REASON:
+        return WaitingReason(text("waiting.no_holder_has_music_pack"), None)
     if reason == WAITING_FOR_OFFICIAL_RESULT_REASON:
         return WaitingReason(text("waiting.official_result"), None)
     match = _TASK_FAILED_ON.match(reason)

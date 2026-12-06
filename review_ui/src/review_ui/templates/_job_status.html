@@ -19,6 +19,14 @@
     <button type="button" data-render-now title="{{ t('result_hold.render_now.title') }}">{{ t("result_hold.render_now") }}</button>
   </div>
   {% endif %}
+  {# The render waits for a PC with the music pack (LIVESTACK-87): the way
+     out is to keep the music (js/job.js; caught on the document, like above). #}
+  {% if music_wait %}
+  <div class="banner info with-action music-wait" id="music-wait">
+    <p>{{ music_wait.offer }}</p>
+    <button type="button" data-keep-music title="{{ t('music_wait.keep_music.title') }}">{{ t("music_wait.keep_music") }}</button>
+  </div>
+  {% endif %}
   {% for note in notes %}
   <p class="note {{ note.level }}">{{ note.text }}{% if note.detail %} {{ m.english(note.detail) }}{% endif %}{% if note.at %} {{ m.time(note.at) }}.{% endif %}</p>
   {% endfor %}

@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from review_ui.catalog import has_text, text
 from review_ui.event_log_view import EventLine, event_lines_newest_first
 from review_ui.formatting import percent, short_id
+from review_ui.music_removal_view import MusicPackLine, music_pack_line
 from review_ui.queue_view import STATES_IN_PIPELINE_ORDER, same_prova
 from shared.models import Event, FleetResponse, FleetWorker, ManifestEntry, Worker, WorkerRole
 
@@ -51,6 +52,8 @@ class WorkerRow:
     # What its version can render (LIVESTACK-50), e.g. "Sabe fazer: vertical
     # e girar, sem áudio"; None for the studio, which renders nothing.
     render_features: str | None = None
+    # Its optional music pack (LIVESTACK-87); None for the studio.
+    music_pack: MusicPackLine | None = None
 
 
 _ROLE_ORDER = {WorkerRole.MASTER: 0, WorkerRole.WORKER: 1, WorkerRole.STUDIO: 2}
@@ -111,7 +114,11 @@ def build_worker_rows(
         events = events_by_worker.get(worker.id)
         recent = None if events is None else event_lines_newest_first(events, worker_names)
         features = None if worker.role == WorkerRole.STUDIO else render_features_text(worker)
-        rows.append(WorkerRow(entry, used, percent(used, cap), leases, recent, features))
+        rows.append(
+            WorkerRow(
+                entry, used, percent(used, cap), leases, recent, features, music_pack_line(worker)
+            )
+        )
     return sorted(
         rows,
         key=lambda row: (

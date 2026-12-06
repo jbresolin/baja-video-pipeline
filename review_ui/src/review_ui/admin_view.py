@@ -58,6 +58,7 @@ DONE_KEYS = {
     "worker_revoked",
     "worker_renamed",
     "master_changed",
+    "music_pack_requested",
     "settings_updated",
     # Configurações → "Resultados das passagens" (LIVESTACK-47).
     "pass_results_saved",

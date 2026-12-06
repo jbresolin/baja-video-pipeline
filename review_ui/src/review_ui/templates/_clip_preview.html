@@ -9,6 +9,18 @@
   {% if preview.url %}
   <video controls preload="none" playsinline src="{{ media_url(preview.url) }}"></video>
   <p class="hint">{{ t("clip_preview.small") }}</p>
+  {# "Ouvir: resultado / original" (LIVESTACK-87), for a clip whose music was
+     reduced or removed: js/clip_listen.js mutes the preview and plays the
+     review proxy's sound from the clip's cut-in instead. #}
+  {% if listen %}
+  <fieldset class="choices clip-listen" id="clip-listen" data-cut-in="{{ listen.cut_in_s }}">
+    <legend>{{ t("clip_preview.listen") }}</legend>
+    <label><input type="radio" name="clip_listen" value="result" checked> {{ t("clip_preview.listen.result") }}</label>
+    <label><input type="radio" name="clip_listen" value="original"> {{ t("clip_preview.listen.original") }}</label>
+    <audio id="clip-listen-original" preload="none" src="{{ media_url(listen.original_audio_url) }}"></audio>
+    <p class="hint">{{ t("clip_preview.listen.hint") }}</p>
+  </fieldset>
+  {% endif %}
   {% else %}
   <p class="hint" data-preview-state="{{ preview.state }}">{{ t("clip_preview.state." ~ preview.state) }} {{ t("clip_preview.use_download") }}</p>
   {% endif %}

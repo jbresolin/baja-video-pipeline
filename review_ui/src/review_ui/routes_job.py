@@ -12,6 +12,7 @@ from review_ui.job_view import (
     intake_text,
 )
 from review_ui.media_info_view import media_panel
+from review_ui.music_removal_view import listen_switch, music_box, music_wait_note
 from review_ui.orchestrator_client import (
     OrchestratorClient,
     OrchestratorError,
@@ -84,6 +85,9 @@ def panel_context(job: Job, orchestrator: OrchestratorClient) -> dict:
         # The render waits for the official result (LIVESTACK-62): the banner
         # with "Renderizar agora", or None.
         "hold": result_hold_note(job),
+        # The render waits for a PC with the music pack (LIVESTACK-87): the
+        # banner offering to keep the music, or None.
+        "music_wait": music_wait_note(job),
         # None means "could not load"; an empty list means "no events yet".
         "event_lines": event_lines_or_none(orchestrator, job.id, worker_names),
     }
@@ -104,6 +108,10 @@ def job_page(request: Request, job_id: str) -> HTMLResponse:
         media=media_panel(job),
         # "Imagem e som": Girar, Enquadramento, Sem áudio (LIVESTACK-50).
         render_box=render_options_box(job),
+        # "Música de fundo" and, under "Ver clipe", "Ouvir: resultado / original"
+        # (LIVESTACK-87).
+        music_box=music_box(job),
+        listen=listen_switch(job),
         # "Mostrar resultado da passagem" and its status line (LIVESTACK-47),
         # or None when the job's prova shows no result.
         pass_box=pass_box,
