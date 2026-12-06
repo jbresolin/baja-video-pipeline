@@ -193,7 +193,7 @@
       </div>
       {# Warnings for the passagem typed (LIVESTACK-45); js/passagem_help.js keeps them current. #}
       <ul class="passagem-warnings" id="passagem-warnings" aria-live="polite">
-        {% for warning in (help.warnings if help else []) %}<li>{{ warning }}</li>{% endfor %}
+        {% for warning in (help.warning_items if help else []) %}<li><span class="warning-text">{{ warning.text }}</span> <a class="warning-link" href="{{ warning.other_video_url }}" target="_blank" rel="noopener">{{ t("passagens.open_other") }}</a></li>{% endfor %}
       </ul>
       {# The team and school as the clip names them (Settings: full or short names). #}
       <p class="team" id="team-name" aria-live="polite">
@@ -230,7 +230,7 @@
       {# The same warnings, next to "Pronto"; they never block. #}
       <div class="banner warning ready-warnings" id="ready-warnings"{% if not (help and help.warnings) %} hidden{% endif %}>
         <p>{{ t("passagens.warnings_on_ready") }}</p>
-        <ul>{% for warning in (help.warnings if help else []) %}<li>{{ warning }}</li>{% endfor %}</ul>
+        <ul>{% for warning in (help.warning_items if help else []) %}<li><span class="warning-text">{{ warning.text }}</span> <a class="warning-link" href="{{ warning.other_video_url }}" target="_blank" rel="noopener">{{ t("passagens.open_other") }}</a></li>{% endfor %}</ul>
       </div>
       {# "Esperar o resultado oficial (até N min)" (LIVESTACK-62), next to "Pronto"
          and "Salvar e reprocessar": shown while the result line or the clock is

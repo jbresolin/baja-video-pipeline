@@ -11,11 +11,23 @@ import { t } from "./text.js";
 
 const REFRESH_DELAY_MILLISECONDS = 300;
 
-function fillList(list, warnings) {
+// One <li> per warning: its sentence, then a link to the video it is about.
+// The link opens a new tab, so what is typed in this form is not lost.
+// Same markup as the server's (templates/job.html).
+function fillList(list, warningItems) {
   list.replaceChildren(
-    ...warnings.map((warning) => {
+    ...warningItems.map((warning) => {
       const item = document.createElement("li");
-      item.textContent = warning;
+      const sentence = document.createElement("span");
+      sentence.className = "warning-text";
+      sentence.textContent = warning.text;
+      const link = document.createElement("a");
+      link.className = "warning-link";
+      link.href = warning.url;
+      link.target = "_blank";
+      link.rel = "noopener";
+      link.textContent = t("script.passagens.open_other");
+      item.append(sentence, " ", link);
       return item;
     }),
   );
@@ -26,16 +38,19 @@ export function setupPassagemHelp({ form }) {
   const fieldWarnings = document.getElementById("passagem-warnings");
   const readyWarnings = document.getElementById("ready-warnings");
   // What the server rendered with the page.
-  let warnings = [...fieldWarnings.querySelectorAll("li")].map((item) => item.textContent);
+  // Only the sentences (not the links' words): they are what "Pronto" asks to confirm.
+  let warnings = [...fieldWarnings.querySelectorAll(".warning-text")].map(
+    (sentence) => sentence.textContent,
+  );
   let timer = null;
   // Only the newest answer is shown: an older, slower one is ignored.
   let latestRequest = 0;
 
-  function showWarnings(list) {
-    warnings = list;
-    fillList(fieldWarnings, list);
-    fillList(readyWarnings.querySelector("ul"), list);
-    readyWarnings.hidden = list.length === 0;
+  function showWarnings(warningItems) {
+    warnings = warningItems.map((warning) => warning.text);
+    fillList(fieldWarnings, warningItems);
+    fillList(readyWarnings.querySelector("ul"), warningItems);
+    readyWarnings.hidden = warningItems.length === 0;
   }
 
   function formValues() {
@@ -71,7 +86,7 @@ export function setupPassagemHelp({ form }) {
     }
     panel.innerHTML = result.data.html;
     localizeTimes(panel);
-    showWarnings(result.data.warnings);
+    showWarnings(result.data.warning_items);
   }
 
   function refreshSoon() {

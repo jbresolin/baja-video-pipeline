@@ -61,6 +61,10 @@ TEXT: dict[str, str] = {
         "Passagem {passagem} fora da ordem: este vídeo foi gravado depois da passagem {other}, "
         "de {time}."
     ),
+    # The link after each warning, to the video it is about (opens in a new
+    # tab so what is typed in this form is not lost).
+    "passagens.open_other": "Abrir esse vídeo",
+    "script.passagens.open_other": "Abrir esse vídeo",
     "passagens.warnings_on_ready": "Atenção à passagem (não impede de continuar):",
     # --- What js/passagem_help.js says ---
     "script.passagens.confirm": "{warnings}\n\nContinuar mesmo assim?",

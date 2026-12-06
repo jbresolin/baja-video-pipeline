@@ -188,6 +188,11 @@ def passagem_help(
         {
             "html": render_fragment(request, "_passagem_help.html", {"help": panel}),
             "warnings": panel.warnings if panel else [],
+            # The same warnings with the job page of the video each is about.
+            "warning_items": [
+                {"text": warning.text, "url": warning.other_video_url}
+                for warning in (panel.warning_items if panel else [])
+            ],
             "suggestion": panel.suggestion if panel else None,
         }
     )

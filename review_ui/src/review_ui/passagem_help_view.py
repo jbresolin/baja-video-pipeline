@@ -41,6 +41,24 @@ class PanelRow:
 
 
 @dataclass(frozen=True)
+class PassagemWarning:
+    """One thing that is odd about the passagem typed, and the video it is about.
+
+    Every warning names another video of the car ("já é o vídeo de 12:17"),
+    so the page links to it: the reviewer has to look at that one to decide
+    which of the two is wrong (João, 2026-12-06).
+    """
+
+    text: str
+    other_video_id: str
+
+    @property
+    def other_video_url(self) -> str:
+        """The job page of the video this warning is about."""
+        return f"/review/jobs/{self.other_video_id}"
+
+
+@dataclass(frozen=True)
 class PassagemHelp:
     prova: str
     car_number: int
@@ -58,9 +76,14 @@ class PassagemHelp:
     suggestion: int | None
     suggestion_text: str
     # For the passagem typed in the form; empty when it fits.
-    warnings: list[str]
+    warning_items: list[PassagemWarning]
     # Some time in the list is only a send/receive time: the order may be off.
     order_is_approximate: bool
+
+    @property
+    def warnings(self) -> list[str]:
+        """The warnings' sentences alone (what "Pronto" asks to confirm)."""
+        return [warning.text for warning in self.warning_items]
 
 
 def filming_order_key(video: JobSummary) -> tuple:
@@ -136,13 +159,18 @@ def _suggest(
 
 def passagem_warnings(
     this_video: JobSummary, others: list[JobSummary], reference: datetime
-) -> list[str]:
+) -> list[PassagemWarning]:
     """What is odd about the passagem typed for this video (none typed: nothing)."""
     passagem = this_video.passagem
     if passagem is None:
         return []
     warnings = [
-        text("passagens.warning_taken", passagem=passagem, time=_time_text(video, reference))
+        PassagemWarning(
+            text=text(
+                "passagens.warning_taken", passagem=passagem, time=_time_text(video, reference)
+            ),
+            other_video_id=video.id,
+        )
         for video in others
         if video.passagem == passagem
     ]
@@ -158,11 +186,14 @@ def passagem_warnings(
     if filmed_after_lower:
         first = filmed_after_lower[0]
         warnings.append(
-            text(
-                "passagens.warning_filmed_before",
-                passagem=passagem,
-                other=first.passagem,
-                time=_time_text(first, reference),
+            PassagemWarning(
+                text=text(
+                    "passagens.warning_filmed_before",
+                    passagem=passagem,
+                    other=first.passagem,
+                    time=_time_text(first, reference),
+                ),
+                other_video_id=first.id,
             )
         )
     # Filmed before this one but numbered higher: this one comes too early.
@@ -176,11 +207,14 @@ def passagem_warnings(
     if filmed_before_higher:
         last = filmed_before_higher[-1]
         warnings.append(
-            text(
-                "passagens.warning_filmed_after",
-                passagem=passagem,
-                other=last.passagem,
-                time=_time_text(last, reference),
+            PassagemWarning(
+                text=text(
+                    "passagens.warning_filmed_after",
+                    passagem=passagem,
+                    other=last.passagem,
+                    time=_time_text(last, reference),
+                ),
+                other_video_id=last.id,
             )
         )
     return warnings
@@ -224,6 +258,6 @@ def passagem_help(
         registered_text=_registered_text(others, reference),
         suggestion=suggestion,
         suggestion_text=suggestion_text,
-        warnings=passagem_warnings(this_video, others, reference),
+        warning_items=passagem_warnings(this_video, others, reference),
         order_is_approximate=any(row.time_is_hint for row in rows),
     )

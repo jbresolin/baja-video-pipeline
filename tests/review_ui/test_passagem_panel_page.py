@@ -208,7 +208,12 @@ def test_a_discarded_sibling_does_not_count(ui, fake_orchestrator):
 
 def test_without_a_car_the_panel_is_empty(ui):
     answer = passagem_help(ui, prova="Suspensão")
-    assert answer == {"html": answer["html"], "warnings": [], "suggestion": None}
+    assert answer == {
+        "html": answer["html"],
+        "warnings": [],
+        "warning_items": [],
+        "suggestion": None,
+    }
     assert "<h2>Outros vídeos de" not in answer["html"]
 
 
@@ -221,3 +226,56 @@ def test_a_nonsense_passagem_is_refused_with_a_json_error(ui):
     # the UI's JSON error shape.
     assert response.status_code == 400
     assert response.json()["error"]["code"] == "validation_error"
+
+
+# --- Each warning links to the video it is about (João, 2026-12-06) ---
+#
+# "A passagem 2 já é o vídeo de 14:31." sends the reviewer looking for that
+# other video. The page now puts a link to it right after the sentence,
+# opening in a new tab so what is typed in this form is not lost.
+
+
+def test_a_saved_warning_links_to_the_video_it_is_about(ui, fake_orchestrator):
+    # Arrange: this video saved as passagem 2, which job-p2 (14:31) already is.
+    fake_orchestrator.add_job(car_7_video("job-this", on_event_day(14, 50), passagem=2))
+
+    # Act: open this video's job page.
+    html = ui.get("/review/jobs/job-this").text
+
+    # Assert: after the sentence there is a link to job-p2's page, in a new
+    # tab, both beside the passagem field and in the box next to "Pronto".
+    link = (
+        '<a class="warning-link" href="/review/jobs/job-p2" target="_blank" '
+        'rel="noopener">Abrir esse vídeo</a>'
+    )
+    assert html.count(link) == 2, "each of the two warning lists links to the other video"
+    assert '<span class="warning-text">A passagem 2 já é o vídeo de 14:31.</span>' in html, (
+        "the sentence is kept apart from the link, so the confirmation asks only the sentence"
+    )
+
+
+def test_typed_values_give_each_warning_with_its_link_as_json(ui):
+    # Arrange: nothing saved; the reviewer types car 7 and passagem 2 on job-this.
+
+    # Act: what the page script receives while they type.
+    answer = passagem_help(ui, prova="Suspensão", car_number=7, passagem=2)
+
+    # Assert: the sentence and the page of the video it is about.
+    assert answer["warning_items"] == [
+        {"text": "A passagem 2 já é o vídeo de 14:31.", "url": "/review/jobs/job-p2"}
+    ], "the script needs the other video's page to build the link"
+
+
+def test_an_out_of_order_warning_links_to_the_video_it_names(ui):
+    # Arrange: the reviewer types passagem 1 on job-this (filmed 14:50),
+    # though passagem 2 (job-p2) was filmed before it, at 14:31.
+
+    # Act: what the page script receives.
+    answer = passagem_help(ui, prova="Suspensão", car_number=7, passagem=1)
+
+    # Assert: the "já é" warning points at job-p1 and the order warning at
+    # the video it names, the last one filmed before this with a higher number.
+    urls = [item["url"] for item in answer["warning_items"]]
+    assert urls == ["/review/jobs/job-p1", "/review/jobs/job-p2"], (
+        "each warning links to the video its own sentence talks about"
+    )
