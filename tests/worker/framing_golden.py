@@ -9,10 +9,11 @@ upright picture. These frames show that, for João to check by eye.
 How a frame is made: an upright test picture (drawn here with Pillow: sky,
 grass, a track, a car-sized box) goes through the render's own picture
 filters (shared.ffmpeg_picture.picture_filters, the same plan the worker
-uses), then the still overlay, the clock pill with its digits by drawtext
-(frozen on 66,0) and the result pill, exactly as in the render, but
-written straight to PNG instead of being encoded, so the picture does not
-depend on an encoder.
+uses), then the overlay's layers as the layout engine rendered them: the
+still lower third, the clock pill with its digits by drawtext (frozen on
+66,0) and the result pill, exactly as in the render, but written
+straight to PNG instead of being encoded, so the picture does not depend
+on an encoder.
 
     uv run python tests/worker/overlay_golden.py     # rewrites these too (needs ffmpeg)
 """
@@ -23,13 +24,13 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 from shared.ffmpeg import DEFAULT_FINAL_RENDER_SETTINGS
-from shared.ffmpeg_clock import drawtext_filter
 from shared.ffmpeg_picture import picture_filters
 from shared.framing import plan_frame
+from shared.layout_engine.ffmpeg_clock import drawtext_filter
 from shared.models import Framing
 from shared.pass_clock import clock_text
-from worker.overlay import OverlayText, render_overlay
-from worker.overlay_clock import write_clock_pill
+from worker.overlay_data import OverlayText
+from worker.overlay_look import render_clip_overlay
 
 GOLDEN_DIR = Path(__file__).parent / "golden"
 # An upright phone video, 9:16.
@@ -57,19 +58,21 @@ def render_framing_frame(directory: Path, framing: Framing, text: OverlayText) -
     """One frame of the clip: the upright picture framed, the overlay, the frozen clock."""
     directory.mkdir(parents=True, exist_ok=True)
     source = draw_source_picture(directory / "upright.png")
-    overlay_png = directory / "overlay.png"
-    layout = render_overlay(overlay_png, text, frame_width=1920)
-    clock = write_clock_pill(
-        layout.clock, text.clock, 0.0, directory, stem="frame", result=layout.result
+    # A clip cut from the raw's start to after the clock has stopped, so the
+    # overlay has its three layers: lower third, clock, result.
+    overlay = render_clip_overlay(
+        text, cut_in_s=0.0, cut_out_s=600.0, frame_width=1920, directory=directory, stem="frame"
     )
+    lower_third, clock, result = overlay.layers
+    [digits_of_the_clock] = clock.clocks
     plan = plan_frame(*SOURCE_SIZE, framing=framing)
     picture = picture_filters(
         plan, height=1080, tone_map=None, blur=DEFAULT_FINAL_RENDER_SETTINGS.blur
     )
     frozen = clock_text(text.clock.official_units, text.clock.decimals)
-    pill_x, pill_y = clock.pill_position
-    result_x, result_y = clock.result_position
-    digits = drawtext_filter(clock, frozen, None)
+    pill_x, pill_y = clock.position
+    result_x, result_y = result.position
+    digits = drawtext_filter(digits_of_the_clock, frozen, None)
     steps = [
         *picture[:-1],
         f"{picture[-1]}[base]",
@@ -81,8 +84,8 @@ def render_framing_frame(directory: Path, framing: Framing, text: OverlayText) -
     subprocess.run(
         [
             "ffmpeg", "-hide_banner", "-nostdin", "-v", "error", "-y",
-            "-i", str(source), "-i", str(overlay_png),
-            "-i", str(clock.pill_png), "-i", str(clock.result_png),
+            "-i", str(source), "-i", str(lower_third.png),
+            "-i", str(clock.png), "-i", str(result.png),
             "-filter_complex", ";".join(steps), "-frames:v", "1", str(frame),
         ],
         check=True,

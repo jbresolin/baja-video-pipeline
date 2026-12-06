@@ -5,7 +5,7 @@ top right and, under it, the run's top speed ("37,2 km/h"). The speed
 appears on the frame where the reviewer marked the car crossing the speed
 trap and stays to the end of the clip. The worker draws the speed's pill
 as one small picture (worker.overlay_speed) and ffmpeg lays it on the
-video only from that moment (shared.ffmpeg_clock).
+video only from that moment (shared.layout_engine.ffmpeg_graph).
 
 What these tests prove: in a real render, frame by frame, the speed pill
 is on exactly the frames shared.pass_clock.shown_from_mark_at says: not on
@@ -40,11 +40,11 @@ from tests.worker.test_clock_real_ffmpeg import (
     difference,
     frame_regions,
     frame_times,
+    layer_named,
     make_flat_raw,
 )
-from worker.overlay import OverlayText, render_overlay
-from worker.overlay_clock import SpeedPill, write_clock_pill
-from worker.overlay_speed import write_speed_pill
+from worker.overlay_data import OverlayText
+from worker.overlay_look import render_clip_overlay
 
 ffmpeg_missing = shutil.which("ffmpeg") is None or shutil.which("ffprobe") is None
 pytestmark = [
@@ -64,26 +64,23 @@ def render_with_speed(
     Returns the clip, the still overlay, the speed pill's PNG and its region.
     """
     text = OverlayText(**{**OVERLAY.__dict__, "pass_result": None, "clock": CLOCK, "speed": speed})
-    overlay_png = tmp_path / "overlay.png"
-    layout = render_overlay(overlay_png, text, frame_width=1920)
-    assert layout.clock is not None and layout.speed is not None
-    speed_png, placed = write_speed_pill(layout.speed, tmp_path, stem="job")
-    images = write_clock_pill(
-        layout.clock,
-        CLOCK,
-        cut_in_s,
-        tmp_path,
+    overlay = render_clip_overlay(
+        text,
+        cut_in_s=cut_in_s,
+        cut_out_s=cut_out_s,
+        frame_width=1920,
+        directory=tmp_path,
         stem="job",
-        speed=SpeedPill(speed_png, placed.position, speed.speed_mark_s),
     )
+    lower_third, speed_pill = layer_named(overlay, "lower-third"), layer_named(overlay, "speed")
+    assert layer_named(overlay, "clock") is not None and speed_pill is not None
     clip = tmp_path / "clip.mp4"
     command = build_final_render_command(
-        raw, clip, cut_in_s, cut_out_s, X264_ENCODER,
-        overlay_image=overlay_png, has_audio=False, clock=images,
-    )  # fmt: skip
+        raw, clip, cut_in_s, cut_out_s, X264_ENCODER, has_audio=False, overlay=overlay
+    )
     finished = subprocess.run(command, capture_output=True, text=True, check=False)
     assert finished.returncode == 0, finished.stderr[-2000:]
-    return clip, overlay_png, speed_png, layout.speed.region
+    return clip, lower_third.png, speed_pill.png, (*speed_pill.position, *speed_pill.size)
 
 
 def speed_reference(overlay_png: Path, speed_png: Path, region, shown: bool) -> Image.Image:

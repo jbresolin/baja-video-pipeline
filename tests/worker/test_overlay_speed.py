@@ -25,6 +25,7 @@ from dataclasses import replace
 import pytest
 from PIL import Image
 
+from tests.worker import overlay_theme_values as theme
 from tests.worker.overlay_golden import (
     AVF_SPEED,
     AVF_TEXT,
@@ -32,10 +33,8 @@ from tests.worker.overlay_golden import (
     count_differing_pixels,
     render_speed_frame,
 )
-from worker import overlay_tokens as theme
-from worker.overlay import lay_out_overlay
-from worker.overlay_clock import CLOCK_SIZE, UNIT_FONT_SIZE_RATIO
-from worker.overlay_speed import SPEED_SIZE, draw_speed_pill
+from tests.worker.overlay_parts import lay_out_overlay
+from tests.worker.overlay_theme_values import UNIT_FONT_SIZE_RATIO
 
 
 def avf_layout(**changes):
@@ -60,7 +59,7 @@ def test_the_speed_sits_under_the_clock_right_aligned_with_it():
 
 def test_the_speed_is_smaller_than_the_clock_but_bigger_than_the_result_text():
     # Arrange: the chosen size (56 px digits) and the clock's (80 px).
-    speed_font, clock_font = SPEED_SIZE.font_px, CLOCK_SIZE.font_px
+    speed_font, clock_font = theme.SPEED_FONT_PX, theme.CLOCK_FONT_PX
 
     # Act: nothing to do, these are the sizes the worker draws with.
 
@@ -112,8 +111,8 @@ def test_the_pill_image_has_even_edges_and_holds_the_whole_pill():
     # Arrange: car 1's AVF overlay.
     speed = avf_layout().speed
 
-    # Act: draw the speed pill on its own picture.
-    placed = draw_speed_pill(speed)
+    # Act: take the speed pill's own picture, as the engine drew it.
+    placed = speed.picture
 
     # Assert: even position and size (4:2:0 video), around the whole pill.
     x, y = placed.position

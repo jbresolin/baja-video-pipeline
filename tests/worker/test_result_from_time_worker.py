@@ -39,9 +39,9 @@ from tests.worker.overlay_golden import (
     count_differing_pixels,
     render_golden,
 )
+from tests.worker.overlay_parts import lay_out_overlay
 from tests.worker.test_process import hold_raw, process_task
 from worker.enrollment import detect_capabilities
-from worker.overlay import lay_out_overlay
 from worker.tasks.process import render_inputs, render_inputs_report
 
 # Car 14's first Suspensão 1 attempt, as the orchestrator writes the line.

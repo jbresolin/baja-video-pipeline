@@ -3,9 +3,9 @@
 Background for a beginner: the clip's overlay is one still picture (the
 pills with the team, the prova and the result). The clock cannot be in it,
 because it changes every frame and only appears at the largada. So the
-worker draws the clock's pill (and its unit, "s", which never changes) as
-a small picture of its own, and ffmpeg writes the digits on it frame by
-frame with the same font and colour.
+layout engine draws the clock's pill (and its unit, "s", which never
+changes) as a small picture of its own, and ffmpeg writes the digits on
+it frame by frame with the same font and colour.
 
 Since LIVESTACK-53 the clock is bigger than the pills' text, reads
 "66,0 s", and sits in the top-right corner of the 16:9 frame, mirroring
@@ -23,6 +23,7 @@ from dataclasses import replace
 import pytest
 from PIL import Image
 
+from tests.worker import overlay_theme_values as theme
 from tests.worker.overlay_golden import (
     CLOCK_66,
     CLOCK_GOLDEN_CASES,
@@ -31,20 +32,9 @@ from tests.worker.overlay_golden import (
     count_differing_pixels,
     render_clock_frame,
 )
-from worker import overlay_tokens as theme
-from worker.overlay import lay_out_overlay
-from worker.overlay_clock import (
-    CLOCK_SIZE,
-    THIN_SPACE_EM,
-    UNIT_FONT_SIZE_RATIO,
-    advance,
-    clock_pill_width,
-    compose_clock,
-    draw_clock_pill,
-    write_clock_pill,
-)
-from worker.overlay_result import layout_result_pill, result_runs
-from worker.overlay_text import unit_font
+from tests.worker.overlay_parts import advance, lay_out_overlay, result_pill, unit_font
+from tests.worker.overlay_theme_values import THIN_SPACE_EM, UNIT_FONT_SIZE_RATIO
+from worker.overlay_look import render_clip_overlay
 
 # The bottom of the role pill (y 940) plus one gap: the result row's top.
 RESULT_ROW_TOP = 1080 - theme.BOTTOM_OFFSET_PX + theme.PILL_GAP_PX
@@ -52,6 +42,17 @@ RESULT_ROW_TOP = 1080 - theme.BOTTOM_OFFSET_PX + theme.PILL_GAP_PX
 
 def clock_layout(text=CLOCK_TEXT, frame_width=1920, frame_height=1080):
     return lay_out_overlay(text, frame_width=frame_width, frame_height=frame_height).clock
+
+
+def clock_pill_width(clock) -> float:
+    """How wide the clock pill is for this clock (the same clip otherwise)."""
+    return clock_layout(replace(CLOCK_TEXT, clock=clock)).width
+
+
+def clock_picture(units: int) -> Image.Image:
+    """The clock's own region of the frame in which it shows `units`."""
+    x, y, width, height = clock_layout().region
+    return render_clock_frame(CLOCK_TEXT, units).crop((x, y, x + width, y + height))
 
 
 # --- Where it goes ---
@@ -79,7 +80,7 @@ def test_the_result_keeps_its_place_and_its_whole_row():
     # The clock left the result's row: the result pill is laid out exactly
     # as without a clock (under the role pill, the full width available).
     with_clock = lay_out_overlay(replace(CLOCK_TEXT, pass_result=RESULT_LONG), frame_width=1920)
-    pill = layout_result_pill(result_runs(RESULT_LONG), theme.MAX_PILL_WIDTH_PX, 1.0)
+    pill = result_pill(RESULT_LONG)
     x, y = with_clock.result.position
     assert (x, y) == (theme.LEFT_PX // 2 * 2, int(RESULT_ROW_TOP) // 2 * 2)
     assert with_clock.result.image.width >= pill.width
@@ -116,9 +117,9 @@ def test_without_a_clock_the_result_stays_in_the_still_png():
 
 def test_the_clock_is_clearly_bigger_than_the_pills_text():
     # João's choice: 80 px digits, 2.67 × the result pill's 30 px.
-    assert CLOCK_SIZE.font_px == 80
-    assert CLOCK_SIZE.font_px / theme.RESULT_FONT_PX == pytest.approx(2.67, abs=0.01)
-    assert clock_layout().height == CLOCK_SIZE.height_px
+    assert theme.CLOCK_FONT_PX == 80
+    assert pytest.approx(2.67, abs=0.01) == theme.CLOCK_FONT_PX / theme.RESULT_FONT_PX
+    assert clock_layout().height == theme.CLOCK_HEIGHT_PX
 
 
 def test_the_pill_is_the_on_air_clocks_grown_in_proportion():
@@ -127,10 +128,11 @@ def test_the_pill_is_the_on_air_clocks_grown_in_proportion():
     # the digits keep the same air above and below.
     on_air = (theme.ON_AIR_CLOCK_FONT_PX, theme.ON_AIR_CLOCK_HEIGHT_PX)
     assert on_air == (56, 72)
-    assert (CLOCK_SIZE.height_px, CLOCK_SIZE.padding_px, CLOCK_SIZE.radius_px) == (103, 29, 11)
-    assert CLOCK_SIZE.height_px / CLOCK_SIZE.font_px == pytest.approx(72 / 56, abs=0.01)
+    grown = (theme.CLOCK_HEIGHT_PX, theme.CLOCK_PADDING_PX, theme.CLOCK_RADIUS_PX)
+    assert grown == (103, 29, 11)
+    assert pytest.approx(72 / 56, abs=0.01) == theme.CLOCK_HEIGHT_PX / theme.CLOCK_FONT_PX
     # The unit: 0.7 of the digits, in Roboto Condensed (LIVESTACK-76).
-    assert CLOCK_SIZE.unit_font_px == 80 * UNIT_FONT_SIZE_RATIO == 56
+    assert clock_layout().unit_font_px == 80 * UNIT_FONT_SIZE_RATIO == 56
 
 
 def test_the_pill_is_as_wide_as_the_official_time_and_its_unit_and_never_changes():
@@ -140,7 +142,7 @@ def test_the_pill_is_as_wide_as_the_official_time_and_its_unit_and_never_changes
     digit = advance("0", 80)
     comma = advance(",", 80)
     unit = THIN_SPACE_EM * 80 + unit_font(56).getlength("s")
-    padding = 2 * CLOCK_SIZE.padding_px
+    padding = 2 * theme.CLOCK_PADDING_PX
     assert clock_pill_width(CLOCK_66) == pytest.approx(padding + 3 * digit + comma + unit)
     # A clock that never reaches 10 s has one whole-second digit fewer.
     short = CLOCK_66.model_copy(update={"official_units": 95})
@@ -155,7 +157,7 @@ def test_no_unit_means_no_thin_space_either():
     # existed (None): just the digits.
     for unit in ("", None):
         clock = CLOCK_66.model_copy(update={"unit": unit})
-        expected = 2 * CLOCK_SIZE.padding_px + 3 * advance("0", 80) + advance(",", 80)
+        expected = 2 * theme.CLOCK_PADDING_PX + 3 * advance("0", 80) + advance(",", 80)
         assert clock_pill_width(clock) == pytest.approx(expected)
         assert clock_layout(replace(CLOCK_TEXT, clock=clock)).unit_text == ""
 
@@ -164,14 +166,14 @@ def test_the_unit_follows_the_digits_as_configured_on_their_baseline():
     layout = clock_layout(replace(CLOCK_TEXT, clock=CLOCK_66.model_copy(update={"unit": "seg"})))
     # As typed, in the units' font (LIVESTACK-76; capitals before).
     assert layout.unit_text == "seg"
-    assert layout.unit_font_px == CLOCK_SIZE.unit_font_px == 56
+    assert layout.unit_font_px == 80 * UNIT_FONT_SIZE_RATIO == 56
     # A thin space (1/6 of the digits' size) after the last digit's tracking.
     gap = layout.unit_left - layout.text_right
     tracking = theme.RESULT_TRACKING_EM * 80
     assert gap == pytest.approx(tracking + THIN_SPACE_EM * 80)
     # And the unit ends one padding before the pill's right edge.
     unit_right = layout.unit_left + unit_font(56).getlength("seg")
-    right = layout.left + layout.width - CLOCK_SIZE.padding_px
+    right = layout.left + layout.width - theme.CLOCK_PADDING_PX
     assert unit_right == pytest.approx(right)
 
 
@@ -205,7 +207,7 @@ def test_the_digits_end_before_the_unit_on_the_pills_baseline():
 
 def test_the_pill_image_is_the_pill_and_the_unit_without_digits():
     layout = clock_layout()
-    pill = draw_clock_pill(layout)
+    pill = layout.image
     assert pill.size == layout.region[2:]
     # Where the digits go, the pill is the slate panel: ffmpeg writes them.
     # (Within a level or two: the smooth corners are drawn large and scaled down.)
@@ -225,27 +227,37 @@ def test_the_pill_image_is_the_pill_and_the_unit_without_digits():
 
 def test_the_worker_hands_ffmpeg_the_pill_font_colour_and_times(tmp_path):
     layout = clock_layout()
-    overlay = write_clock_pill(layout, CLOCK_66, cut_in_s=10.0, directory=tmp_path, stem="job")
-    assert overlay.pill_png == tmp_path / "job.clock.png"
-    assert overlay.pill_png.exists()
-    assert overlay.pill_position == layout.region[:2]
+    overlay = render_clip_overlay(
+        replace(CLOCK_TEXT, pass_result=None),
+        cut_in_s=10.0,
+        cut_out_s=100.0,
+        frame_width=1920,
+        directory=tmp_path,
+        stem="job",
+    )
+    # Two pictures: the lower third, then the clock's pill.
+    _lower_third, pill = overlay.layers
+    assert pill.png == tmp_path / "job.clock.png"
+    assert pill.png.exists()
+    assert pill.position == layout.region[:2]
     # The pills' own font file and text colour, at the clock's size.
-    assert str(overlay.font_path) == theme.font_path()
-    assert overlay.font_px == 80
-    red, green, blue, alpha = theme.TEXT_COLOUR
-    assert overlay.text_colour == f"0x{red:02x}{green:02x}{blue:02x}{alpha:02x}"
-    assert (overlay.text_right, overlay.baseline) == (layout.text_right, layout.baseline)
-    assert (overlay.cut_in_s, overlay.largada_s) == (10.0, 12.345)
-    assert (overlay.official_units, overlay.decimals) == (660, 1)
+    [digits] = pill.clocks
+    assert str(digits.font_path) == theme.font_path()
+    assert digits.font_px == 80
+    assert digits.colour == theme.TEXT_COLOUR
+    assert (digits.text_right, digits.baseline) == (layout.text_right, layout.baseline)
+    # The cut-in and the largada, in whole microseconds of the raw.
+    assert (overlay.clip.cut_in_us, digits.face.start_us) == (10_000_000, 12_345_000)
+    assert (digits.face.stop_units, digits.face.decimals) == (660, 1)
     # No result line given: no result picture.
-    assert overlay.result_png is None
+    assert [layer.png.name for layer in overlay.layers] == ["job.lower-third.png", "job.clock.png"]
 
 
 def test_the_pill_is_the_same_at_every_count():
     # Only the digits change: the clock does not jump when it freezes.
     layout = clock_layout()
-    frozen = compose_clock(layout, 660, 1)
-    running = compose_clock(layout, 334, 1)
+    frozen = clock_picture(660)
+    running = clock_picture(334)
     # Left of the digits (the pill's padding) and from the unit on, nothing differs.
     digits_left = int(
         layout.text_right - layout.region[0] - 3 * advance("0", 80) - advance(",", 80)

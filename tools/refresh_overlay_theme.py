@@ -6,8 +6,10 @@ The worker draws the clip overlay with Pillow, but it must look like
 BajaOvrLay's lower third ("Tarja", theme Ardósia). Its look lives in that
 repo, so this script copies the inputs into worker/src/worker/overlay_theme/:
 
-* tokens.css, verbatim: every colour, size and radius the overlay uses is
-  parsed from it at run time (worker/overlay_tokens.py), never retyped;
+* tokens.css, verbatim: the source of the values in the theme the worker
+  draws from (ardosia.theme.json beside it, design §49). A test compares
+  the two (tests/tools/test_overlay_theme_css.py) and names every theme
+  token to update after a refresh;
 * Bebas Neue, converted from the repo's woff2 to a TTF (Pillow on Windows
   is not guaranteed to read woff2), with its OFL LICENSE beside it;
 * ORIGIN.md, recording the repo, the commit, each source path and the
@@ -18,8 +20,9 @@ The review UI draws a preview of the same overlay in the browser
 unchanged, into review_ui/src/review_ui/overlay_theme/ (the review UI
 image has no worker code); a test keeps the two copies equal.
 
-Refreshing the look = run this on a newer BajaOvrLay commit, rerun the tests
-(the golden image will tell you what changed), commit. The checkout is only
+Refreshing the look = run this on a newer BajaOvrLay commit, rerun the tests,
+update the theme's tokens the test names (and the fonts' hashes in the theme
+if a font changed), look at what changed in the golden images, commit. The checkout is only
 read; nothing in it is executed. Needs the dev dependency fonttools[woff].
 """
 

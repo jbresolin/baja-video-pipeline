@@ -22,9 +22,8 @@ from shared.ffmpeg import (
     build_proxy_command,
     build_thumbnail_command,
 )
-from shared.ffmpeg_clock import ClockOverlay
-from shared.ffmpeg_timed_result import TimedResultOverlay
 from shared.framing import FramePlan
+from shared.layout_engine.rendered import RenderedOverlay
 from shared.media_probe import MediaInfo, build_probe_command, parse_probe_output
 from worker.leases import CancelToken
 
@@ -113,32 +112,27 @@ class MediaTools:
         *,
         cut_in_s: float,
         cut_out_s: float,
-        overlay_png: Path | None,
+        overlay: RenderedOverlay | None,
         info: MediaInfo,
         cancel: CancelToken,
         frame_plan: FramePlan | None = None,
         keep_audio: bool = True,
-        clock: ClockOverlay | None = None,
-        timed_result: TimedResultOverlay | None = None,
     ) -> None:
-        """`frame_plan`: turn and fit the picture (LIVESTACK-50); None = as before.
-        `keep_audio=False` ("Sem áudio") renders without sound. `clock`: the
-        running clock (LIVESTACK-48, shared.ffmpeg_clock); None = no clock.
-        `timed_result`: the result pill from a moment of the clip
-        (LIVESTACK-75, shared.ffmpeg_timed_result); None = as before."""
+        """`overlay`: the clip's overlay as the layout engine rendered it
+        (worker.overlay_look); None = nothing drawn on the picture.
+        `frame_plan`: turn and fit the picture (LIVESTACK-50); None = as before.
+        `keep_audio=False` ("Sem áudio") renders without sound."""
         args = build_final_render_command(
             raw,
             clip,
             cut_in_s,
             cut_out_s,
             self.video_encoder,
-            overlay_image=overlay_png,
             has_audio=info.has_audio and keep_audio,
             ffmpeg_binary=self.ffmpeg_path,
             tone_map_hdr=info.is_hdr,
             frame_plan=frame_plan,
-            clock=clock,
-            timed_result=timed_result,
+            overlay=overlay,
         )
         self.run_ffmpeg(args, cancel, what="final render")
 

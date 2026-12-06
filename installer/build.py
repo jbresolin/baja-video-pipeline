@@ -161,8 +161,8 @@ def pyinstaller_arguments(modules: list[str], dist: Path, work: Path) -> list[st
         "tkinter",
     ]
     # Data files read with importlib.resources (PyInstaller only bundles
-    # .py modules unless told): the clip overlay's font and tokens.css, and
-    # the localhost page's script.
+    # .py modules unless told): the clip overlay's layout, theme and fonts
+    # (worker.overlay_theme), and the localhost page's script.
     for package in DATA_PACKAGES:
         arguments += ["--collect-data", package]
     for module in modules:

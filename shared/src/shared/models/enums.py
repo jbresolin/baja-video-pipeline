@@ -374,6 +374,15 @@ class RenderFeature(StrEnum):
     # pass_result_start_s to the end. A worker before 0.10.0 would ignore the
     # start and show the result on the whole clip. Installer 0.10.0.
     RESULT_FROM_TIME = "result_from_time"
+    # The layout engine, version 1 (LIVESTACK-80, design §49): the worker
+    # draws overlays from a layout file and a data document
+    # (shared.layout_engine). One feature per engine version a worker runs
+    # ("layout_engine_1", later "layout_engine_2"): a layout says which
+    # version it needs, and a render that carries a layout is offered only
+    # to a worker that declared it. No task requires it yet: until layouts
+    # come from the VPS (LIVESTACK-81) the worker draws its vendored one.
+    # Installer 0.12.0.
+    LAYOUT_ENGINE_1 = "layout_engine_1"
 
 
 class PassResultProblem(StrEnum):

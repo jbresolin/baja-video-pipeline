@@ -5,9 +5,9 @@ from the reviewer's "Resultado" mark, or for the last N seconds of the
 clip, instead of on the whole clip. The orchestrator sends that moment in
 the process task (`pass_result_start_s`, raw-video seconds). The worker
 then leaves the result pill out of the still lower third, draws it on a
-picture of its own (worker.overlay_result.write_timed_result) and ffmpeg
+picture of its own (a layer of the layout engine) and ffmpeg
 lays it on the video only from that moment to the end of the clip
-(shared.ffmpeg_timed_result).
+(shared.layout_engine.ffmpeg_graph).
 
 What these tests prove: in a real render, frame by frame, the result pill
 is on exactly the frames shared.pass_clock.shown_from_mark_at says: not on
@@ -37,7 +37,7 @@ import pytest
 from PIL import Image
 
 from shared.ffmpeg import X264_ENCODER, build_final_render_command
-from shared.ffmpeg_timed_result import TimedResultOverlay
+from shared.layout_engine.rendered import RenderedLayer
 from shared.pass_clock import shown_from_mark_at
 from tests.worker.test_clock_real_ffmpeg import (
     OVERLAY,
@@ -45,10 +45,10 @@ from tests.worker.test_clock_real_ffmpeg import (
     difference,
     frame_regions,
     frame_times,
+    layer_named,
     make_flat_raw,
 )
-from worker.overlay import render_overlay
-from worker.overlay_result import write_timed_result
+from worker.overlay_look import render_clip_overlay
 
 ffmpeg_missing = shutil.which("ffmpeg") is None or shutil.which("ffprobe") is None
 pytestmark = [
@@ -68,30 +68,35 @@ def render_with_timed_result(
     Returns the clip, the still overlay, and the result's own picture with its place.
     """
     text = replace(OVERLAY, prova="Suspensão 1", pass_result=SUSPENSAO_LINE, result_start_s=start_s)
-    overlay_png = tmp_path / "overlay.png"
-    layout = render_overlay(overlay_png, text, frame_width=1920)
-    assert layout.result is not None, "with a start the result must be on its own picture"
-    timed = write_timed_result(
-        layout.result, cut_in_s=cut_in_s, start_s=start_s, directory=tmp_path, stem="job"
+    overlay = render_clip_overlay(
+        text,
+        cut_in_s=cut_in_s,
+        cut_out_s=cut_out_s,
+        frame_width=1920,
+        directory=tmp_path,
+        stem="job",
+    )
+    timed = layer_named(overlay, "result")
+    assert timed is not None and not timed.full_frame, (
+        "with a start the result must be on its own picture"
     )
     clip = tmp_path / "clip.mp4"
     command = build_final_render_command(
-        raw, clip, cut_in_s, cut_out_s, X264_ENCODER,
-        overlay_image=overlay_png, has_audio=False, timed_result=timed,
-    )  # fmt: skip
+        raw, clip, cut_in_s, cut_out_s, X264_ENCODER, has_audio=False, overlay=overlay
+    )
     finished = subprocess.run(command, capture_output=True, text=True, check=False)
     assert finished.returncode == 0, finished.stderr[-2000:]
-    return clip, overlay_png, timed
+    return clip, layer_named(overlay, "lower-third").png, timed
 
 
-def result_region(timed: TimedResultOverlay) -> tuple[int, int, int, int]:
+def result_region(timed: RenderedLayer) -> tuple[int, int, int, int]:
     """Where the result pill's own picture goes in the frame (even edges)."""
     x, y = timed.position
     width, height = Image.open(timed.png).size
     return x, y, width, height
 
 
-def result_reference(overlay_png: Path, timed: TimedResultOverlay, shown: bool) -> Image.Image:
+def result_reference(overlay_png: Path, timed: RenderedLayer, shown: bool) -> Image.Image:
     """The result's region on a flat grey frame with the still overlay, with or without the pill."""
     x, y, width, height = result_region(timed)
     steps = "[0:v][1:v]overlay=0:0[still]"

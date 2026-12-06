@@ -2,12 +2,15 @@
 
 Render (docs/api.md §5, contract §30): trim to the reviewer's cuts, turn
 and fit the picture into 1920×1080 (LIVESTACK-50: "Girar", and the
-framing for a picture that is not 16:9, shared.framing), draw the overlay
-PNG bottom-left and the running clock over it (LIVESTACK-48, its pill
-and drawtext: shared.ffmpeg_clock) with the top speed under it from its
-mark (LIVESTACK-67, worker.overlay_speed), or, without a clock, the result
-pill from the moment the task says (LIVESTACK-75), loudnorm (or no sound
-at all: "Sem áudio"), tone-map HDR. A general video (LIVESTACK-74) has the title's
+framing for a picture that is not 16:9, shared.framing), draw the overlay,
+loudnorm (or no sound at all: "Sem áudio"), tone-map HDR.
+
+The overlay is drawn by the layout engine (LIVESTACK-80, design §49):
+the task's fields become a data document (worker.overlay_data), the
+vendored layout says how it looks and when each part is on
+(worker.overlay_look): the lower third, the running clock with the top
+speed under it from its mark, the result line from the clock's stop or
+from its own moment. A general video (LIVESTACK-74) has the title's
 lower third instead of a car's, or none at all ("Sem tarja"). Delivery is
 in worker.tasks.clip_delivery (direct push to the studio, else the outbox).
 
@@ -45,14 +48,11 @@ from shared.models import (
     ReportedClock,
     ReportedSpeed,
 )
-from worker import overlay_tokens
 from worker.api_client import ApiError, OrchestratorUnreachableError
 from worker.failures import TaskFailedError, probe_input
 from worker.leases import ActiveLease, CancelToken, TaskCancelledError
-from worker.overlay import OverlayText, render_overlay
-from worker.overlay_clock import SpeedPill, write_clock_pill
-from worker.overlay_result import write_timed_result
-from worker.overlay_speed import write_speed_pill
+from worker.overlay_data import OverlayText
+from worker.overlay_look import LOOK_VERSION, render_clip_overlay
 from worker.tasks.clip_delivery import deliver_clip
 from worker.tasks.clip_preview import send_clip_preview
 from worker.tasks.environment import TaskEnvironment
@@ -114,7 +114,8 @@ def render_inputs_report(task: ProcessTask, clip_sha256: str) -> RenderInputsRep
     """What the clip was rendered from, for the orchestrator (LIVESTACK-43).
 
     The task's values are what the render used (a reused clip matched them
-    exactly, see _sidecar_matches), plus this worker's overlay theme.
+    exactly, see _sidecar_matches), plus the look this worker draws
+    (its layout and theme, worker.overlay_look.LOOK_VERSION).
     """
     overlay = overlay_text_for(task)
     return RenderInputsReport(
@@ -128,7 +129,7 @@ def render_inputs_report(task: ProcessTask, clip_sha256: str) -> RenderInputsRep
         show_pass=task.show_pass,
         overlay_team_name=overlay.team_name,
         overlay_school_name=overlay.school_short,
-        overlay_theme_version=overlay_tokens.THEME_VERSION,
+        overlay_theme_version=LOOK_VERSION,
         # The options as used; the orchestrator works out which ones showed.
         rotation=task.rotation,
         framing=task.framing,
@@ -141,7 +142,7 @@ def render_inputs_report(task: ProcessTask, clip_sha256: str) -> RenderInputsRep
         pass_clock=(
             None if task.pass_clock is None else ReportedClock(**task.pass_clock.model_dump())
         ),
-        # The speed as drawn: only under a clock (overlay.lay_out_lower_third).
+        # The speed as drawn: only under a clock (the layout places it on the clock).
         pass_speed=(
             None
             if task.pass_speed is None or task.pass_clock is None
@@ -187,6 +188,7 @@ def overlay_text_for(task: ProcessTask) -> OverlayText:
         general_video=task.general_video,
         general_title=task.general_title,
         general_second_line=task.general_second_line,
+        lower_third=draws_a_lower_third(task),
     )
 
 
@@ -204,7 +206,7 @@ def drawn_result_start(task: ProcessTask) -> float | None:
 
 
 def draws_a_lower_third(task: ProcessTask) -> bool:
-    """False only for a general video "Sem tarja" (LIVESTACK-74): no overlay PNG at all.
+    """False only for a general video "Sem tarja" (LIVESTACK-74): no overlay at all.
 
     Framing, the turn, "Sem áudio" and the cuts still apply.
     """
@@ -248,61 +250,33 @@ def _reuse_or_render(
     env.storage.delete_clip(task.job_id)
 
     render_path = env.storage.tmp_path(f"{task.job_id}.render.mp4")
-    overlay_path = env.storage.tmp_path(f"{task.job_id}.overlay.png")
     started_at = time.monotonic()
     try:
         # Unreadable raw → scope "job"; a failing ffmpeg render
         # (MediaToolError) → scope "worker" (worker.failures).
         info = probe_input(env.media, raw_path)
         plan = frame_plan_for(task, info)
-        overlay = overlay_text_for(task)
-        overlay_png = None
-        layout = None
-        if draws_a_lower_third(task):
-            layout = render_overlay(overlay_path, overlay, OUTPUT_WIDTH)
-            overlay_png = overlay_path
-        clock = None
-        timed_result = None
-        result_start_s = drawn_result_start(task)
-        if layout is not None and layout.result is not None and result_start_s is not None:
-            # Without a clock, the result pill from its start (LIVESTACK-75).
-            timed_result = write_timed_result(
-                layout.result,
-                cut_in_s=task.cut_in_s,
-                start_s=result_start_s,
-                directory=overlay_path.parent,
-                stem=task.job_id,
-            )
-        if layout is not None and layout.clock is not None and task.pass_clock is not None:
-            # The top speed under the clock, from its mark (LIVESTACK-67).
-            speed = None
-            if layout.speed is not None and task.pass_speed is not None:
-                speed_png, placed = write_speed_pill(
-                    layout.speed, overlay_path.parent, stem=task.job_id
-                )
-                speed = SpeedPill(speed_png, placed.position, task.pass_speed.speed_mark_s)
-            # With a clock, the result pill appears when it stops (LIVESTACK-53).
-            clock = write_clock_pill(
-                layout.clock,
-                task.pass_clock,
-                task.cut_in_s,
-                overlay_path.parent,
-                stem=task.job_id,
-                result=layout.result,
-                speed=speed,
-            )
+        # The overlay's pictures, saved next to the render as
+        # <job id>.<layer name>.png: the lower third, and the clock, result
+        # and speed pills when the clip has them (worker.overlay_look).
+        overlay = render_clip_overlay(
+            overlay_text_for(task),
+            cut_in_s=task.cut_in_s,
+            cut_out_s=task.cut_out_s,
+            frame_width=OUTPUT_WIDTH,
+            directory=render_path.parent,
+            stem=task.job_id,
+        )
         env.media.render_final(
             raw_path,
             render_path,
             cut_in_s=task.cut_in_s,
             cut_out_s=task.cut_out_s,
-            overlay_png=overlay_png,
+            overlay=overlay,
             info=info,
             cancel=cancel,
             frame_plan=plan,
             keep_audio=not task.no_audio,
-            clock=clock,
-            timed_result=timed_result,
         )
         # Order matters for crash safety: the old sidecar is already gone,
         # so a crash between these two lines leaves a clip without a
@@ -311,10 +285,9 @@ def _reuse_or_render(
         sidecar_path.write_text(json.dumps(render_inputs(task)), encoding="utf-8")
     finally:
         render_path.unlink(missing_ok=True)
-        overlay_path.unlink(missing_ok=True)
-        env.storage.tmp_path(f"{task.job_id}.clock.png").unlink(missing_ok=True)
-        env.storage.tmp_path(f"{task.job_id}.result.png").unlink(missing_ok=True)
-        env.storage.tmp_path(f"{task.job_id}.speed.png").unlink(missing_ok=True)
+        # Every overlay picture of this job, also after a failure half way.
+        for overlay_picture in render_path.parent.glob(f"{task.job_id}.*.png"):
+            overlay_picture.unlink(missing_ok=True)
 
     env.measurements.record(MeasurementKind.PROCESS, raw_path.stat().st_size, started_at)
     logger.info("clip rendered: %d bytes", clip_path.stat().st_size)

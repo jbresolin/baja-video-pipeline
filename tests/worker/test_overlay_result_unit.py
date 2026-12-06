@@ -29,11 +29,20 @@ import pytest
 from fontTools.ttLib import TTFont
 from PIL import Image
 
+from shared.layout_engine.text_fit import run_width, runs_width
+from tests.worker import overlay_theme_values as theme
+from tests.worker.overlay_parts import (
+    font,
+    in_unit_font,
+    is_muted,
+    render_result_alone,
+    result_runs,
+    shown_text,
+    tracking_em,
+    unit_font,
+)
+from tests.worker.overlay_theme_values import UNIT_SIZE_RATIO
 from tests.worker.test_overlay_lowercase_units import ink_height
-from worker import overlay_tokens as theme
-from worker.overlay import render_lower_third
-from worker.overlay_result import result_runs
-from worker.overlay_text import UNIT_SIZE_RATIO, font, run_width, runs_width, unit_font
 
 # Each row: the line as the orchestrator sends it, the runs' texts, the runs drawn
 # in the units' font, and why the row exists.
@@ -70,7 +79,7 @@ def test_the_split_keeps_the_units_case_and_capitalises_the_rest(
     runs = result_runs(line)
 
     # Assert: the unit as typed, every other word in capitals.
-    texts = [run.text for run in runs]
+    texts = [shown_text(run) for run in runs]
     assert texts == expected_texts, f"{line!r} must keep its unit as typed: got {texts}"
 
 
@@ -80,10 +89,10 @@ def test_only_a_times_unit_is_drawn_in_the_units_font(line, expected_texts, expe
 
     # Act: split the line and keep the runs marked for the units' font.
     runs = result_runs(line)
-    in_unit_font = [run.text for run in runs if run.in_unit_font]
+    drawn_in_unit_font = [run.text for run in runs if in_unit_font(run)]
 
     # Assert: exactly the times' units; never the cones, a verdict or a number.
-    assert in_unit_font == expected_units, f"in {line!r} only the units use Roboto Condensed"
+    assert drawn_in_unit_font == expected_units, f"in {line!r} only the units use Roboto Condensed"
 
 
 def test_the_unit_is_smaller_muted_and_without_the_lines_letter_spacing():
@@ -96,12 +105,12 @@ def test_the_unit_is_smaller_muted_and_without_the_lines_letter_spacing():
     # Assert: the number is the line's normal Bebas text; the unit is at
     # UNIT_SIZE_RATIO (0.75), muted and untracked, like the clock's unit.
     assert UNIT_SIZE_RATIO == 0.75, "the proposed ratio, for João to judge on the golden images"
-    assert (number.size_ratio, number.muted, number.in_unit_font) == (1.0, False, False), (
+    assert (number.size_ratio, is_muted(number), in_unit_font(number)) == (1.0, False, False), (
         "the number stays full-size Bebas Neue in the text colour"
     )
     assert unit.size_ratio == UNIT_SIZE_RATIO, "the unit is drawn at 0.75 of the line"
-    assert unit.muted, "the unit is muted, like the clock's"
-    assert unit.tracking_em == 0.0, "the unit has no letter-spacing, like the clock's"
+    assert is_muted(unit), "the unit is muted, like the clock's"
+    assert tracking_em(unit) == 0.0, "the unit has no letter-spacing, like the clock's"
 
 
 def test_the_unit_is_measured_in_the_units_font():
@@ -123,9 +132,7 @@ def test_the_unit_is_measured_in_the_units_font():
 def draw_result_line_alone(line: str) -> tuple[Image.Image, float]:
     """The result pill for `line` alone on a 1920×1080 overlay, and where its last unit starts."""
     runs = result_runs(line)
-    image = render_lower_third(
-        1920, 1080, chip_text=None, name_runs=[], role_runs=[], result_runs=runs
-    )
+    image = render_result_alone(line)
     unit_left = 96 + theme.RESULT_PILL_PADDING_PX + runs_width(runs[:-1], 30, 1.0)
     return image, unit_left
 
