@@ -3237,6 +3237,12 @@ installer 0.13.0.
   (each separation starts Python and loads the weights: measure first);
   automatic detection of music; the live programme audio; an estimate on
   the job page of how long a clip will take.
+* **Weights pinned in installer 0.13.1 (2026-12-06):** `checkpoint-multi.ckpt`,
+  446 680 129 bytes, SHA-256 `abcfccf6…98e64cfc`, from a copy João
+  downloaded from the Zenodo record and used in his own test; its MD5
+  matches the one Zenodo publishes (`fea28687…3622a3`). A 0.13.0 worker
+  still has no pin and refuses the install with the message above.
+
 * **Not checked** (this was written on a machine with no NVIDIA GPU and
   no route to Zenodo or to PyTorch's index):
   * **the real separation was never run**: not the weights, not the GPU,
@@ -3244,11 +3250,6 @@ installer 0.13.0.
     *random* weights saved in the shape of a Lightning checkpoint (three
     inputs: stereo, mono, shorter than one piece; stems of exactly the
     input's length), which proves the plumbing, not the sound;
-  * **the weights' file name, size and SHA-256 are not pinned**:
-    `pack.lock.json` has a guessed name (`checkpoint-multi.ckpt`) and no
-    hash, so an install stops at the weights step with "ainda não tem o
-    SHA-256 … fixado" until `tools/pin_music_weights.py` is run on a
-    trusted copy of the file and the lock is committed;
   * whether the published checkpoint's weight names match the vendored
     model once "model." is stripped (the loader is strict, so a mismatch
     is a loud failure of the self-test, not a wrong sound);

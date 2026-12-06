@@ -12,7 +12,7 @@
   "weights": {
     "file_name": "checkpoint-multi.ckpt",
     "url": "https://zenodo.org/records/12701995/files/checkpoint-multi.ckpt?download=1",
-    "size_bytes": null,
-    "sha256": null
+    "size_bytes": 446680129,
+    "sha256": "abcfccf65446752a057f4a302c941479a54b7560ebf8d7bca039d2ea98e64cfc"
   }
 }
