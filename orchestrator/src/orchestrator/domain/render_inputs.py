@@ -37,6 +37,7 @@ from datetime import datetime
 
 from orchestrator.domain.clip_names import NameStyles, clip_names_for_job, name_styles
 from orchestrator.domain.general_video import is_general_video
+from orchestrator.domain.music_removal import music_for_render, music_inputs, music_reduce_db
 from orchestrator.domain.pass_clock import clock_for_render
 from orchestrator.domain.pass_results import pass_result_for_job, render_start, render_text
 from orchestrator.domain.pass_speed import speed_for_render
@@ -112,6 +113,7 @@ def inputs_from_task(task: ProcessTask, styles: NameStyles, job_row: sqlite3.Row
             crop_position=task.crop_position,
             no_audio=task.no_audio,
         ),
+        **music_inputs(task.music, task.music_reduce_db),
         pass_result_text=task.pass_result_text,
         pass_result_start_s=task.pass_result_start_s,
         pass_clock=task.pass_clock,
@@ -166,6 +168,7 @@ def inputs_from_report(
             crop_position=report.crop_position,
             no_audio=report.no_audio,
         ),
+        **music_inputs(report.music, report.music_reduce_db),
         pass_result_text=report.pass_result_text,
         pass_result_start_s=report.pass_result_start_s,
         pass_clock=(
@@ -227,6 +230,7 @@ def inputs_now(
             crop_position=job_row["crop_position"],
             no_audio=bool(job_row["no_audio"]),
         ),
+        **music_inputs(music_for_render(job_row), music_reduce_db(connection)),
         pass_result_text=render_text(pass_result),
         pass_result_start_s=render_start(pass_result),
         pass_clock=clock_for_render(connection, job_row),

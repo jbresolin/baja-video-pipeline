@@ -11,6 +11,7 @@ from orchestrator.domain.fleet_snapshot import FleetSnapshot, accepts_new_raws, 
 from orchestrator.domain.general_video import remember_promised_clip_path
 from orchestrator.domain.job_view import require_job_row
 from orchestrator.domain.leases import renew_lease, require_active_lease, sweep_expired_leases
+from orchestrator.domain.music_pack import store_report_and_pick_command
 from orchestrator.domain.render_features import store_render_features
 from orchestrator.domain.render_inputs import remember_claimed_inputs
 from orchestrator.domain.task_rules import evaluate_task
@@ -77,6 +78,10 @@ def process_heartbeat(
         )
         # What this worker's version can render (LIVESTACK-50); left out = none.
         store_render_features(connection, worker_row, request.render_features)
+        # Its optional music pack, and an admin's request for it (LIVESTACK-87).
+        music_pack_command = store_report_and_pick_command(
+            connection, worker_row, request.music_pack
+        )
         for measurement in request.measurements:
             workers_repo.insert_stat_sample(
                 connection,
@@ -115,6 +120,7 @@ def process_heartbeat(
         clips_to_withdraw=clips_to_withdraw,
         # Only to workers that sent their own role (see HeartbeatRequest.role).
         role=WorkerRole(refreshed_row["role"]) if request.role is not None else None,
+        music_pack_command=music_pack_command,
     )
 
 

@@ -8,6 +8,7 @@ from orchestrator.db.database import from_db_time, to_db_time
 from shared.models import (
     EnrollmentToken,
     MeasurementKind,
+    MusicPackStatus,
     Worker,
     WorkerCapabilities,
     WorkerRole,
@@ -122,6 +123,38 @@ def worker_from_row(connection: sqlite3.Connection, row: sqlite3.Row) -> Worker:
         last_heartbeat=from_db_time(row["last_heartbeat"]),
         revoked_at=from_db_time(row["revoked_at"]),
         shared_tailnet=bool(row["shared_tailnet"]),
+        music_pack=music_pack_status_from_row(row),
+    )
+
+
+def music_pack_status_from_row(row: sqlite3.Row) -> MusicPackStatus | None:
+    """The worker's last music pack report with the admin's waiting request (LIVESTACK-87).
+
+    None when the worker never reported one (a worker before 0.13.0).
+    """
+    if row["music_pack_json"] is None:
+        return None
+    report = json.loads(row["music_pack_json"])
+    command = json.loads(row["music_pack_command_json"] or "null")
+    return MusicPackStatus(
+        **{key: value for key, value in report.items() if key != "last_command_id"},
+        pending_action=None if command is None else command["action"],
+    )
+
+
+def save_music_pack_report(
+    connection: sqlite3.Connection, worker_id: str, report_json: str | None
+) -> None:
+    connection.execute(
+        "UPDATE workers SET music_pack_json = ? WHERE id = ?", (report_json, worker_id)
+    )
+
+
+def save_music_pack_command(
+    connection: sqlite3.Connection, worker_id: str, command_json: str | None
+) -> None:
+    connection.execute(
+        "UPDATE workers SET music_pack_command_json = ? WHERE id = ?", (command_json, worker_id)
     )
 
 

@@ -177,6 +177,10 @@ def test_the_workers_report_becomes_the_versions_inputs(harness, fleet):
         "general_title": None,
         "general_second_line": None,
         "no_lower_third": None,
+        # "Música" (LIVESTACK-87): this report says nothing about it, which
+        # reads as what such a worker renders: the music kept.
+        "music": "keep",
+        "music_reduce_db": None,
         "reported_by_worker": True,
     }
 

@@ -4104,6 +4104,90 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /admin/workers/{worker_id}/music-pack:
+    post:
+      tags:
+      - admin
+      summary: Ask a worker to install (or repair) or remove its optional music pack
+      description: 'Frota''s "Instalar remoção de música" and "Remover" (LIVESTACK-87). The
+
+        request is stored with a fresh id and repeated in the worker''s heartbeat
+
+        answers (`HeartbeatResponse.music_pack_command`) until its report names
+
+        that id (`MusicPackReport.last_command_id`); meanwhile
+
+        `Worker.music_pack.pending_action` shows it. A new request replaces one
+
+        still waiting. 409 `conflict`: a revoked worker, one that never reported
+
+        a music pack (before 0.13.0), or an install on a PC that reported
+
+        `unsupported` (no NVIDIA GPU with 4 GB). The pack downloads the Bandit v2
+
+        weights (CC BY-SA 4.0) from Zenodo onto that PC; the page shows the
+
+        attribution before asking. Audited as `music_pack_requested`.'
+      operationId: request_music_pack_action_admin_workers__worker_id__music_pack_post
+      security:
+      - sessionBearer: []
+      - adminBearer: []
+      parameters:
+      - name: worker_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Worker Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MusicPackActionRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Worker'
+        '400':
+          description: Malformed request (validation_error)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Missing or wrong credentials (unauthenticated)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Authenticated but not allowed (forbidden)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: No such job / worker / team / user / ... (not_found)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflicts with the current state (see error.code)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /admin/workers/{worker_id}/revoke:
     post:
       tags:
@@ -4799,6 +4883,12 @@ components:
           minimum: 1.0
           title: Result Wait Minutes
           default: 15
+        music_reduce_db:
+          type: number
+          maximum: -3.0
+          minimum: -40.0
+          title: Music Reduce Db
+          default: -18.0
       type: object
       required:
       - intake_mode
@@ -6470,6 +6560,10 @@ components:
             maxItems: 32
           - type: 'null'
           title: Render Features
+        music_pack:
+          anyOf:
+          - $ref: '#/components/schemas/MusicPackReport'
+          - type: 'null'
       additionalProperties: false
       type: object
       required:
@@ -6519,6 +6613,10 @@ components:
           - type: string
           - type: 'null'
           title: Role
+        music_pack_command:
+          anyOf:
+          - $ref: '#/components/schemas/MusicPackCommand'
+          - type: 'null'
       type: object
       required:
       - heartbeat_interval_s
@@ -6919,6 +7017,9 @@ components:
           type: boolean
           title: No Audio
           default: false
+        music:
+          $ref: '#/components/schemas/MusicChoice'
+          default: keep
         show_pass_result:
           anyOf:
           - type: boolean
@@ -7615,6 +7716,168 @@ components:
       - upload
       title: MeasurementKind
       description: What a worker timed, to feed the rolling stats (design §5).
+    MusicChoice:
+      type: string
+      enum:
+      - keep
+      - reduce
+      - remove
+      title: MusicChoice
+      description: 'What a clip does with background music (LIVESTACK-87, "Música" on the job page).
+
+
+        Never automatic: the reviewer chooses per video. Anything but KEEP
+
+        splits the clip''s sound into speech, music and effects on a worker
+
+        that has the optional music pack (RenderFeature.MUSIC_REMOVAL).'
+    MusicPackAction:
+      type: string
+      enum:
+      - install
+      - remove
+      title: MusicPackAction
+      description: What an admin asks a worker to do with its music pack, from Frota.
+    MusicPackActionRequest:
+      properties:
+        action:
+          $ref: '#/components/schemas/MusicPackAction'
+      additionalProperties: false
+      type: object
+      required:
+      - action
+      title: MusicPackActionRequest
+      description: 'POST /admin/workers/{id}/music-pack: install (or repair) or remove it.
+
+
+        Received by the orchestrator: unknown fields are refused.'
+    MusicPackCommand:
+      properties:
+        id:
+          type: string
+          title: Id
+        action:
+          anyOf:
+          - $ref: '#/components/schemas/MusicPackAction'
+          - type: string
+          title: Action
+      type: object
+      required:
+      - id
+      - action
+      title: MusicPackCommand
+      description: 'HeartbeatResponse.music_pack_command: an admin''s request from Frota.
+
+
+        Read by clients: unknown fields are ignored.'
+    MusicPackReport:
+      properties:
+        state:
+          $ref: '#/components/schemas/MusicPackState'
+        step:
+          anyOf:
+          - type: string
+            pattern: ^[a-z0-9_]{1,40}$
+          - type: 'null'
+          title: Step
+        percent:
+          anyOf:
+          - type: number
+            maximum: 100.0
+            minimum: 0.0
+          - type: 'null'
+          title: Percent
+        problem:
+          anyOf:
+          - type: string
+            maxLength: 500
+          - type: 'null'
+          title: Problem
+        gpu_name:
+          anyOf:
+          - type: string
+            maxLength: 120
+          - type: 'null'
+          title: Gpu Name
+        speed_x_realtime:
+          anyOf:
+          - type: number
+            maximum: 1000.0
+            exclusiveMinimum: 0.0
+          - type: 'null'
+          title: Speed X Realtime
+        last_command_id:
+          anyOf:
+          - type: string
+            maxLength: 64
+          - type: 'null'
+          title: Last Command Id
+      additionalProperties: false
+      type: object
+      required:
+      - state
+      title: MusicPackReport
+      description: 'HeartbeatRequest.music_pack: where this worker''s music pack is.
+
+
+        Received by the orchestrator: unknown fields are refused.'
+    MusicPackState:
+      type: string
+      enum:
+      - unsupported
+      - absent
+      - installing
+      - ready
+      - failed
+      - removing
+      title: MusicPackState
+      description: Where a worker's optional music pack is (LIVESTACK-87, worker.music_pack).
+    MusicPackStatus:
+      properties:
+        state:
+          anyOf:
+          - $ref: '#/components/schemas/MusicPackState'
+          - type: string
+          title: State
+        step:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Step
+        percent:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Percent
+        problem:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Problem
+        gpu_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Gpu Name
+        speed_x_realtime:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Speed X Realtime
+        pending_action:
+          anyOf:
+          - $ref: '#/components/schemas/MusicPackAction'
+          - type: string
+          - type: 'null'
+          title: Pending Action
+      type: object
+      required:
+      - state
+      title: MusicPackStatus
+      description: 'Worker.music_pack: the worker''s last report, for Frota.
+
+
+        Read by clients: unknown fields are ignored.'
     NameStyle:
       type: string
       enum:
@@ -8551,6 +8814,15 @@ components:
           type: boolean
           title: No Audio
           default: false
+        music:
+          $ref: '#/components/schemas/MusicChoice'
+          default: keep
+        music_reduce_db:
+          type: number
+          maximum: -3.0
+          minimum: -40.0
+          title: Music Reduce Db
+          default: -18.0
         pass_result_text:
           anyOf:
           - type: string
@@ -8758,6 +9030,7 @@ components:
       - general_title
       - general_second_line
       - no_lower_third
+      - music
       title: RenderInputField
       description: One input that changes a clip's picture, as listed in a comparison.
     RenderInputs:
@@ -8854,6 +9127,15 @@ components:
           - type: boolean
           - type: 'null'
           title: No Audio
+        music:
+          anyOf:
+          - $ref: '#/components/schemas/MusicChoice'
+          - type: 'null'
+        music_reduce_db:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Music Reduce Db
         pass_result_text:
           anyOf:
           - type: string
@@ -8992,6 +9274,17 @@ components:
           - type: boolean
           - type: 'null'
           title: No Audio
+        music:
+          anyOf:
+          - $ref: '#/components/schemas/MusicChoice'
+          - type: 'null'
+        music_reduce_db:
+          anyOf:
+          - type: number
+            maximum: -3.0
+            minimum: -40.0
+          - type: 'null'
+          title: Music Reduce Db
         pass_result_text:
           anyOf:
           - type: string
@@ -9438,6 +9731,10 @@ components:
           - type: boolean
           - type: 'null'
           title: No Audio
+        music:
+          anyOf:
+          - $ref: '#/components/schemas/MusicChoice'
+          - type: 'null'
         show_pass_result:
           anyOf:
           - type: boolean
@@ -10128,6 +10425,13 @@ components:
             minimum: 1.0
           - type: 'null'
           title: Result Wait Minutes
+        music_reduce_db:
+          anyOf:
+          - type: number
+            maximum: -3.0
+            minimum: -40.0
+          - type: 'null'
+          title: Music Reduce Db
       additionalProperties: false
       type: object
       title: UpdateSettingsRequest
@@ -10491,6 +10795,10 @@ components:
           type: boolean
           title: Shared Tailnet
           default: false
+        music_pack:
+          anyOf:
+          - $ref: '#/components/schemas/MusicPackStatus'
+          - type: 'null'
       type: object
       required:
       - id

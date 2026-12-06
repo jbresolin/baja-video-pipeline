@@ -27,6 +27,7 @@ import sqlite3
 from datetime import datetime
 
 from orchestrator.domain.fleet_snapshot import FleetSnapshot
+from orchestrator.domain.music_removal import NO_HOLDER_HAS_MUSIC_PACK, needs_music_pack
 from orchestrator.domain.pass_clock import clock_for_render
 from orchestrator.domain.pass_results import pass_result_for_job, render_start, render_text
 from orchestrator.domain.pass_speed import speed_for_render
@@ -78,6 +79,9 @@ NO_HOLDER_CAN_RENDER_RESULT_FROM_TIME = (
 # The features newer than LIVESTACK-50's, newest first, with the sentence
 # that says a worker is missing exactly that one (process_waiting_reason).
 NEWER_FEATURE_REASONS = [
+    # Not a version but an optional pack (LIVESTACK-87): first in the list,
+    # so a job whose only obstacle is the missing pack says exactly that.
+    (RenderFeature.MUSIC_REMOVAL, NO_HOLDER_HAS_MUSIC_PACK),
     (RenderFeature.RESULT_FROM_TIME, NO_HOLDER_CAN_RENDER_RESULT_FROM_TIME),
     (RenderFeature.GENERAL_VIDEO, NO_HOLDER_CAN_RENDER_GENERAL_VIDEO),
     (RenderFeature.SPEED, NO_HOLDER_CAN_RENDER_SPEED),
@@ -121,6 +125,9 @@ def required_render_features(
                  it here). A worker before 0.10.0 would ignore the start
                  and show the result on the whole clip. A result on the
                  whole clip needs nothing new.
+    music_removal: "Música" is "reduzir" or "remover" on a clip that has
+                 sound (LIVESTACK-87, domain/music_removal.py). Only a
+                 worker with the optional music pack declares it.
     """
     needed = []
     if needs_framing(job_row["display_width"], job_row["display_height"], job_row["rotation"]):
@@ -139,6 +146,8 @@ def required_render_features(
         needed.append(RenderFeature.GENERAL_VIDEO.value)
     if pass_result_text is not None and pass_result_start_s is not None:
         needed.append(RenderFeature.RESULT_FROM_TIME.value)
+    if needs_music_pack(job_row):
+        needed.append(RenderFeature.MUSIC_REMOVAL.value)
     return needed
 
 
@@ -182,7 +191,9 @@ def process_waiting_reason(connection: sqlite3.Connection, job_row, now: datetim
     for a general video, 0.9.0; NO_HOLDER_CAN_RENDER_SPEED for the top speed, 0.8.0;
     NO_HOLDER_CAN_RENDER_CLOCK_TOP_RIGHT for the new result and clock look,
     0.7.0; NO_HOLDER_CAN_RENDER_CLOCK for the clock, 0.6.0;
-    NO_HOLDER_CAN_RENDER_PASS_RESULT for the result pill, 0.5.0).
+    NO_HOLDER_CAN_RENDER_PASS_RESULT for the result pill, 0.5.0;
+    NO_HOLDER_HAS_MUSIC_PACK when all that is missing is a PC with the
+    optional music pack, LIVESTACK-87).
     """
     snapshot = FleetSnapshot.take(connection, now)
     available = [

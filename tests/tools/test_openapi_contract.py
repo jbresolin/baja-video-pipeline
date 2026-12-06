@@ -104,6 +104,8 @@ REQUIRED_ENDPOINTS = {
     # LIVESTACK-42: display name.
     ("patch", "/admin/workers/{worker_id}"),
     ("post", "/admin/workers/{worker_id}/make-master"),
+    # LIVESTACK-87: install or remove a worker's optional music pack.
+    ("post", "/admin/workers/{worker_id}/music-pack"),
     ("get", "/admin/settings"),
     ("patch", "/admin/settings"),
     ("get", "/admin/audit"),
