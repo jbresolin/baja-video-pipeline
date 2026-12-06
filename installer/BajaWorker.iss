@@ -176,6 +176,16 @@ begin
   RunHidden(ExpandConstant('{sys}\taskkill.exe'), '/F /IM {#TrayExe}');
 end;
 
+{ A worker the service no longer controls (one left running after a slow
+  stop, or started by hand) still holds BajaWorker.exe open, and the copy
+  then fails with "DeleteFile falhou; código 5". The service was asked to
+  stop gracefully first; whatever is still running is stuck, so end it and
+  its ffmpeg children (/T). }
+procedure StopLeftoverWorkers;
+begin
+  RunHidden(ExpandConstant('{sys}\taskkill.exe'), '/F /T /IM BajaWorker.exe');
+end;
+
 procedure InstallTailscale;
 var
   Msi: String;
@@ -253,6 +263,7 @@ function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   { Upgrade: the running service keeps BajaWorker.exe open; stop it first. }
   StopAndRemoveService;
+  StopLeftoverWorkers;
   StopTrayIcons;
   Result := '';
 end;
@@ -286,6 +297,7 @@ procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   if CurUninstallStep = usUninstall then begin
     StopAndRemoveService;
+    StopLeftoverWorkers;
     StopTrayIcons;
     DeleteFirewallRules;
     { tailscale logout, only if this PC is on the Baja tailnet (leave_tailnet.py). }

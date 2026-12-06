@@ -163,6 +163,28 @@ def test_tray_icons_are_closed_before_upgrade_and_uninstall():
     assert "StopTrayIcons" in code_procedure("CurUninstallStepChanged")
 
 
+def test_a_leftover_worker_is_ended_before_upgrade_and_uninstall():
+    # What this checks: after stopping the service, the installer also ends
+    # any BajaWorker.exe still running (with its ffmpeg children, /T).
+    # Why: on 2026-12-06 an upgrade to 0.13.1 stopped at "DeleteFile falhou;
+    # código 5" because a worker was still running and held the file open.
+    stop_leftovers = code_procedure("StopLeftoverWorkers")
+    assert "taskkill.exe'), '/F /T /IM BajaWorker.exe'" in stop_leftovers, (
+        "the leftover worker and its children must be ended by name"
+    )
+
+    upgrade = code_procedure("PrepareToInstall")
+    uninstall = code_procedure("CurUninstallStepChanged")
+
+    # The graceful service stop must come first: a forced end is only for
+    # whatever is still running after it.
+    for name, text in (("upgrade", upgrade), ("uninstall", uninstall)):
+        assert "StopLeftoverWorkers" in text, f"the {name} must end leftover workers"
+        assert text.index("StopAndRemoveService") < text.index("StopLeftoverWorkers"), (
+            f"the {name} must stop the service before forcing anything"
+        )
+
+
 def test_users_get_start_stop_rights_after_the_service_is_registered():
     steps = code_procedure("CurStepChanged")
     assert "'--grant-service-rights'" in steps
