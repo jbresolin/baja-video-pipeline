@@ -47,10 +47,18 @@ All of the above except TrueNAS are on a **Baja tailnet** (§8).
 received → proxy_ready → awaiting_review → ready → claimed (lease) → uploaded → delivered (box ACK) → done
                               │               │        │
                               └── discarded ◄─┘        └── failed ──► ready (retry) | discarded
+
+also → discarded, since §51: from claimed, uploaded, delivered and done.
+restore:  discarded → where it was discarded from;
+          → ready when that was claimed, uploaded, delivered or done.
 ```
 
-* `discarded`: a reviewer drops a junk or accidental video (from
-  `awaiting_review` or `ready`); held raws may be deleted by workers.
+* `discarded`: a reviewer drops a junk or accidental video, from
+  `awaiting_review`, `ready` or `failed`, and since §51 also after
+  processing (`claimed`, `uploaded`, `delivered`, `done`); held raws may
+  be deleted by workers after the grace period (§22). A clip that reached
+  the studio is withdrawn from it, and restoring such a job sends it to
+  `ready` to be rendered and delivered again (§51).
 * `failed`: a worker reports an unrecoverable error (corrupt file, ffmpeg
   exit) from `received`, `proxy_ready` or `claimed`; the job records
   `failed_from`, the reviewer sees the message and chooses retry (back to
@@ -2836,3 +2844,134 @@ feature.**
   the results page writes them; the form's picker lists the real ones.
   The form was drawn once in headless Chrome on a stand-in page (rows,
   add, remove), not on the real Settings page.
+
+## 51. Discard after processing, and the clip withdrawn from the studio (LIVESTACK-90, 2026-12-06)
+
+Section 49 is still left free for the open pull request #39.
+
+While reviewing, João found that a video already rendered and delivered
+was one that should have been discarded, and the job page had no way to
+do it: "Descartar" existed only before the render (brief "30 — Discard
+after processing"). His choice: the discard is allowed, with a notice
+that the clip was already delivered, and the clip is pulled from the
+studio PC too. Contract 2.20.0, migration 0024, render feature
+`withdraw_clip`. **It ships in installer 0.12.0 (PR #39 sets the number);
+only the studio PC needs the new worker for the withdrawal.**
+
+* **Discard from the processed states.** `discard` is accepted from
+  `claimed`, `uploaded`, `delivered` and `done` as well (the states
+  `reprocess` is accepted from; `shared.state_machine.DISCARDABLE_STATES`).
+  As for any discard: every lease is revoked, the outbox file is removed,
+  the raws stay for the grace period (§22), and the video no longer
+  counts for its car's passagens, so the number is free again.
+* **The acknowledgement.** "A clip of this video is, or may be, in the
+  studio" is the same as "the job has a clip version" (a version is
+  recorded when a clip reaches the outbox or the studio). `GET /jobs/{id}`
+  says so (`Job.clip_may_be_in_studio`), and a discard of such a job is
+  refused with 422 `validation_error` (`details.field` and the sentence
+  name the field) unless it carries `acknowledge_delivered_clip: true`, so
+  a script cannot do it by accident. A video only being rendered for the
+  first time has no version and needs nothing. The rule looks at the
+  versions, not at the state: a job back at `ready` or `claimed` after a
+  reprocess still has version 1 in the studio, so it needs the
+  acknowledgement too, and its version 1 is withdrawn.
+* **The notice.** The job page's "Descartar" asks through the browser's
+  own confirm box, which is drawn over the page, so nothing on the page
+  moves. For a delivered clip the question is the notice
+  (`script.confirm_discard_delivered`): the clip was already delivered; it
+  leaves the studio's list and folder; what playout already loaded or
+  aired cannot be undone. Only after it is confirmed does the script send
+  the acknowledgement (`js/review_form.js`, `discardQuestion`,
+  `discardBody`).
+* **Asking the studio.** The discard stamps the job
+  (`clip_withdrawal_requested_at`). From then on the answer to every
+  heartbeat of the studio lists it in `clips_to_withdraw`, next to
+  `deletable_job_ids`: the job, the relative paths its versions were
+  delivered under (the first name, each `-vN`, the studio's own name for
+  the current clip) and the SHA-256 of every version
+  (`orchestrator/domain/clip_withdrawal.py`). Only a studio that declared
+  the feature gets the field; for every other worker it is left out of
+  the answer, like `role`.
+* **The safety rule.** The studio deletes a file, and takes its line out
+  of `latest.m3u` and the index, **only when the file's SHA-256 is one of
+  the listed hashes**. The paths only say where to look. The same path
+  may by now hold another video's clip (the reviewer discards the wrong
+  video, then gives its passagem to the right one, delivered to the same
+  name): that file has other content and stays, with its playlist line.
+  The same holds for `-v2` names and for `geral/`. The studio also looks
+  at every `-vN` name beside a listed one, because a locked file makes it
+  store a clip under the next free name. The check and the deletion
+  happen under the lock that places clips
+  (`ClipPlacer.delete_if_content_is_one_of`), so a clip being placed at
+  that moment is never the one deleted. On its side the orchestrator
+  never lists a hash that is also a clip version of a job that is not
+  discarded (two jobs of the same raw, reviewed the same way, can render
+  the same bytes).
+* **A clip on air.** A matching file leaves the playlist at once. Its
+  deletion fails while a program holds it open (Windows); the studio then
+  confirms nothing, so the clip is listed again on the next beat and the
+  deletion is tried again. The studio keeps no list of its own. A file
+  that cannot even be read is treated as unknown content: kept, tried
+  again.
+* **The confirmation.** When nothing of the clip is left (deleted now,
+  deleted earlier, or never arrived) the studio calls `POST
+  /jobs/{id}/clip-withdrawn` with the names it deleted. The orchestrator
+  stamps `clip_withdrawn_at`, writes a `clip_withdrawn` event and stops
+  listing the job. `Job.studio_withdrawal` is `pending` or `withdrawn`,
+  and the job page says "Aguardando o estúdio retirar o clipe…" or "Clipe
+  retirado do estúdio … às 14:02".
+* **A studio that was not updated.** A worker before 0.12.0 does not
+  declare `withdraw_clip`, is sent nothing new, and keeps the clip. While
+  a withdrawal is pending and no studio declares the feature,
+  `studio_withdrawal.studio_needs_update` is true and the job page adds
+  "O PC do estúdio precisa ser atualizado para retirar o clipe". The
+  worker-feature mechanism (§29) was used rather than the version number:
+  it is what the orchestrator already stores on every beat. "No studio
+  declares it" rather than "one does not": a studio PC registered twice
+  leaves an old entry that never beats again.
+* **A clip that lands after the discard.** A worker may be pushing the
+  clip to the studio at the very moment of the discard. The studio's ACK
+  is refused as before (409, the job stays discarded), but the clip it
+  names is recorded as a version and the withdrawal is opened, or opened
+  again if the studio had already confirmed an earlier one
+  (`withdraw_clip_that_arrived_after_discard`), so that file is asked
+  back too.
+* **Restore.** "Restaurar" on a video discarded from `claimed`,
+  `uploaded`, `delivered` or `done` sends it to `ready`
+  (`shared.state_machine.restore_target_for`): its outbox file is gone
+  and the studio copy was withdrawn, so it is rendered and delivered
+  again with the same review data, as the next clip version. The
+  withdrawal is dropped (both columns cleared); a clip the studio had not
+  withdrawn yet is replaced by the new delivery, as after a reprocess.
+  The raw rule is unchanged (409 `raw_unavailable`). Restore from the
+  earlier states is unchanged, except that a job restored to `ready` now
+  says at once when no holder can render it (`waiting_reason`).
+* **Left alone**: the playout program (a clip it already loaded keeps
+  playing; nothing tells OBS to unload it), and the master's archive
+  copies: the archive is not playout. The master stops being offered the
+  unarchived versions of a discarded job, as before.
+* **Rollout**: update the VPS first (orchestrator and review UI
+  together; migration 0024 runs at start and asks for nothing: old jobs
+  have both columns empty). Discards after processing work from then on.
+  Clips are withdrawn once the studio PC runs 0.12.0; until then the job
+  page says the studio needs the update, and a discard made meanwhile is
+  withdrawn on the studio's first heartbeat after it.
+* **Decisions taken** (the brief flags them for João): discard exists
+  from all four processed states, as the brief says, not only from
+  `delivered`/`done`; the notice's wording is in
+  `review_ui/catalog/discard_after_processing.py`. One more, taken
+  because the alternative leaves a hole: the acknowledgement and the
+  withdrawal follow the clip versions, so they also apply to a discard
+  from `ready` or `failed` of a job reprocessed after a delivery, which
+  until now was accepted silently and left the clip in the studio.
+* **Not checked**: a real Windows studio PC with a clip held open by OBS
+  or VLC. The locked-file behaviour is tested with a stand-in that
+  refuses to delete "open" files, as the placement tests do (§24); on
+  Linux an open file can be deleted. In particular it is assumed that a
+  file open for playing can still be **read** to check its hash (players
+  open with shared reading); if one cannot, it is kept and tried again,
+  never deleted blind. The notice was not seen in a real browser: the
+  script's two functions run in Node and the page's marker is checked in
+  the HTML. A fleet with more than one live studio PC is not handled
+  apart: the first confirmation closes the withdrawal (the pipeline
+  expects one studio, §7).
