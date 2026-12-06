@@ -24,6 +24,22 @@ A `verdict` result (LIVESTACK-73) starts with the run's word as
 configured and its count instead of the time ("Passou · 1 cone"; read by
 pass_verdict.py), then the `extra` columns as above. It has no unit,
 penalties or corrected value (the configuration refuses them).
+
+Whichever column has a value (LIVESTACK-89, design §50): a number result
+may list alternatives under `or` (Tração: "Tempo", or else "Distância").
+The main column is read first, then each alternative in order, and the
+first that has a value for the run makes the whole line, with its own
+unit, decimals, penalties, corrected column and extras:
+
+    car 2, passagem 2 of Tração (it finished)    → "23,03 s"   (column "Tempo")
+    car 2, passagem 1 (it stopped on the way)    → "15,81 m"   (column "Distância")
+
+"Has no value" is exactly "no result yet" (an empty slot, a dash,
+spoilers) or a passagem past the column's list. Anything else stops the
+search and is reported as it is: a value that is there but is not a
+number, a column the table does not have, a car not in the table. A
+judge's typo must be seen, not papered over by another column. When no
+column has a value the answer is the main column's, as without `or`.
 """
 
 import logging
@@ -34,6 +50,8 @@ from orchestrator.domain.pass_results_config import (
     ExtraSpec,
     PenaltyNames,
     ProvaPassConfig,
+    ResultAlternative,
+    ResultSpec,
     VerdictSpec,
 )
 from orchestrator.domain.pass_verdict import read_verdict
@@ -71,6 +89,9 @@ class PassText:
     detail: str | None = None
     # Icon classes the configuration has no names for (shown by class name).
     unknown_penalties: tuple[str, ...] = ()
+    # The column the line's value came from: the result's own, or the
+    # alternative's that had one (LIVESTACK-89). None without a line.
+    column: str | None = None
 
 
 def format_number(value: Decimal, decimals: int) -> str:
@@ -120,23 +141,82 @@ def build_pass_text(
     spec = config.result
     if spec is None:
         return PassText(problem=PassResultProblem.NOT_CONFIGURED, detail="no 'result' block")
+    if spec.verdict is not None:
+        return _verdict_line(table, config, spec, car_number, passagem)
+    # The main column first, then each alternative in the order written
+    # (LIVESTACK-89); without `or` this is the main column alone, as before.
+    main_outcome: PassText | None = None
+    for reading in columns_to_read(spec):
+        outcome = _number_line(table, config, reading, penalty_names, car_number, passagem)
+        if not _column_has_no_value(outcome):
+            # A line, or a problem that another column must not hide.
+            return outcome
+        if main_outcome is None:
+            main_outcome = outcome
+    # No column has a value for the run: what the main column says, as without `or`.
+    return main_outcome
+
+
+def columns_to_read(spec: ResultSpec) -> list[ResultAlternative]:
+    """A number result's columns in the order they are tried: its own, then its `or` list.
+
+    The main block is written as an alternative so that one function
+    builds the line for whichever column has the value.
+    """
+    main = ResultAlternative(
+        column=spec.column,
+        unit=spec.unit,
+        decimals=spec.decimals,
+        penalties=spec.penalties,
+        corrected_column=spec.corrected_column,
+        extra=spec.extra,
+    )
+    return [main, *spec.alternatives]
+
+
+def _column_has_no_value(outcome: PassText) -> bool:
+    """True when a column simply has nothing for the run, so the next one is tried.
+
+    An empty slot, a dash, spoilers (`no_result_yet`) or a passagem past
+    the column's list (`no_such_run`). Every other problem is a real one.
+    """
+    return outcome.problem in (PassResultProblem.NO_RESULT_YET, PassResultProblem.NO_SUCH_RUN)
+
+
+def _verdict_line(
+    table: ResultsTable, config: ProvaPassConfig, spec: ResultSpec, car_number: int, passagem: int
+) -> PassText:
+    """A verdict result's whole line, "Passou · 1 cone · 2 tentativas" (LIVESTACK-73)."""
     lookup = find_run(table, config.runs, spec.column, car_number, passagem)
     if lookup.cell is None:
         return PassText(problem=lookup.problem, detail=lookup.detail)
-    if spec.verdict is not None:
-        start = _verdict_start(lookup.cell.raw, spec.verdict)
-        if start.text is None:
-            return start
-        text = start.text + _extras_text(table, config, car_number, passagem)
-        return PassText(text=_shortened(text))
+    start = _verdict_start(lookup.cell.raw, spec.verdict)
+    if start.text is None:
+        return start
+    text = start.text + _extras_text(table, config, spec.extra, car_number, passagem)
+    return PassText(text=_shortened(text), column=spec.column)
+
+
+def _number_line(
+    table: ResultsTable,
+    config: ProvaPassConfig,
+    reading: ResultAlternative,
+    penalty_names: dict[str, PenaltyNames],
+    car_number: int,
+    passagem: int,
+) -> PassText:
+    """The whole line from one column, "66 s · 4 cones → 86 s", or why that column has none."""
+    lookup = find_run(table, config.runs, reading.column, car_number, passagem)
+    if lookup.cell is None:
+        return PassText(problem=lookup.problem, detail=lookup.detail)
     time = run_number(lookup.cell.raw)
     if time.value is None:
         return PassText(problem=time.problem, detail=time.detail)
-    shown_time = format_number(time.value, spec.decimals)
-    text = with_unit(shown_time, spec.unit)
+    shown_time = format_number(time.value, reading.decimals)
+    text = with_unit(shown_time, reading.unit)
 
     unknown: list[str] = []
-    if spec.penalties:
+    if reading.penalties:
         words = []
         for kind, count in penalties_in(lookup.cell.display):
             names = penalty_names.get(kind)
@@ -149,15 +229,15 @@ def build_pass_text(
         if words:
             text += PART_SEPARATOR + PENALTY_SEPARATOR.join(words)
 
-    if spec.corrected_column:
-        corrected = run_value(table, config, spec.corrected_column, car_number, passagem)
+    if reading.corrected_column:
+        corrected = run_value(table, config, reading.corrected_column, car_number, passagem)
         # No corrected value yet: the time alone is still the official time.
         if corrected.value is not None:
-            shown_corrected = format_number(corrected.value, spec.decimals)
+            shown_corrected = format_number(corrected.value, reading.decimals)
             if shown_corrected != shown_time:
-                text += CORRECTED_ARROW + with_unit(shown_corrected, spec.unit)
-    text += _extras_text(table, config, car_number, passagem)
-    return PassText(text=_shortened(text), unknown_penalties=tuple(unknown))
+                text += CORRECTED_ARROW + with_unit(shown_corrected, reading.unit)
+    text += _extras_text(table, config, reading.extra, car_number, passagem)
+    return PassText(text=_shortened(text), unknown_penalties=tuple(unknown), column=reading.column)
 
 
 def _verdict_start(raw, verdict: VerdictSpec) -> PassText:
@@ -171,11 +251,15 @@ def _verdict_start(raw, verdict: VerdictSpec) -> PassText:
 
 
 def _extras_text(
-    table: ResultsTable, config: ProvaPassConfig, car_number: int, passagem: int
+    table: ResultsTable,
+    config: ProvaPassConfig,
+    extras: tuple[ExtraSpec, ...],
+    car_number: int,
+    passagem: int,
 ) -> str:
-    """ "· <value> <unit>" for each `extra` column with a value for the run; "" for none."""
+    """ "· <value> <unit>" for each of `extras` with a value for the run; "" for none."""
     text = ""
-    for extra in config.result.extra:
+    for extra in extras:
         value = run_value(table, config, extra.column, car_number, passagem)
         if value.value is not None:
             text += PART_SEPARATOR + extra_text(value.value, extra)

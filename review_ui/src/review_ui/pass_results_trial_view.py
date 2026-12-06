@@ -3,7 +3,9 @@
 The admin picks a prova, a car and a passagem; the orchestrator fetches the
 tables and answers the line a render would burn in (or why none), when
 it appears (LIVESTACK-75), the clock's stop (LIVESTACK-48), the top speed
-under it (LIVESTACK-67), and the car's row as the API sent it. This module
+under it (LIVESTACK-67), and the car's row as the API sent it. For a
+result with alternatives (LIVESTACK-89) the line is shown with the column
+its value came from, "Tempo: 23,03 s". This module
 turns that answer into what the block shows. Moved out of
 pass_results_settings_view.py when the speed made that file too long.
 Plain functions over the API models, tested without a server. Text from
@@ -38,6 +40,8 @@ class TrialOutcome:
 
     title: str
     # The line, or why there is none (+ the orchestrator's English details).
+    # For a result with alternatives (LIVESTACK-89) the line follows the
+    # column it came from: "Tempo: 23,03 s", "Distância: 15,81 m".
     text: str | None
     problem: str | None
     detail: str | None
@@ -86,7 +90,7 @@ def trial_outcome(
             car=request.car_number,
             passagem=request.passagem,
         ),
-        text=answer.text,
+        text=trial_line(answer),
         problem=None if answer.text or clock_only else problem_sentence(answer.problem),
         detail=None if answer.text else answer.problem_detail,
         fetched=fetched,
@@ -106,6 +110,17 @@ def trial_outcome(
         ],
         unsaved=unsaved,
     )
+
+
+def trial_line(answer: PassResultTestResponse) -> str | None:
+    """The line as "Testar" shows it: with its column in front when it could be another one.
+
+    `result_column` is only sent for a result with alternatives
+    (LIVESTACK-89); the clip itself never shows the column's name.
+    """
+    if answer.text is None or answer.result_column is None:
+        return answer.text
+    return text("pass_results.test.text_from_column", column=answer.result_column, text=answer.text)
 
 
 def trial_result_timing(answer: PassResultTestResponse) -> str | None:

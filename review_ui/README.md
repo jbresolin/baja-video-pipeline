@@ -248,6 +248,18 @@ preview, `_requests.js` calls `routes_admin_pass_results_api.py`
 whose words are in `pass_results_configurator_view.py` and
 `catalog/results_configurator.py`.
 
+**"Se estiver vazio, usar:"** (LIVESTACK-89, design §50). A number result
+has rows of other columns to read, in order, when its own has no value
+for the run (the configuration's `result.or`; Tração: the time or, when
+the car stopped, the distance): column from the table's real columns,
+unit, decimals, add and remove (`static/js/results_config_alternative_fields.js`).
+At most 3; "add" is off in a prova with a clock, where the hint says why.
+An alternative's `penalties`, `corrected_column` and `extra` are kept and
+listed under "Só no JSON". "Testar" and the preview's sentence name the
+column the value came from ("Tempo: 23,03 s"); the preview's pill and the
+job page show the line as the clip will. Words in
+`catalog/result_alternatives.py`.
+
 **Welcome message** (LIVESTACK-44). Configurações has the text the bot
 sends to new contacts, its placeholders (`{nome}`, `{prova}`) and a preview
 filled with example values (refreshed while typing by `js/welcome.js`,

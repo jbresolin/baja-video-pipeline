@@ -23,9 +23,12 @@ export const KNOWN_KEYS = {
   prova: ["resultado", "runs", "show_by_default", "result", "clock", "speed"],
   result: [
     "column", "unit", "decimals", "penalties", "corrected_column", "extra",
-    "verdict", "count", "seconds_before_end", "from_mark",
+    "verdict", "count", "seconds_before_end", "from_mark", "or",
   ],
   extra: ["column", "unit", "decimals"],
+  // An alternative of `or` (LIVESTACK-89): its other valid keys
+  // (penalties, corrected_column, extra) are kept but only the JSON shows them.
+  alternative: ["column", "unit", "decimals"],
   clock: ["column", "decimals", "unit"],
   speed: ["resultado", "column", "unit", "decimals", "seconds_before_end"],
   names: ["one", "other"],
@@ -224,6 +227,11 @@ export function provaKeysOnlyInJson(entry) {
     result.extra.forEach((item, index) => {
       found.push(...unknownIn(item, KNOWN_KEYS.extra, `result.extra[${index}]`));
       found.push(...namesBlockUnknown(item?.unit, `result.extra[${index}].unit`));
+    });
+  }
+  if (isObject(result) && Array.isArray(result.or)) {
+    result.or.forEach((item, index) => {
+      found.push(...unknownIn(item, KNOWN_KEYS.alternative, `result.or[${index}]`));
     });
   }
   found.push(...unknownIn(entry.clock, KNOWN_KEYS.clock, "clock"));

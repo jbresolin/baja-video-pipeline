@@ -218,3 +218,8 @@ class PassResultTestResponse(ReadByClients):
     # Both at their defaults: the whole clip.
     result_seconds_before_end: SecondsBeforeEnd | None = None
     result_from_mark: bool = False
+    # LIVESTACK-89: for a prova whose result has alternatives (`result.or`),
+    # the column the `text` came from, so "Testar" says "Tempo: 23,03 s" or
+    # "Distância: 15,81 m". None without a text, and for a prova without
+    # alternatives (there is only one column it could be).
+    result_column: str | None = None

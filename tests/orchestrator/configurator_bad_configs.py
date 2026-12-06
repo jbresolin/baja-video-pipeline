@@ -19,6 +19,7 @@ from tests.orchestrator.configurator_data import (
     EXAMPLE_32_NATIONAL,
     EXAMPLE_40_AVF,
     EXAMPLE_43_VERDICT,
+    EXAMPLE_50_TRACAO,
     as_text,
 )
 
@@ -63,6 +64,13 @@ def _suspensao(change) -> str:
     """The §43 Suspensão 1 example after `change(prova)`."""
     config = copy.deepcopy(EXAMPLE_43_VERDICT)
     change(config["provas"]["ST1"])
+    return as_text(config)
+
+
+def _tracao(change) -> str:
+    """The §50 Tração example after `change(prova)`."""
+    config = copy.deepcopy(EXAMPLE_50_TRACAO)
+    change(config["provas"]["TRA"])
     return as_text(config)
 
 
@@ -183,6 +191,30 @@ BAD_CONFIGS = [
         "provas.MAN.result.from_mark", "not_with_clock",
         "with a clock the result appears when it stops",
     ),
+    BadConfig(
+        "an empty list of alternatives", _tracao(lambda p: p["result"].update({"or": []})),
+        "provas.TRA.result.or", "no_alternatives",
+        "an `or` that names no column: the key should be left out instead",
+    ),
+    BadConfig(
+        "an alternative repeating the main column",
+        _tracao(lambda p: p["result"].update({"or": [{"column": "Tempo"}]})),
+        "provas.TRA.result.or[0].column", "same_column",
+        "it is only tried when that very column is empty, so it could never be shown",
+    ),
+    BadConfig(
+        "a verdict in an alternative",
+        _tracao(lambda p: p["result"].update(
+            {"or": [{"column": "Distância", "verdict": {"SIM": "Passou"}}]})),
+        "provas.TRA.result.or[0].verdict", "alternative_with_verdict",
+        "an alternative is always a number",
+    ),
+    BadConfig(
+        "alternatives next to a clock",
+        _tracao(lambda p: _set(p, clock={"column": "Tempo", "decimals": 2})),
+        "provas.TRA.result.or", "alternatives_not_with_clock",
+        "the clock stops on one column's time",
+    ),
 ]  # fmt: skip
 
 # Every problem code the check has, so a test can say none is missing above.
@@ -191,4 +223,5 @@ EVERY_PROBLEM_CODE = {
     "out_of_range", "too_many", "not_one_of", "bad_id", "bad_name", "nothing_to_show",
     "speed_needs_clock", "more_than_and_at_most", "not_with_verdict", "count_needs_verdict",
     "empty_verdict", "same_verdict_word", "not_both", "not_with_clock",
+    "no_alternatives", "same_column", "alternative_with_verdict", "alternatives_not_with_clock",
 }  # fmt: skip
