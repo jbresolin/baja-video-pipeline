@@ -40,10 +40,14 @@
 </div>
 <p id="presence-note" class="note info" aria-live="polite" hidden></p>
 
-{# data-frame-rate: the proxy's fps (30 when unknown); ←/→ and -/= step by one frame of it. #}
+{# data-frame-rate: the proxy's fps (30 when unknown); ←/→ and -/= step by one frame of it.
+   data-clip-may-be-in-studio: a clip of this video was delivered (or is on its
+   way), so "Descartar" asks with the notice about the studio and sends the
+   acknowledgement (LIVESTACK-90, js/review_form.js). #}
 <div class="job-layout" id="job" data-job-id="{{ job.id }}" data-version="{{ job.version }}"
      data-duration="{{ job.duration_s if job.duration_s is not none else '' }}"
-     data-frame-rate="{{ frame_rate }}">
+     data-frame-rate="{{ frame_rate }}"
+     data-clip-may-be-in-studio="{{ 'true' if job.clip_may_be_in_studio else 'false' }}">
   <section class="player-pane" aria-label="{{ t('job.player') }}">
     {# What goes fullscreen (LIVESTACK-76, js/player_fullscreen.js): the picture,
        the overlay preview and the page's control bar together, never the
@@ -250,7 +254,8 @@
         <p class="hint">{{ t("job.no_actions") }}</p>
         {% endfor %}
         {# "Baixar clipe" (LIVESTACK-52): any clip, wherever it is; js/clip_review.js. #}
-        {% if job.clip %}
+        {# Not for a discarded video: its clip is being taken back, not handed out. #}
+        {% if job.clip and job.state != "discarded" %}
         <button type="button" class="action subtle" data-clip-download="{{ job.id }}" title="{{ t('clip_download.button.title') }}">{{ t("clip_download.button") }}</button>
         <span class="hint" data-clip-download-status aria-live="polite"></span>
         {% endif %}

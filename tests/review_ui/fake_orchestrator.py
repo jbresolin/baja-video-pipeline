@@ -200,10 +200,26 @@ class FakeOrchestrator:
                 current=job.state.value,
                 requested=update.action.value,
             )
+        wants_discard = update.action == ReviewAction.DISCARD
+        if wants_discard and job.clip_may_be_in_studio and not update.acknowledge_delivered_clip:
+            # Like the orchestrator (LIVESTACK-90): a delivered clip is only
+            # discarded with the explicit acknowledgement.
+            return _error(
+                422,
+                "validation_error",
+                "send acknowledge_delivered_clip: true to discard a delivered clip",
+                field="acknowledge_delivered_clip",
+            )
         # Fields left out (None) keep their current value.
         changes = update.model_dump(
             exclude_none=True,
-            exclude={"expected_version", "action", "clear_largada", "clear_speed_mark"},
+            exclude={
+                "expected_version",
+                "action",
+                "clear_largada",
+                "clear_speed_mark",
+                "acknowledge_delivered_clip",
+            },
         )
         if update.clear_largada:
             # Like the orchestrator (LIVESTACK-48): the flag removes the mark.

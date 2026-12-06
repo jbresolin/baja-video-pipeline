@@ -124,6 +124,23 @@ function carVideoFields(form, action) {
   return body;
 }
 
+// "Descartar" (LIVESTACK-90). `clipMayBeInStudio`: a clip of this video was
+// delivered or is on its way (the page's data-clip-may-be-in-studio).
+// The question the reviewer must confirm: the usual one, or the notice
+// that the clip leaves the studio and that what already aired stays aired.
+export function discardQuestion(clipMayBeInStudio) {
+  return t(clipMayBeInStudio ? "script.confirm_discard_delivered" : "script.confirm_discard");
+}
+
+// What a confirmed discard sends. No fields: a half-typed one must not make
+// it fail. The acknowledgement goes only after the notice above was
+// confirmed; without it the orchestrator refuses to discard a delivered clip.
+export function discardBody(version, clipMayBeInStudio) {
+  const body = { expected_version: version, action: "discard" };
+  if (clipMayBeInStudio) body.acknowledge_delivered_clip = true;
+  return body;
+}
+
 // `confirmForward()` is asked before "Pronto" and "Salvar e reprocessar";
 // false stops the action (js/passagem_help.js: the reviewer saw a warning).
 export function setupReviewForm({ form, jobElement, confirmForward = () => true }) {
@@ -160,11 +177,14 @@ export function setupReviewForm({ form, jobElement, confirmForward = () => true 
     // form.inert: someone else is on the video and this reviewer has not
     // chosen "Revisar mesmo assim" yet (js/presence.js); Ctrl+S waits too.
     if (busy || form.inert || !form.querySelector(`[data-action="${action}"]`)) return;
-    if (action === "discard" && !window.confirm(t("script.confirm_discard"))) return;
+    const clipMayBeInStudio = jobElement.dataset.clipMayBeInStudio === "true";
+    if (action === "discard" && !window.confirm(discardQuestion(clipMayBeInStudio))) return;
     if (RENDERING_ACTIONS.includes(action) && !confirmForward()) return;
     // Discard and restore need no fields; sending none keeps them from failing on a half-typed one.
-    const withoutFields = action === "discard" || action === "restore";
-    const body = withoutFields ? { expected_version: version, action } : collect(action);
+    let body;
+    if (action === "discard") body = discardBody(version, clipMayBeInStudio);
+    else if (action === "restore") body = { expected_version: version, action };
+    else body = collect(action);
     setBusy(true);
     const result = await sendJson(`/review/api/jobs/${encodeURIComponent(jobId)}/review`, "PATCH", body);
     setBusy(false);

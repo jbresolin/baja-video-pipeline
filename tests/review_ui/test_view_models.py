@@ -45,8 +45,9 @@ from tests.review_ui.sample_events import make_events
     [
         (JobState.AWAITING_REVIEW, ["save", "ready", "discard"]),
         (JobState.READY, ["save", "discard"]),
-        (JobState.CLAIMED, ["save", "reprocess"]),
-        (JobState.DONE, ["save", "reprocess"]),
+        # After processing started, discard is offered too (LIVESTACK-90).
+        (JobState.CLAIMED, ["save", "reprocess", "discard"]),
+        (JobState.DONE, ["save", "reprocess", "discard"]),
         (JobState.FAILED, ["save", "retry", "discard"]),
         (JobState.RECEIVED, ["save"]),
         (JobState.DISCARDED, ["restore"]),

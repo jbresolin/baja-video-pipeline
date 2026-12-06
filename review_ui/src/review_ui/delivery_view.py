@@ -5,13 +5,17 @@ pulls it; the worker that rendered it keeps a copy, and the master
 archives every version. Nothing in the UI said so, so reviewers could not
 tell whether a clip "went anywhere". These sentences (catalog keys
 "delivery.*") appear in the job page's status strip and the clips page.
+
+A video discarded after its delivery (LIVESTACK-90) has its clip taken
+back out of the studio: for such a job the sentences say how far that got
+instead (catalog keys "withdrawal.*").
 """
 
 from dataclasses import dataclass
 from datetime import datetime
 
 from review_ui.catalog import text
-from shared.models import DeliveryRoute, Job, JobSummary
+from shared.models import DeliveryRoute, Job, JobState, JobSummary, StudioWithdrawalState
 
 IN_OUTBOX_STUDIO_OFFLINE = text("delivery.in_outbox_studio_offline")
 OUTBOX_COPY_UNTIL_ARCHIVED = text("delivery.outbox_copy_until_archived")
@@ -28,7 +32,12 @@ class DeliveryNote:
 
 
 def delivery_notes(job: Job) -> list[DeliveryNote]:
-    """Sentences about the current clip; empty while there is none."""
+    """Sentences about the current clip; empty while there is none.
+
+    For a discarded job: whether its clip left the studio (withdrawal_notes).
+    """
+    if job.state == JobState.DISCARDED:
+        return withdrawal_notes(job)
     clip = job.clip
     if clip is None:
         return []
@@ -48,6 +57,24 @@ def delivery_notes(job: Job) -> list[DeliveryNote]:
         if clip.in_outbox:
             notes.append(DeliveryNote("info", OUTBOX_COPY_UNTIL_ARCHIVED))
     notes.extend(archive_notes(job))
+    return notes
+
+
+def withdrawal_notes(job: Job) -> list[DeliveryNote]:
+    """Has the studio taken the discarded video's clip out of its list and folder?
+
+    Empty when there was nothing to take back (Job.studio_withdrawal is None).
+    """
+    withdrawal = job.studio_withdrawal
+    if withdrawal is None:
+        return []
+    if withdrawal.state == StudioWithdrawalState.WITHDRAWN:
+        return [
+            DeliveryNote("success", text("withdrawal.withdrawn_at"), at=withdrawal.withdrawn_at)
+        ]
+    notes = [DeliveryNote("warning", text("withdrawal.pending"))]
+    if withdrawal.studio_needs_update:
+        notes.append(DeliveryNote("warning", text("withdrawal.studio_needs_update")))
     return notes
 
 

@@ -66,10 +66,13 @@ def test_only_actions_allowed_in_the_state_are_offered(ui):
     assert 'data-action="discard"' in failed
     assert 'data-action="ready"' not in failed
 
-    # Done: only reprocess (plus save); a delivered clip cannot be discarded.
+    # Done: reprocess (plus save), and since LIVESTACK-90 discard too: a
+    # delivered video can turn out to be one that should not have gone out
+    # (test_discard_after_processing_page.py).
     done = ui.get("/review/jobs/job-done-1").text
     assert 'data-action="reprocess"' in done
-    assert 'data-action="discard"' not in done
+    assert 'data-action="discard"' in done
+    assert 'data-action="retry"' not in done
 
 
 def test_status_strip_explains_a_failure_with_the_worker_name(ui):

@@ -19,7 +19,7 @@ from pydantic import ValidationError
 
 from review_ui.catalog import text
 from review_ui.errors import UiRequestError
-from review_ui.job_view import describe_waiting_reason, save_message
+from review_ui.job_view import describe_waiting_reason, discard_message, save_message
 from review_ui.pass_clock_view import (
     overlay_preview_data,
     overlay_preview_pass_data,
@@ -69,6 +69,8 @@ async def update_review(request: Request, job_id: str) -> JSONResponse:
     message = SUCCESS_MESSAGES[update.action]
     if update.action == ReviewAction.SAVE:
         message = save_message(job)
+    if update.action == ReviewAction.DISCARD:
+        message = discard_message(job)
     return JSONResponse(
         {
             "job": job.model_dump(mode="json"),
