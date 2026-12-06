@@ -15,6 +15,7 @@ from dataclasses import dataclass
 
 from review_ui.catalog import text
 from review_ui.formatting import format_duration, format_timecode
+from review_ui.music_removal_view import music_change_sentence
 from shared.models import (
     ClipInputsComparison,
     Framing,
@@ -234,6 +235,8 @@ def difference_sentence(field: RenderInputField, clip: RenderInputs, now: Render
         return text("outdated.framing", clip=_framing_text(clip), now=_framing_text(now))
     if field == RenderInputField.AUDIO:
         return text("outdated.audio.dropped_now" if now.no_audio else "outdated.audio.kept_now")
+    if field == RenderInputField.MUSIC:
+        return music_change_sentence(clip, now)
     if field == RenderInputField.PASS_RESULT:
         return _pass_result_sentence(clip.pass_result_text, now.pass_result_text)
     if field == RenderInputField.RESULT_START:

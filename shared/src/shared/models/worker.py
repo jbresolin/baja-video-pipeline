@@ -6,6 +6,7 @@ from pydantic import Field
 
 from shared.models.common import ByteCount, ReadByClients, RenderFeatureName
 from shared.models.enums import WorkerRole
+from shared.models.music_pack import MusicPackStatus
 
 
 class WorkerCapabilities(ReadByClients):
@@ -80,6 +81,9 @@ class Worker(ReadByClients):
     # heartbeat said so, LIVESTACK-41 item 4). Peers and the studio cannot
     # reach it: never a second holder, a peer source or a direct pusher.
     shared_tailnet: bool = False
+    # The optional music pack as the worker last reported it (LIVESTACK-87).
+    # None = never reported: a worker before 0.13.0, which cannot have one.
+    music_pack: MusicPackStatus | None = None
 
 
 class EnrollmentToken(ReadByClients):

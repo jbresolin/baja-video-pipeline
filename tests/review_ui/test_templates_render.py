@@ -19,6 +19,7 @@ from review_ui.job_view import (
     intake_text,
 )
 from review_ui.media_info_view import media_panel
+from review_ui.music_removal_view import listen_switch, music_box, music_wait_note
 from review_ui.pass_clock_view import overlay_preview_data, pass_clock_box
 from review_ui.pass_result_view import pass_result_box
 from review_ui.passagem_help_view import passagem_help
@@ -73,6 +74,10 @@ def job_context(job) -> dict:
         "media": media_panel(job),
         # "Imagem e som" (LIVESTACK-50), as routes_job.job_page adds it.
         "render_box": render_options_box(job),
+        # "Música de fundo" and "Ouvir: resultado / original" (LIVESTACK-87).
+        "music_box": music_box(job),
+        "listen": listen_switch(job),
+        "music_wait": music_wait_note(job),
         # "Mostrar resultado da passagem" (LIVESTACK-47); None for most sample jobs.
         "pass_box": pass_result_box(job.pass_result, T0),
         # "Cronômetro" and the overlay preview (LIVESTACK-48), as job_page adds them.

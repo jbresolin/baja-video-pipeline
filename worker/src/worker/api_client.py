@@ -149,10 +149,12 @@ class OrchestratorClient:
     def heartbeat(self, request: HeartbeatRequest) -> HeartbeatResponse:
         path = f"/workers/{self.worker_id}/heartbeat"
         body = request.model_dump(mode="json")
-        if body["render_features"] is None:
-            # Left out, not null: an orchestrator older than contract 2.6.0
-            # refuses the key itself, whatever its value (worker/heartbeat.py).
-            del body["render_features"]
+        # Left out, not null: an orchestrator older than contract 2.6.0
+        # refuses the `render_features` key itself, whatever its value, and
+        # one older than 2.22.0 does the same to `music_pack` (worker/heartbeat.py).
+        for key_older_orchestrators_refuse in ("render_features", "music_pack"):
+            if body[key_older_orchestrators_refuse] is None:
+                del body[key_older_orchestrators_refuse]
         response = self._send("POST", path, json=body)
         return read_answer(HeartbeatResponse, response, "heartbeat")
 

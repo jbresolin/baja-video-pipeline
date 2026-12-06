@@ -18,6 +18,7 @@ from review_ui.admin_view import (
 from review_ui.catalog import text
 from review_ui.clips_and_fleet_view import active_workers
 from review_ui.forms import read_form
+from review_ui.music_removal_view import install_screen_credits, music_pack_line
 from review_ui.orchestrator_client import OrchestratorError, OrchestratorUnavailableError
 from review_ui.pass_results_configurator_view import configurator_page_data
 from review_ui.pass_results_settings_view import PassResultsForm, pass_results_block
@@ -28,6 +29,7 @@ from shared.models import (
     AdminArea,
     CreateEnrollmentTokenRequest,
     EnrollmentTokenStatus,
+    MusicPackAction,
     PassResultsSettings,
     UpdateSettingsRequest,
     WorkerRole,
@@ -139,6 +141,12 @@ def _workers_page(request: Request, error: str | None = None, status_code: int =
         # Revoked ones go to a folded "Revogados" section at the bottom.
         revoked_workers=[entry for entry in fleet.workers if entry.worker.revoked_at is not None],
         role_labels=WORKER_ROLE_LABELS,
+        # The optional music pack of each PC (LIVESTACK-87), by worker id, and
+        # the attribution shown next to the install button.
+        music_packs={
+            entry.worker.id: music_pack_line(entry.worker) for entry in active_workers(fleet)
+        },
+        music_pack_credits=install_screen_credits(),
         audit=audit_lines(admin.audit(AdminArea.WORKERS)),
     )
     context["error"] = error
@@ -171,6 +179,23 @@ def make_master(request: Request, worker_id: str, form: dict = Depends(read_form
         lambda: admin_client_for(request).make_master(worker_id),
         WORKERS_PATH,
         "master_changed",
+        lambda error, status: _workers_page(request, error, status),
+    )
+
+
+@router.post("/workers/{worker_id}/music-pack")
+def request_music_pack(
+    request: Request, worker_id: str, form: dict = Depends(read_form)
+) -> Response:
+    """ "Instalar remoção de música", "Reparar" and "Remover" of a worker row (LIVESTACK-87)."""
+    try:
+        action = MusicPackAction(form.get("action", ""))
+    except ValueError:
+        return _workers_page(request, text("error.validation_error"), 400)
+    return apply_change(
+        lambda: admin_client_for(request).request_music_pack(worker_id, action),
+        WORKERS_PATH,
+        "music_pack_requested",
         lambda error, status: _workers_page(request, error, status),
     )
 
@@ -316,6 +341,8 @@ def save_settings(request: Request, form: dict = Depends(read_form)) -> Response
             clip_download_unused_hours=_optional_number(form, "clip_download_unused_hours"),
             # "Esperar o resultado oficial por até N minutos" (LIVESTACK-62).
             result_wait_minutes=_optional_whole_number(form, "result_wait_minutes"),
+            # "Reduzir" música: how far the music is turned down (LIVESTACK-87).
+            music_reduce_db=_optional_number(form, "music_reduce_db"),
         )
     except ValueError:
         return settings_page_response(

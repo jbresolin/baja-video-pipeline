@@ -213,7 +213,9 @@ from it. Partial raws nobody resumed for 24 h are deleted at start.
   videos with no car or passagem; `result_from_time`, LIVESTACK-75,
   installer 0.10.0, the result line from a moment of the clip;
   `layout_engine_1`, LIVESTACK-80, installer 0.12.0, the layout engine
-  version this worker runs: no task needs it yet). An orchestrator older than contract 2.6.0
+  version this worker runs: no task needs it yet; `music_removal`,
+  LIVESTACK-87, installer 0.13.0, declared only while the optional music
+  pack is ready, see "The music pack" below). An orchestrator older than contract 2.6.0
   refuses that field with 400: the beat is resent without it, and it is
   left out for 5 minutes. Acts on `lost` leases, `accepting_new_raws`,
   `deletable_job_ids` and `role`.
@@ -332,6 +334,44 @@ from it. Partial raws nobody resumed for 24 h are deleted at start.
   the orchestrator answers a 4xx that says it no longer applies (404 job
   gone, 409 reprocessed/discarded meanwhile, 422 mismatch); 401/403/408/429
   and network errors keep it for the next round.
+
+### The music pack (LIVESTACK-87, design §53)
+
+"Música: reduzir / remover" on a job needs a model that splits a clip's
+sound into speech, music and effects (Bandit v2). It runs on PyTorch,
+which the frozen worker cannot import, so it lives in an **optional
+second Python environment**, the music pack, under
+`<working folder>/music_pack/` (about 5.4 GB). `music_pack/README.md`
+says which file does what; in short:
+
+* **Who gets it.** Only a PC with an NVIDIA GPU with 4 GB and driver 570
+  or newer (`gpu_check.py`, from `nvidia-smi`). The status page's last
+  section, "Remoção de música (opcional)", says why otherwise. Installed
+  from that section's button or by an admin on Admin → Workers (the
+  request comes back in a heartbeat answer; each request id is acted on
+  once). Never installed by the installer or by itself.
+* **Install** (`install_steps.py`): seven resumable steps, each recorded
+  in `music_pack/record.json` when finished: the pinned `uv`, the Python
+  environment, PyTorch for CUDA 12.8, the other packages, the weights
+  (from Zenodo, SHA-256 checked, resumable), the licences, and a
+  self-test that separates 20 s of generated sound on the GPU and
+  measures the speed. A problem is shown as a pt-BR sentence and
+  "Reparar" continues; a restart half way resumes by itself.
+* **Pins.** `music_pack/pack.lock.json` and the two `requirements-*.lock`
+  files say exactly what is downloaded. Regenerate the Python locks with
+  `tools/lock_music_pack.py`; pin the weights' SHA-256 from a trusted
+  copy with `tools/pin_music_weights.py <file>` (until then installs
+  stop at the weights step: nothing unpinned is ever downloaded).
+* **In a render** (`clip_audio.py`): cut the audio, run
+  `music_pack/runtime/separate_stems.py` with the pack's Python as a
+  subprocess with a time limit (`separation.py`), add the stems back as
+  chosen, match the loudness, hand the WAV to the final render. Any
+  failure fails the task; nothing falls back to the original sound.
+* **`music_pack/runtime/`** is not part of the worker: no `__init__.py`,
+  never imported, copied into the frozen build as plain files. It holds
+  our script and the vendored model code (`runtime/VENDORED.md`). The
+  model weights are never in this repository
+  (`THIRD_PARTY_NOTICES.md`).
 
 ### Status page, pause and the tray icon (LIVESTACK-38 item 9)
 

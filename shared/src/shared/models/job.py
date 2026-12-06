@@ -24,6 +24,7 @@ from shared.models.enums import (
     Framing,
     HolderStatus,
     JobState,
+    MusicChoice,
     ReceivedAs,
     RecordedAtSource,
     TaskKind,
@@ -298,6 +299,9 @@ class Job(ReadByClients):
     crop_position: CropPosition = 0.5
     # "Sem áudio": the clip goes out without sound.
     no_audio: bool = False
+    # "Música" (LIVESTACK-87): keep, reduce or remove the background music.
+    # "Sem áudio" wins over it: with no sound there is nothing to separate.
+    music: MusicChoice = MusicChoice.KEEP
     # "Mostrar resultado da passagem" (LIVESTACK-47) as the reviewer set it;
     # None = never set, so the prova's `show_by_default` applies
     # (`pass_result.show` is the value in force).

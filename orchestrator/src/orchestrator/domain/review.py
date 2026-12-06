@@ -17,7 +17,10 @@ from orchestrator.domain.general_video import (
 )
 from orchestrator.domain.job_view import load_job, require_job_row
 from orchestrator.domain.render_features import process_waiting_reason
-from orchestrator.domain.result_hold import apply_result_wait_choice
+from orchestrator.domain.result_hold import (
+    apply_result_wait_choice,
+    waiting_reason_for_ready_job,
+)
 from orchestrator.domain.transitions import CLEARED_CLIP_COLUMNS, move_job, revoke_job_leases
 from orchestrator.errors import ApiError, illegal_transition
 from orchestrator.repositories import events as events_repo
@@ -46,6 +49,8 @@ EDITABLE_FIELDS = (
     "prova", "car_number", "passagem", "show_pass", "cut_in_s", "cut_out_s",
     # Render options (LIVESTACK-50).
     "rotation", "framing", "crop_position", "no_audio",
+    # "Música: manter / reduzir / remover" (LIVESTACK-87).
+    "music",
     # "Mostrar resultado da passagem" (LIVESTACK-47); stays NULL until set.
     "show_pass_result",
     # The running clock (LIVESTACK-48): the largada mark, "Mostrar cronômetro".
@@ -113,6 +118,7 @@ def _merged_fields(job_row: sqlite3.Row, update: ReviewUpdate) -> dict[str, Any]
     merged["show_pass"] = int(bool(merged["show_pass"]))
     merged["no_audio"] = int(bool(merged["no_audio"]))
     merged["framing"] = str(merged["framing"])
+    merged["music"] = str(merged["music"])
     if merged["show_pass_result"] is not None:
         merged["show_pass_result"] = int(bool(merged["show_pass_result"]))
     if merged["show_clock"] is not None:
@@ -301,6 +307,15 @@ def _apply_action(
     now = context.clock.now()
     job_id = job_row["id"]
     if action == ReviewAction.SAVE:
+        if job_row["state"] == JobState.READY:
+            # A save may change what the render waits for at once: "Música"
+            # back to "manter" no longer needs a PC with the music pack
+            # (LIVESTACK-87). The sweeper would say so too, a moment later.
+            ready_row = {**dict(job_row), **merged}
+            changes = {
+                **changes,
+                "waiting_reason": waiting_reason_for_ready_job(connection, ready_row, now),
+            }
         jobs_repo.update_job(connection, job_id, now, changes, bump_version=True)
         events_repo.record_event(connection, now, actor=actor, kind="review_saved", job_id=job_id)
         return

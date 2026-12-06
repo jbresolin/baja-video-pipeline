@@ -63,6 +63,8 @@
             <div class="small"><code>{{ worker.capabilities.video_encoder }}</code>{% if worker.capabilities.gpu_name %} · <code>{{ worker.capabilities.gpu_name }}</code>{% endif %}</div>
             {# What its version can render (LIVESTACK-50); an old one gets no vertical or "Sem áudio" jobs. #}
             {% if row.render_features %}<div class="small">{{ row.render_features }}</div>{% endif %}
+            {# The optional music pack (LIVESTACK-87); installed from Admin → Workers. #}
+            {% if row.music_pack %}<div class="small" data-music-pack>{{ t("music_pack.title") }}: {{ row.music_pack.state_text }}{% for detail in row.music_pack.details %} · {{ detail }}{% endfor %}</div>{% endif %}
           </td>
           <td>
             <span class="dot {{ 'online' if entry.online else 'offline' }}"></span>{{ t("worker.online") if entry.online else t("worker.offline") }}

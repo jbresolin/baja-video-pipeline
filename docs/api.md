@@ -385,6 +385,25 @@ when free:   POST /workers/{id}/next        {accept_kinds: [...]}
   travels like any other, and no task requires it yet. A render that
   carries a layout (LIVESTACK-81) will require the engine version its
   layout needs.
+  Contract 2.22.0 (LIVESTACK-87, installer 0.13.0) adds `music_removal`:
+  a task needs it when its `music` is `reduce` or `remove` ("Música" in
+  §7.1), which is never the case for a clip without sound. It is the one
+  feature that is not a version: a worker declares it only while its
+  optional music pack is installed and passed its self-test (design
+  §53). Without it, `waiting_reason` is "waiting for a holder of the raw
+  that has the music removal pack installed (Frota: 'Instalar remoção de
+  música' on a PC with an NVIDIA GPU)".
+* **The music pack in the heartbeat** (contract 2.22.0, design §53):
+  `HeartbeatRequest.music_pack` (`MusicPackReport`: `state` unsupported /
+  absent / installing / ready / failed / removing, `step`, `percent`,
+  `problem` in pt-BR, `gpu_name`, `speed_x_realtime`, `last_command_id`)
+  says where the worker's pack is; left out by a studio and by workers
+  before 0.13.0. `HeartbeatResponse.music_pack_command`
+  (`MusicPackCommand`: `id`, `action` install / remove) carries an
+  admin's request, in every answer until a report's `last_command_id` is
+  its `id`; only sent to a worker that reported `music_pack`. An
+  orchestrator before 2.22.0 refuses the request field with 400: the
+  worker resends the beat without it and leaves it out for 5 minutes.
   Contract 2.11.0 (LIVESTACK-52, installer 0.7.0) adds two names that are
   abilities rather than render options, declared the same way and never
   in `required_render_features`: `clip_preview` (the worker sends a
@@ -483,6 +502,13 @@ options as used; the orchestrator records framing and band **as they
 show** (`shared.framing.effective_framing`: none for a picture that is
 16:9 after the turn, the band only for `crop`). Inputs recorded before
 2.6.0 have `rotation`/`no_audio` null, compared as 0/false.
+
+Música (contract 2.22.0, LIVESTACK-87): the inputs also hold `music`
+(`keep` / `reduce` / `remove`) and `music_reduce_db`. Recorded as it
+sounds: `keep` for a clip without sound, the level only for `reduce`.
+`changed` gains `music` when the choice differs, or both reduce by levels
+more than 0.1 dB apart. Inputs recorded before 2.22.0 have `music` null,
+compared as `keep`.
 
 Pass results (contract 2.7.0, LIVESTACK-47): the inputs also hold
 `pass_result_text`, the result line as drawn (null = no pill; also what
@@ -733,6 +759,7 @@ the event log with `details: {before, after}`, readable at `GET
 | `GET /admin/enrollment-tokens`, `POST …/{token_id}/revoke` | → `EnrollmentTokensResponse` / `EnrollmentTokenInfo` | unused/used/expired/revoked; 409 for a used one |
 | `PATCH /admin/workers/{worker_id}` | `UpdateWorkerRequest` → `Worker` | the display name (below); revoked workers too |
 | `POST /admin/workers/{worker_id}/make-master` | → `Worker` | "Tornar master" (below); 409 for a studio or a revoked worker |
+| `POST /admin/workers/{worker_id}/music-pack` | `MusicPackActionRequest` → `Worker` | "Instalar remoção de música" / "Remover" (LIVESTACK-87, "Música" below); 409 for a revoked worker, one that never reported a pack, or an install on a PC that reported `unsupported` |
 | `POST /admin/workers/{worker_id}/revoke` | → `Worker` | its token answers 401, leases end, holder rows dropped |
 | `GET/PATCH /admin/settings` | `UpdateSettingsRequest` → `SettingsResponse` | `.env` values are first-start defaults only; secrets only as configured/missing; the clip name choices, the welcome message, the vertical-video reply, `sender_messages_keep_days` and `result_wait_minutes` (1–120, default 15; LIVESTACK-62) have no `.env` value |
 | `GET /admin/pass-results` | → `PassResultsSettings` | the configuration as saved and each configured prova's fetch status; see "Pass results" below |
@@ -1354,6 +1381,29 @@ overwritten: the new clip is stored as `…-v2.mp4` (next free number), and
 that path is the one in `latest.m3u` and in the ACK's `relative_path`. A
 second push of a clip already ACKed sends no second ACK.
 
+**Música: manter / reduzir / remover** (contract 2.22.0, LIVESTACK-87,
+design §53). The review fields gain `music` (`keep` default, `reduce`,
+`remove`), saved by `PATCH …/review` like the others (left out = keep
+what is saved) and on `Job.music`. The process task carries `music` and
+`music_reduce_db` (`AdminSettings.music_reduce_db`, −40…−3, default
+−18): `keep` whenever the clip has no sound (`no_audio`, or a raw without
+audio), whatever the review says. A task whose `music` is not `keep`
+requires the render feature `music_removal` (§5), which only a worker
+with its optional music pack ready declares; the worker rebuilds the
+clip's sound from the pack's three stems (`shared/music_audio.py`),
+matches its loudness to the original's, and fails the task rather than
+deliver a clip it could not separate. A save on a `ready` job recomputes
+`waiting_reason` at once, so saving `keep` releases a job that waited for
+a PC with the pack.
+The pack itself: `Worker.music_pack` (`MusicPackStatus`: the worker's
+last report plus `pending_action`, an admin's request not yet taken on;
+null for a worker that never reported one) on `GET /fleet`, and `POST
+/admin/workers/{id}/music-pack` `{"action": "install" | "remove"}`
+(install also repairs), delivered through the heartbeat (§5). Audit kind
+`music_pack_requested`. The weights (Bandit v2, CC BY-SA 4.0) are
+downloaded by the worker PC from Zenodo record 12701995, never by or from
+the orchestrator (`THIRD_PARTY_NOTICES.md`).
+
 ### 7.3 Localhost-only endpoints (127.0.0.1:8700)
 
 Served by the worker for the volunteer's own PC: the setup/status page and
@@ -1370,6 +1420,8 @@ the tailnet, no login. Requests whose `Host` is not `localhost`/`127.0.0.1`
 | `POST /setup/studio-folder` | a studio's clip folder (only while it has none) |
 | `GET /api/status` | status document (`phase`, `enrolled`, `connection_step_pending`, `config_problem`, `tailnet_problem`, `identity_rejected`, `can_re_register`, `paused`, `last_contact_at`, `unreachable_for_s`, `tasks`, `storage`, `held_raws`, `clips_held`, `clips_archived`, `studio`, `details`); never the bearer token |
 | `GET /api/page` | the page's live parts as HTML, for the in-place refresh |
+| `POST /api/music-pack/install`, `POST /api/music-pack/remove` | the optional music pack (LIVESTACK-87): install, repair or resume it, or delete it; they return at once and the work runs in the background (`music_pack` in the status document: `state`, `step`, `percent`, `problem`, `gpu_name`, `speed_x_realtime`; null on a studio and before enrollment) |
+| `GET /licencas` | "Licenças e créditos": the third-party notices and licence texts that ship with the worker |
 | `POST /api/pause` | "Pausar": finish the current task, take nothing new, heartbeat `paused: true` (§5); stored in `worker.json` |
 | `POST /api/resume` | "Retomar" |
 | `POST /api/stop` | "Desligar o worker": stops the Windows service (`sc stop BajaWorker`) |
@@ -1465,6 +1517,10 @@ raws/<raw_file_name>      held raws, e.g. joao-guilherme-bresolin-20261104-23290
                           served on :8710, never evicted, deleted on discard
 raws/.raw-names.json      readable raw name → full job id
 clips/<job_id>.mp4        the clip being rendered/delivered (+ .json sidecar)
+tmp/<job_id>.music/       the WAVs of "Música: reduzir / remover" while a clip renders
+music_pack/               the optional music pack (LIVESTACK-87), about 5.4 GB, not counted
+                          against the cap: record.json, uv/, python/, cache/, venv/,
+                          weights/, licences/, selftest/ (worker/music_pack/pack_folder.py)
 clips/<clip name>.<job_id>.<sha256>.mp4   delivered clips (e.g. enduro-042-p3.…), kept until
                           archived by the master (served on :8710 /clip; evicted near the cap
                           only once archived)

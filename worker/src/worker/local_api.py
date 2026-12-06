@@ -10,6 +10,8 @@ LIVESTACK-38 item 9; documented in docs/api.md §7.3 and worker/README.md.
     POST /api/stop         → "Desligar o worker": stop the Windows service
     POST /api/re-register  → "Registrar de novo": forget this PC's identity
                              and go back to the token form (worker.lifecycle)
+    POST /api/music-pack/install → "Instalar remoção de música" / "Reparar"
+    POST /api/music-pack/remove  → "Remover" (LIVESTACK-87, worker.music_pack)
 
 Localhost only and no login, like the rest of the page. What keeps another
 web site the volunteer visits from pressing these buttons:
@@ -34,6 +36,7 @@ from starlette.responses import JSONResponse
 from shared.models import WorkerRole
 from worker.config import WorkerConfig
 from worker.config_problems import ConfigProblem, ConfigReading, read_config
+from worker.music_pack import MusicPack
 from worker.pause import PauseSwitch
 from worker.status import WORKING_FOLDER_KEY, StatusBoard, TailnetProblem
 from worker.studio.clip_folder import playlist_path
@@ -66,12 +69,31 @@ def worker_version() -> str:
         return "unknown"
 
 
+def music_pack_json(music_pack: MusicPack | None) -> dict | None:
+    """The optional music pack for the page (LIVESTACK-87); None = this worker has none now.
+
+    None before the daemon runs (not enrolled yet) and on a studio.
+    """
+    if music_pack is None:
+        return None
+    pack_status = music_pack.status()
+    return {
+        "state": str(pack_status.state),
+        "step": pack_status.step,
+        "percent": pack_status.percent,
+        "problem": pack_status.problem,
+        "gpu_name": pack_status.gpu_name,
+        "speed_x_realtime": pack_status.speed_x_realtime,
+    }
+
+
 def build_status_document(
     config: WorkerConfig | None,
     status: StatusBoard,
     pause: PauseSwitch,
     *,
     problem: ConfigProblem | None = None,
+    music_pack: MusicPack | None = None,
 ) -> dict:
     """Everything the tray and the status page need, as plain JSON.
 
@@ -128,6 +150,7 @@ def build_status_document(
         "clips_held": facts.clips_held,
         "clips_archived": facts.clips_archived,
         "studio": _studio_json(known, values),
+        "music_pack": music_pack_json(music_pack),
         "details": {
             "worker_id": known.worker_id,
             "worker_name": known.worker_name,
@@ -146,9 +169,16 @@ def build_status_document(
     }
 
 
-def status_document_for(config_path: Path, status: StatusBoard, pause: PauseSwitch) -> dict:
+def status_document_for(
+    config_path: Path,
+    status: StatusBoard,
+    pause: PauseSwitch,
+    music_pack: MusicPack | None = None,
+) -> dict:
     reading: ConfigReading = read_config(config_path)
-    return build_status_document(reading.config, status, pause, problem=reading.problem)
+    return build_status_document(
+        reading.config, status, pause, problem=reading.problem, music_pack=music_pack
+    )
 
 
 def _tailnet_problem_json(problem: TailnetProblem | None) -> dict | None:
@@ -191,11 +221,14 @@ def build_api_endpoints(
     host_is_local: Callable[[Request], bool],
     re_register: Callable[[], bool],
     page_update: Callable[[], dict],
+    current_music_pack: Callable[[], MusicPack | None] = lambda: None,
 ) -> dict[str, Callable]:
     """The endpoint functions, keyed by path (setup_page mounts them).
 
     `page_update()` renders the page's live parts (worker.setup_page);
-    `re_register()` is WorkerLifecycle.re_register.
+    `re_register()` is WorkerLifecycle.re_register;
+    `current_music_pack()` is the running daemon's music pack, or None
+    while there is none (then its two buttons do nothing).
     """
     allowed_origins = {f"http://127.0.0.1:{port}", f"http://localhost:{port}"}
 
@@ -205,7 +238,7 @@ def build_api_endpoints(
     async def get_status(request: Request) -> JSONResponse:
         if not host_is_local(request):
             return refused()
-        return JSONResponse(status_document_for(config_path, status, pause))
+        return JSONResponse(status_document_for(config_path, status, pause, current_music_pack()))
 
     async def get_page(request: Request) -> JSONResponse:
         if not host_is_local(request):
@@ -217,9 +250,21 @@ def build_api_endpoints(
             if not host_is_local(request) or not _post_is_allowed(request, allowed_origins):
                 return refused()
             do()
-            return JSONResponse(status_document_for(config_path, status, pause))
+            return JSONResponse(
+                status_document_for(config_path, status, pause, current_music_pack())
+            )
 
         return endpoint
+
+    def install_music_pack() -> None:
+        music_pack = current_music_pack()
+        if music_pack is not None:
+            music_pack.start_install()
+
+    def remove_music_pack() -> None:
+        music_pack = current_music_pack()
+        if music_pack is not None:
+            music_pack.start_remove()
 
     return {
         "/api/status": get_status,
@@ -228,4 +273,6 @@ def build_api_endpoints(
         "/api/resume": action(pause.resume),
         "/api/stop": action(stop_service),
         "/api/re-register": action(re_register),
+        "/api/music-pack/install": action(install_music_pack),
+        "/api/music-pack/remove": action(remove_music_pack),
     }

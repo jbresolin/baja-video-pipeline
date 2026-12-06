@@ -17,6 +17,7 @@ import { setupReviewForm } from "./review_form.js";
 import { setupMarkOutsideCut } from "./mark_outside_cut.js";
 import { setupSpeedOrder } from "./speed_order.js";
 import { t } from "./text.js";
+import { setupClipListen } from "./clip_listen.js";
 
 // Player keys that change the form (cut marks, the largada, the speed mark
 // and the result mark, and their nudges).
@@ -169,6 +170,27 @@ document.addEventListener("click", async (event) => {
   document.getElementById("result-hold")?.remove();
   showFlash(result.data.message, "success");
 });
+
+// "Processar sem remover a música" (LIVESTACK-87): a render waiting for a PC
+// with the music pack goes out with its music instead. In the status strip
+// too, so caught on the document. The page reloads afterwards: the form's
+// "Música de fundo" must show "Manter", and the job has a new version.
+document.addEventListener("click", async (event) => {
+  const button = event.target.closest?.("[data-keep-music]");
+  if (!button) return;
+  button.disabled = true;
+  const jobId = encodeURIComponent(jobElement.dataset.jobId);
+  const result = await sendJson(`/review/api/jobs/${jobId}/keep-music`, "POST", {});
+  if (!result.ok) {
+    button.disabled = false;
+    showFlash(errorMessage(result), "error");
+    return;
+  }
+  window.location.reload();
+});
+
+// "Ouvir: resultado / original" under "Ver clipe" (LIVESTACK-87).
+setupClipListen(document.getElementById("clip-preview"));
 
 for (const button of document.querySelectorAll("[data-reload]")) {
   button.addEventListener("click", () => window.location.reload());

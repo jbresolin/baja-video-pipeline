@@ -10,6 +10,7 @@ from shared.models import (
     EnrollmentTokenInfo,
     EnrollmentTokensResponse,
     EventsResponse,
+    MusicPackActionRequest,
     PassResultsConfigCheckRequest,
     PassResultsConfigCheckResponse,
     PassResultsSettings,
@@ -89,6 +90,28 @@ def make_master(worker_id: str) -> Worker:
     (other tailnet tag, needs a new enrollment) or a revoked worker → 409
     `conflict`. Promoting the master again changes nothing. Audited as
     `master_changed`."""
+    not_implemented()
+
+
+@router.post(
+    "/admin/workers/{worker_id}/music-pack",
+    tags=["admin"],
+    summary="Ask a worker to install (or repair) or remove its optional music pack",
+    response_model=Worker,
+    dependencies=ADMIN_ONLY,
+    responses=error_responses(400, 401, 403, 404, 409),
+)
+def request_music_pack_action(worker_id: str, body: MusicPackActionRequest) -> Worker:
+    """Frota's "Instalar remoção de música" and "Remover" (LIVESTACK-87). The
+    request is stored with a fresh id and repeated in the worker's heartbeat
+    answers (`HeartbeatResponse.music_pack_command`) until its report names
+    that id (`MusicPackReport.last_command_id`); meanwhile
+    `Worker.music_pack.pending_action` shows it. A new request replaces one
+    still waiting. 409 `conflict`: a revoked worker, one that never reported
+    a music pack (before 0.13.0), or an install on a PC that reported
+    `unsupported` (no NVIDIA GPU with 4 GB). The pack downloads the Bandit v2
+    weights (CC BY-SA 4.0) from Zenodo onto that PC; the page shows the
+    attribution before asking. Audited as `music_pack_requested`."""
     not_implemented()
 
 

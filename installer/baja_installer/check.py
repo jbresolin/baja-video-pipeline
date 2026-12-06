@@ -3,8 +3,9 @@
 Run by CI on the frozen exe and useful on a volunteer's PC. It imports
 every bundled module (a module PyInstaller missed fails here, not in the
 middle of an event), checks the CA bundle httpx needs for the HTTPS
-enrollment call, runs the bundled ffmpeg and ffprobe, and reports which
-video encoder the worker would use. A missing GPU is not a failure: the
+enrollment call, checks the optional music pack's files are there, runs
+the bundled ffmpeg and ffprobe, and reports which video encoder the worker
+would use. A missing GPU is not a failure: the
 worker falls back to libx264 (design §9).
 """
 
@@ -16,6 +17,7 @@ from pathlib import Path
 
 from baja_installer.layout import bundled_ffmpeg, bundled_ffprobe, bundled_nssm
 from shared.ffmpeg import detect_encoder
+from worker.music_pack.shipped_files import missing_shipped_files
 
 TOOL_TIMEOUT_SECONDS = 30
 
@@ -67,6 +69,12 @@ def run_check(
             problems.append(f"CA bundle missing at {certifi.where()}")
     except ImportError as error:
         problems.append(f"certifi: {error}")
+
+    # The optional music pack's script, model code, lock files and licence
+    # texts are plain files, not modules: only this notices a build without them.
+    missing_music_pack_files = missing_shipped_files()
+    problems.extend(f"music pack file missing: {name}" for name in missing_music_pack_files)
+    say(f"music pack files: {'complete' if not missing_music_pack_files else 'INCOMPLETE'}")
 
     for tool, name in ((bundled_ffmpeg(install), "ffmpeg"), (bundled_ffprobe(install), "ffprobe")):
         try:

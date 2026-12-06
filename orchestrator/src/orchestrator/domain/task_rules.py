@@ -27,6 +27,7 @@ from orchestrator.domain.fleet_snapshot import (
     peer_raw_url,
 )
 from orchestrator.domain.general_video import is_general_video
+from orchestrator.domain.music_removal import music_for_render, music_reduce_db
 from orchestrator.domain.originals import evaluate_upload_original
 from orchestrator.domain.pass_clock import clock_for_render
 from orchestrator.domain.pass_results import pass_result_for_job, render_start, render_text
@@ -230,6 +231,9 @@ def _evaluate_process(
             framing=Framing(job_row["framing"]),
             crop_position=job_row["crop_position"],
             no_audio=bool(job_row["no_audio"]),
+            # "Música" (LIVESTACK-87): "keep" when the clip has no sound.
+            music=music_for_render(job_row),
+            music_reduce_db=music_reduce_db(connection),
             pass_result_text=pass_result_text,
             pass_result_start_s=pass_result_start_s,
             pass_clock=pass_clock,

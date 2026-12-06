@@ -11,10 +11,12 @@ from typing import Annotated, Literal
 from pydantic import Field
 
 from shared.models.common import (
+    DEFAULT_MUSIC_REDUCE_DB,
     ByteCount,
     CarNumber,
     CropPosition,
     GeneralText,
+    MusicReduceDb,
     PassNumber,
     PassResultText,
     ReadByClients,
@@ -24,7 +26,7 @@ from shared.models.common import (
     Seconds,
     Sha256Hex,
 )
-from shared.models.enums import DeliveryRoute, Framing, TaskKind
+from shared.models.enums import DeliveryRoute, Framing, MusicChoice, TaskKind
 from shared.models.job import Lease
 from shared.models.pass_clock import RenderClock
 from shared.models.pass_speed import RenderSpeed
@@ -130,6 +132,14 @@ class ProcessTask(ReadByClients):
     crop_position: CropPosition = 0.5
     # "Sem áudio": render the clip without a sound track.
     no_audio: bool = False
+    # "Música" (LIVESTACK-87): what to do with background music. Anything
+    # but "keep" is only sent to a worker that declared
+    # RenderFeature.MUSIC_REMOVAL (its music pack is installed), and never
+    # together with `no_audio` or for a raw without sound: the orchestrator
+    # sends "keep" then. Absent from older orchestrators: keep.
+    music: MusicChoice = MusicChoice.KEEP
+    # "Reduzir" only: how far the music is turned down (the Settings value).
+    music_reduce_db: MusicReduceDb = DEFAULT_MUSIC_REDUCE_DB
     # The official result of this passagem, ready to draw as the overlay's
     # third pill ("66 s · 4 cones → 86 s"; LIVESTACK-47). Built by the
     # orchestrator from the Baja results API; the worker never fetches.

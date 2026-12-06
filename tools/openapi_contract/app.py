@@ -174,7 +174,20 @@ from tools.openapi_contract import (
 # mode), and POST /intake/evolution-webhook documents the X-Gateway-* headers
 # the gateway adds (optional, logged only). The orchestrator's calls TO the
 # gateway are not part of this contract: docs/whatsapp-gateway.md.
-CONTRACT_VERSION = "2.21.0"
+# 2.22.0: remove or reduce background music (LIVESTACK-87, design §53).
+# "Música": ReviewUpdate.music and Job.music (MusicChoice keep / reduce /
+# remove), ProcessTask.music and music_reduce_db, RenderInputs and
+# RenderInputsReport.music and music_reduce_db, RenderInputField "music",
+# AdminSettings.music_reduce_db (-18). Render feature "music_removal",
+# declared only by a worker whose optional music pack is installed
+# (installer 0.13.0). The pack: HeartbeatRequest.music_pack
+# (MusicPackReport), HeartbeatResponse.music_pack_command
+# (MusicPackCommand), Worker.music_pack (MusicPackStatus), POST
+# /admin/workers/{id}/music-pack (MusicPackActionRequest). Deploy the VPS
+# first: an older orchestrator refuses a 0.13.0 worker's heartbeat that
+# carries `music_pack` (400); the worker sends the beat again without it
+# and leaves it out for 5 minutes, as for `render_features`.
+CONTRACT_VERSION = "2.22.0"
 
 DESCRIPTION = """\
 Orchestrator API of the Baja video pipeline v2. Generated from

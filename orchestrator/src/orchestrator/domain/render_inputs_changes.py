@@ -7,13 +7,22 @@ when the general video's inputs (LIVESTACK-74) made that file too long;
 nothing else changed.
 """
 
-from shared.models import Framing, RenderClock, RenderInputField, RenderInputs, RenderSpeed
+from shared.models import (
+    Framing,
+    MusicChoice,
+    RenderClock,
+    RenderInputField,
+    RenderInputs,
+    RenderSpeed,
+)
 
 # Cuts are floats typed in a form; anything closer than half a millisecond
 # is the same cut (a frame is 33 ms).
 SAME_CUT_TOLERANCE_S = 0.0005
 # The crop band's place comes from a slider; half a percent is the same place.
 SAME_CROP_TOLERANCE = 0.005
+# Two "Reduzir" levels closer than this sound the same (a tenth of a decibel).
+SAME_REDUCE_LEVEL_DB = 0.1
 
 
 def _same_cut(first: float | None, second: float | None) -> bool:
@@ -66,7 +75,27 @@ def changed_inputs(clip: RenderInputs, now: RenderInputs) -> list[RenderInputFie
     if not _same_speed(clip.pass_speed, now.pass_speed):
         changed.append(RenderInputField.SPEED)
     changed.extend(_changed_general_inputs(clip, now))
+    if not _same_music(clip, now):
+        changed.append(RenderInputField.MUSIC)
     return changed
+
+
+def _same_music(clip: RenderInputs, now: RenderInputs) -> bool:
+    """Same "Música" choice, and for "reduzir" (nearly) the same level (LIVESTACK-87).
+
+    Inputs recorded before the feature have None: what was rendered then
+    kept the music. The level only counts when both sides reduce; a
+    tenth of a decibel apart is the same to any ear.
+    """
+    clip_choice = clip.music or MusicChoice.KEEP
+    now_choice = now.music or MusicChoice.KEEP
+    if clip_choice != now_choice:
+        return False
+    if now_choice != MusicChoice.REDUCE:
+        return True
+    if clip.music_reduce_db is None or now.music_reduce_db is None:
+        return clip.music_reduce_db is now.music_reduce_db
+    return abs(clip.music_reduce_db - now.music_reduce_db) <= SAME_REDUCE_LEVEL_DB
 
 
 def _changed_general_inputs(clip: RenderInputs, now: RenderInputs) -> list[RenderInputField]:

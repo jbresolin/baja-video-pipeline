@@ -7,7 +7,7 @@
 
 {% if active_workers %}
 <table class="admin-table">
-  <thead><tr><th>{{ t("workers.col.name") }}</th><th>{{ t("workers.col.role") }}</th><th>{{ t("workers.col.status") }}</th><th>{{ t("workers.col.last_contact") }}</th><th>{{ t("workers.col.held_raws") }}</th><th>{{ t("workers.col.enrolled") }}</th><th></th></tr></thead>
+  <thead><tr><th>{{ t("workers.col.name") }}</th><th>{{ t("workers.col.role") }}</th><th>{{ t("workers.col.status") }}</th><th>{{ t("workers.col.last_contact") }}</th><th>{{ t("workers.col.held_raws") }}</th><th>{{ t("workers.col.enrolled") }}</th><th>{{ t("workers.col.music_pack") }}</th><th></th></tr></thead>
   <tbody>
   {% for entry in active_workers %}
     {% set w = entry.worker %}
@@ -33,6 +33,28 @@
       <td>{% if w.last_heartbeat %}{{ m.time(w.last_heartbeat, relative=true) }}{% else %}{{ t("no_value") }}{% endif %}</td>
       <td>{{ entry.held_job_count }} ({{ entry.held_bytes|bytes }})</td>
       <td>{{ m.time(w.enrolled_at) }}</td>
+      {# The optional music pack (LIVESTACK-87): its state, and install / repair / remove. #}
+      <td class="music-pack-cell" data-music-pack="{{ w.id }}">
+        {% set pack = music_packs[w.id] %}
+        {% if pack %}
+        {{ pack.state_text }}
+        {% for detail in pack.details %}<div class="small">{{ detail }}</div>{% endfor %}
+        {% if pack.can_install or pack.can_repair %}
+        <form method="post" action="/review/admin/workers/{{ w.id }}/music-pack" class="inline-form"
+              {% if pack.can_install %}data-confirm="{{ t('music_pack.install.confirm', name=w.name) }}"{% endif %}>
+          <input type="hidden" name="action" value="install">
+          <button type="submit">{{ t("music_pack.install") if pack.can_install else t("music_pack.repair") }}</button>
+        </form>
+        {% endif %}
+        {% if pack.can_remove %}
+        <form method="post" action="/review/admin/workers/{{ w.id }}/music-pack" class="inline-form"
+              data-confirm="{{ t('music_pack.remove.confirm', name=w.name) }}">
+          <input type="hidden" name="action" value="remove">
+          <button type="submit">{{ t("music_pack.remove") }}</button>
+        </form>
+        {% endif %}
+        {% else %}{{ t("no_value") }}{% endif %}
+      </td>
       <td class="row-actions">
         {# Only a plain worker can be promoted; the confirmation names the master it replaces. #}
         {% if w.role == "worker" and not w.shared_tailnet %}
@@ -53,6 +75,14 @@
 {% else %}
 <p class="empty">{{ t("workers.empty") }}</p>
 {% endif %}
+
+{# The install screen's attribution (LIVESTACK-87, CC BY-SA 4.0): shown where the
+   install button is, always, not only in the confirmation. #}
+<section class="music-pack-credits" id="music-pack-credits">
+  <h3>{{ t("music_pack.credits.title") }}</h3>
+  <p class="hint">{{ t("music_pack.admin_hint") }}</p>
+  {% for paragraph in music_pack_credits %}<p class="small">{{ paragraph }}</p>{% endfor %}
+</section>
 
 {# Revoked workers no longer work for us: out of the way, folded at the bottom. #}
 {% if revoked_workers %}

@@ -327,6 +327,51 @@ class Framing(StrEnum):
     CROP = "crop"
 
 
+class MusicChoice(StrEnum):
+    """What a clip does with background music (LIVESTACK-87, "Música" on the job page).
+
+    Never automatic: the reviewer chooses per video. Anything but KEEP
+    splits the clip's sound into speech, music and effects on a worker
+    that has the optional music pack (RenderFeature.MUSIC_REMOVAL).
+    """
+
+    # "Manter" (the default): the sound as recorded.
+    KEEP = "keep"
+    # "Reduzir": speech and effects as they are, the music turned down
+    # (AdminSettings.music_reduce_db, -18 dB). Quiet speech the model took
+    # for music stays audible; a platform may still recognise the song.
+    REDUCE = "reduce"
+    # "Remover": speech and effects only.
+    REMOVE = "remove"
+
+
+class MusicPackState(StrEnum):
+    """Where a worker's optional music pack is (LIVESTACK-87, worker.music_pack)."""
+
+    # This PC cannot have it: no NVIDIA GPU with enough memory, or its
+    # driver is too old. `MusicPackReport.problem` says which.
+    UNSUPPORTED = "unsupported"
+    # It could be installed, and is not.
+    ABSENT = "absent"
+    # Being installed or repaired; `step` and `percent` say how far.
+    INSTALLING = "installing"
+    # Installed and its self-test passed: the worker declares
+    # RenderFeature.MUSIC_REMOVAL.
+    READY = "ready"
+    # The last install stopped; `problem` says why. "Reparar" resumes it.
+    FAILED = "failed"
+    # Being deleted from the disk.
+    REMOVING = "removing"
+
+
+class MusicPackAction(StrEnum):
+    """What an admin asks a worker to do with its music pack, from Frota."""
+
+    # Install, or repair an install that stopped (the same steps, resumed).
+    INSTALL = "install"
+    REMOVE = "remove"
+
+
 class RenderFeature(StrEnum):
     """A rendering ability a worker version declares and a process task may need.
 
@@ -392,6 +437,12 @@ class RenderFeature(StrEnum):
     # answer lists it (HeartbeatResponse.clips_to_withdraw). Only a studio
     # that declared it is asked. Installer 0.12.0.
     WITHDRAW_CLIP = "withdraw_clip"
+    # Splitting a clip's sound into speech, music and effects (LIVESTACK-87,
+    # MusicChoice): only a worker whose optional music pack is installed
+    # and passed its self-test declares it (worker.music_pack), so unlike
+    # the others it is not tied to a worker version alone. A render whose
+    # "Música" is "reduzir" or "remover" needs it. Installer 0.13.0.
+    MUSIC_REMOVAL = "music_removal"
 
 
 class PassResultProblem(StrEnum):

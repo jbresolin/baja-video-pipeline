@@ -103,6 +103,11 @@
   <input id="result_wait_minutes" name="result_wait_minutes" type="number" step="1" min="1" max="120"
          value="{{ values.result_wait_minutes }}" required>
   <p class="hint">{{ t("settings.result_wait.hint") }}</p>
+  {# "Reduzir" música on the job page (LIVESTACK-87). #}
+  <label for="music_reduce_db">{{ t("settings.music_reduce_db") }}</label>
+  <input id="music_reduce_db" name="music_reduce_db" type="number" step="1" min="-40" max="-3"
+         value="{{ '%g'|format(values.music_reduce_db) }}" required>
+  <p class="hint">{{ t("settings.music_reduce_db.hint") }}</p>
   {# The filmmakers' messages on the job page (LIVESTACK-49). #}
   <label for="sender_messages_keep_days">{{ t("settings.sender_messages_keep") }}</label>
   <input id="sender_messages_keep_days" name="sender_messages_keep_days" type="number" step="1" min="1" max="365"

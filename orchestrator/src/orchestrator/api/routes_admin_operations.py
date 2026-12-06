@@ -6,6 +6,7 @@ from orchestrator.api.auth import get_context, require_admin
 from orchestrator.context import OrchestratorContext
 from orchestrator.domain import (
     event_log,
+    music_pack,
     pass_results_admin,
     pass_results_config_check,
     results_sync,
@@ -19,6 +20,7 @@ from shared.models import (
     EnrollmentTokenInfo,
     EnrollmentTokensResponse,
     EventsResponse,
+    MusicPackActionRequest,
     PassResultsConfigCheckRequest,
     PassResultsConfigCheckResponse,
     PassResultsSettings,
@@ -88,6 +90,16 @@ def revoke_worker(
     context: OrchestratorContext = Depends(get_context),
 ) -> Worker:
     return workers_admin.revoke_worker(context, actor, worker_id)
+
+
+@router.post("/admin/workers/{worker_id}/music-pack", tags=["admin"], response_model=Worker)
+def request_music_pack_action(
+    worker_id: str,
+    body: MusicPackActionRequest,
+    actor: AdminActor = Depends(require_admin),
+    context: OrchestratorContext = Depends(get_context),
+) -> Worker:
+    return music_pack.request_action(context, actor, worker_id, body.action)
 
 
 @router.get(

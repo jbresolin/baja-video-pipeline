@@ -3093,3 +3093,176 @@ Contract 2.21.0 (additive); no migration, no worker or installer change.
 * **Not checked**: anything against the real Evolution or a real WhatsApp
   account, the gateway's container image, and the base stack's Caddy
   listener on port 8082 (no Docker or Caddy where this was written).
+
+## 53. Remove background music: the optional music pack (LIVESTACK-87, 2026-12-06)
+
+Trackside clips often carry the PA's music, and a platform may mute or
+claim a stream for it. Brief "28 — Remove background music", settled by
+João's answers (2026-12-05): go ahead with the Bandit v2 weights (CC
+BY-SA 4.0) downloaded by each PC from their published source; **NVIDIA
+PCs only**; "Reduzir" stays at −18 dB. Contract 2.22.0, migration 0025,
+installer 0.13.0.
+
+* **What the test showed** (João's PC, RTX 5080, six trackside clips):
+  only a three-stem model (speech / music / effects) drops the music and
+  keeps speech **and** engines and crowd; Bandit v2 was the best by
+  measurement and by ear, about 8.5× real time, 3 GB of GPU memory at one
+  piece at a time. It is also the only candidate whose weights carry an
+  explicit licence.
+* **The option per video.** "Música de fundo: manter / reduzir / remover"
+  in "Imagem e som" on the job page (`jobs.music`, default `keep`; never
+  automatic). `remove` = speech + effects; `reduce` = speech + effects +
+  the music stem at `AdminSettings.music_reduce_db` (−18, between −40 and
+  −3). The page says the risks in one place: quiet speech under loud
+  music can vanish; reduced music can still be recognised by platforms;
+  removing lowers the chance of a copyright claim and guarantees nothing.
+  **"Sem áudio" wins**, and so does a raw without sound: the render then
+  behaves as `keep` and needs no pack (`orchestrator/domain/
+  music_removal.py`, the one place that decides it for the task, the
+  required features and the recorded inputs).
+* **Routing.** A render whose music is reduced or removed requires the
+  render feature **`music_removal`** (§29). Unlike the others it is not a
+  version: a worker declares it only while its music pack is installed
+  and passed its self-test. With holders online but none having the pack,
+  `waiting_reason` is "waiting for a holder of the raw that has the music
+  removal pack installed…", and the job page offers **"Processar sem
+  remover a música"**, which saves `keep` (a save on a `ready` job now
+  recomputes the waiting reason at once).
+* **Render inputs** (§25): `music` and, for `reduce` only,
+  `music_reduce_db` (`RenderInputField` `music`). Recorded *as it
+  sounds*: `keep` for a silent clip; the level only when reducing, so a
+  new Settings level flags "reduzir" clips and no others; a tenth of a
+  decibel is the same level. Inputs from before this read as `keep`.
+* **In the render** (`worker/music_pack/clip_audio.py`, called from
+  `tasks/process_music.py`): ffmpeg writes the cut's sound as a 48 kHz
+  WAV; the pack splits it; ffmpeg adds the stems back as chosen
+  (`shared/music_audio.py`, `amix normalize=0`); both are measured with
+  ffmpeg's EBU R 128 meter and the result is turned up to the original's
+  loudness (never by more than 12 dB, never when one side is silence);
+  the final render takes its sound from that file through the same
+  `loudnorm` as every clip (`build_final_render_command`,
+  `replacement_audio`). The picture path is unchanged, and a clip that
+  keeps its music is rendered by the identical command as before.
+  **Every failure fails the task** (scope "worker", so another PC with
+  the pack may take it): no pack on this PC after all, the separation
+  crashed, ran past its time limit, or "succeeded" without writing all
+  three stems. There is no fallback to the original sound: that would
+  deliver a clip with the music in, silently. The time limit is 180 s to
+  start plus four times (clip length ÷ the PC's measured speed).
+* **The music pack** (`worker/music_pack/`, start at its README): a
+  second Python environment under `<working folder>/music_pack/`, about
+  5.4 GB, because the frozen worker cannot import PyTorch. Never part of
+  the installer; a PC gets it only when someone presses "Instalar
+  remoção de música" on its own page (localhost:8700) or an admin does
+  on Admin → Workers. Offered only where `nvidia-smi` shows an NVIDIA GPU
+  with 4 GB and driver 570 or newer; otherwise the page says why. Seven
+  resumable steps, each recorded when finished (`record.json`): the
+  pinned installer tool, the Python environment, PyTorch for CUDA 12.8,
+  the other packages, the weights, the licences, a self-test (20 s of
+  generated sound through the real script on the GPU, which also measures
+  the speed). Problems are pt-BR sentences ("O disco encheu…", "O
+  download … foi interrompido … Clique em Reparar"); "Reparar" runs the
+  missing steps; a restart half way resumes by itself; an install that
+  *failed* waits for a person. A worker update whose pins changed redoes
+  the install by itself and does not declare the feature meanwhile.
+* **Pinned, never trusted** (`pack.lock.json`, `requirements-*.lock`):
+  the installer tool by version and SHA-256, every Python package by
+  exact version (the PyPI ones also by hash), the weights by SHA-256.
+  A file without a pinned SHA-256 is **not downloaded at all**.
+* **Model code**: the Music-Source-Separation-Training implementation of
+  Bandit v2 (MIT), vendored in `worker/music_pack/runtime/bandit_v2/`
+  with two changes that remove `pytorch_lightning` and `librosa`
+  (`VENDORED.md`), run by one script of ours (`separate_stems.py`: WAV
+  in, three stems out, 8 s pieces every 2 s, batch size from free GPU
+  memory, 1 on small cards, at most 4; deterministic; float32, no mixed
+  precision). No dependency on `husher` or `eluate`. The script reads
+  the published checkpoint **without running code from it**: PyTorch's
+  safe mode first, else a reader that builds only tensor data and turns
+  every other class into an inert placeholder. The model is built with
+  `fs=48000` explicitly (MSST's copy of the configuration leaves it out
+  and would assume 44.1 kHz).
+* **Licences and attribution** (João's answer 1): the weights are
+  downloaded **unmodified** from Zenodo record 12701995 by each PC and
+  are never in this repository, the installer, or a server of ours.
+  (a) `THIRD_PARTY_NOTICES.md` at the root, shipped with the worker
+  (`runtime/licences/`, a test keeps the two copies equal): model,
+  authors, source URL, licence and its URL, "unmodified", and the code's
+  notices (Apache-2.0 original, MIT vendored implementation, both texts
+  in full); (b) the same attribution on the install screen, on the
+  worker's page and on Admin → Workers (`shared/music_pack_notice.py`,
+  one text; a test checks it is in the notices word for word), and the
+  notices are copied into the pack's folder; (c) "Licenças e créditos
+  de terceiros" in the worker page's "Detalhes" (`/licencas`). The
+  repository's own licence is not changed.
+* **Frota's side of the pack.** Each heartbeat carries
+  `music_pack` (state, step, percent, problem, GPU, measured speed); the
+  orchestrator stores it on the worker (`workers.music_pack_json`) for
+  Frota and Admin → Workers. An admin's request is stored with a fresh id
+  (`workers.music_pack_command_json`) and repeated in every heartbeat
+  answer until the worker's report names that id, so a lost answer loses
+  nothing and a worker never runs a request twice (it keeps the id on
+  disk). Refused: a revoked worker, one that never reported a pack
+  (before 0.13.0), an install on a PC that reported `unsupported`.
+* **Listening before it goes on air.** The clip preview is the check.
+  For a clip whose music was reduced or removed, "Ver clipe" has
+  **"Ouvir: resultado / original"**: "original" mutes the preview and
+  plays the review proxy's sound from the clip's cut-in, kept in step
+  (`static/js/clip_listen.js`). Reprocessing with another choice is the
+  undo.
+* **Deployment order: the VPS first, then the workers** (§29). An
+  orchestrator before 2.22.0 answers 400 to a heartbeat carrying
+  `music_pack`; a 0.13.0 worker sends it again without the field and
+  leaves it out for 5 minutes, as for `render_features`.
+* **Decisions not in the brief.**
+  * *uv instead of "an embedded Python plus pip"*: one pinned exe that
+    downloads a standalone Python, installs from lock files with hash
+    checks and keeps a resumable cache.
+  * *The buttons are on Admin → Workers, not on Frota.* Frota is
+    replaced in place every few seconds and has no forms; the admin page
+    already holds the other per-PC actions. Frota shows each PC's state.
+  * *"Ouvir original" uses the review proxy*, not a second audio track
+    in the preview (the brief's wording): browsers do not switch audio
+    tracks reliably, and the proxy is already on the VPS. If the proxy
+    was evicted there is no switch.
+  * *Loudness is matched before `loudnorm`*, which every clip still goes
+    through; the match is capped at +12 dB.
+  * *No GPU preference in the scheduler*: with NVIDIA-only packs every
+    eligible PC has a GPU. The measured speed is reported and shown, and
+    sets the time limit; it does not order the offers.
+  * *Two requests the brief lists are absent on purpose*: no CPU lock
+    file and no CPU timing paths (João's answer 2). Nothing prevents
+    adding them: the script takes `--device cpu`, the GPU check is one
+    function, the lock is a file.
+* **Not built**: AMD/Intel GPUs; keeping the model loaded between clips
+  (each separation starts Python and loads the weights: measure first);
+  automatic detection of music; the live programme audio; an estimate on
+  the job page of how long a clip will take.
+* **Not checked** (this was written on a machine with no NVIDIA GPU and
+  no route to Zenodo or to PyTorch's index):
+  * **the real separation was never run**: not the weights, not the GPU,
+    not a Windows PC. The script ran end to end on a Linux CPU with
+    *random* weights saved in the shape of a Lightning checkpoint (three
+    inputs: stereo, mono, shorter than one piece; stems of exactly the
+    input's length), which proves the plumbing, not the sound;
+  * **the weights' file name, size and SHA-256 are not pinned**:
+    `pack.lock.json` has a guessed name (`checkpoint-multi.ckpt`) and no
+    hash, so an install stops at the weights step with "ainda não tem o
+    SHA-256 … fixado" until `tools/pin_music_weights.py` is run on a
+    trusted copy of the file and the lock is committed;
+  * whether the published checkpoint's weight names match the vendored
+    model once "model." is stripped (the loader is strict, so a mismatch
+    is a loud failure of the self-test, not a wrong sound);
+  * the torch lock has exact versions and **no hashes**
+    (`tools/lock_music_pack.py --torch-hashes` adds them);
+  * uv creating the environment and installing from PyTorch's index on
+    Windows, as the LocalSystem service; `nvidia-smi` being on the
+    service's PATH; the minimum driver (570) for the CUDA 12.8 build;
+  * the 12 GB free-space requirement and the "about 5.4 GB" on disk;
+  * a clip with **no music**, and a **sit-down interview with PA music
+    behind it**, the two cases the brief's test could not cover (João
+    will try the first; the second may not be available);
+  * a clip that is almost only music: with "remover" what is left is
+    turned up at most 12 dB by the match, and then by `loudnorm` like any
+    quiet clip, so the model's faint leftovers may be audible;
+  * "Ouvir: original" in a real browser (the script was run in Node on
+    stand-ins).

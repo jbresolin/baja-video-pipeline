@@ -69,6 +69,11 @@ function pictureFields(form) {
   const cropPosition = Number(form.elements.crop_position?.value);
   if (Number.isFinite(cropPosition)) fields.crop_position = cropPosition;
   fields.no_audio = form.elements.no_audio.checked;
+  // "Música de fundo" (LIVESTACK-87): keep, reduce or remove. The three
+  // radio buttons share one name; left out (an older page), the saved
+  // choice is kept.
+  const music = form.elements.music?.value;
+  if (music) fields.music = music;
   return fields;
 }
 

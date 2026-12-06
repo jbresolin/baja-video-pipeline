@@ -113,7 +113,13 @@ from shared.models.clip_withdrawal import (
     StudioWithdrawal,
     StudioWithdrawalState,
 )
-from shared.models.common import ErrorBody, ErrorCode, ErrorResponse, utc_now
+from shared.models.common import (
+    DEFAULT_MUSIC_REDUCE_DB,
+    ErrorBody,
+    ErrorCode,
+    ErrorResponse,
+    utc_now,
+)
 from shared.models.enums import (
     AdminArea,
     CatalogSource,
@@ -129,6 +135,9 @@ from shared.models.enums import (
     JobState,
     LeaseHeartbeatStatus,
     MeasurementKind,
+    MusicChoice,
+    MusicPackAction,
+    MusicPackState,
     NameStyle,
     OriginalState,
     PassResultProblem,
@@ -158,6 +167,12 @@ from shared.models.job import (
     Lease,
     PresentReviewer,
     ProbeReport,
+)
+from shared.models.music_pack import (
+    MusicPackActionRequest,
+    MusicPackCommand,
+    MusicPackReport,
+    MusicPackStatus,
 )
 from shared.models.pass_clock import PassClock, PassPreview, RenderClock, ReportedClock
 from shared.models.pass_results import (
@@ -254,6 +269,7 @@ __all__ = [
     "EnrollmentTokenInfo",
     "EnrollmentTokenStatus",
     "EnrollmentTokensResponse",
+    "DEFAULT_MUSIC_REDUCE_DB",
     "ErrorBody",
     "ErrorCode",
     "ErrorResponse",
@@ -274,6 +290,13 @@ __all__ = [
     "HolderStatus",
     "IncomingMedia",
     "IntakeMode",
+    "MusicChoice",
+    "MusicPackAction",
+    "MusicPackActionRequest",
+    "MusicPackCommand",
+    "MusicPackReport",
+    "MusicPackState",
+    "MusicPackStatus",
     "NameStyle",
     "IntakeResponse",
     "IntakeSource",

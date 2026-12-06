@@ -35,6 +35,7 @@ from worker.enrollment import detect_tailnet_address
 from worker.heartbeat import Heartbeater
 from worker.leases import LeaseTracker
 from worker.media_tools import MediaTools
+from worker.music_pack import MusicPack
 from worker.pause import PauseSwitch
 from worker.role_change import adopt_role_from_heartbeat
 from worker.servers import BackgroundServer, build_peer_file_server_app
@@ -94,11 +95,14 @@ class Daemon:
         start_servers: bool = True,
         timings: DaemonTimings | None = None,
         pause: PauseSwitch | None = None,
+        music_pack: MusicPack | None = None,
     ) -> None:
         """`transport` (every HTTP request: API, downloads, uploads),
         `start_servers=False` and `timings` exist for tests. `pause` is the
         volunteer's switch, shared with the localhost API (a fresh one
-        reading worker.json when not given)."""
+        reading worker.json when not given). `music_pack`: this PC's
+        optional music pack (worker.__main__ builds it; None = none, as on
+        a studio and in most tests)."""
         if not config.is_enrolled or config.role is None:
             raise ValueError("the daemon needs an enrolled config")
         timings = timings or DaemonTimings()
@@ -138,7 +142,9 @@ class Daemon:
             settings=timings.task_settings,
             studio_library=self.library,
             role=self.role,
+            music_pack=music_pack,
         )
+        self.music_pack = music_pack
         self.tailnet_address = config.tailnet_address or detect_tailnet_address()
         self.heartbeater = Heartbeater(
             api=self.api,
@@ -159,6 +165,7 @@ class Daemon:
             ),
             shared_tailnet=config.shared_tailnet,
             on_clips_to_withdraw=self.withdrawer.handle if self.withdrawer else None,
+            music_pack=music_pack,
         )
         self.stage_freed = threading.Event()
         self.stages: dict[TaskKind, StageRunner] = {
@@ -202,6 +209,9 @@ class Daemon:
         logger.info("starting as %s (%s)", self.role, self.config.worker_id)
         self.storage.clean_up_at_start()
         self.status.set(WORKING_FOLDER_KEY, str(self.storage.root))
+        if self.music_pack is not None:
+            # An install cut short by a restart (or by an update) goes on.
+            self.music_pack.resume_interrupted_install()
         # Servers first, so the first heartbeat already carries the real port.
         if self._start_servers:
             self._start_http_server()

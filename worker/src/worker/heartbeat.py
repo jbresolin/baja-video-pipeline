@@ -21,6 +21,12 @@ than contract 2.6.0 refuses that unknown field with 400; the beat is then
 sent again without it, and so is every beat for the next 5 minutes (after
 which we try again, in case the VPS was updated). Such an orchestrator
 never asks for a feature anyway.
+
+Each beat also says where our optional music pack is (worker.music_pack,
+LIVESTACK-87); a ready pack adds "music_removal" to the declared features,
+and the answer may carry Frota's request to install or remove it. An
+orchestrator older than contract 2.22.0 refuses the `music_pack` field the
+same way and is treated the same way: left out for 5 minutes.
 """
 
 import logging
@@ -33,12 +39,14 @@ from shared.models import (
     HeartbeatRequest,
     HeartbeatResponse,
     LeaseHeartbeatStatus,
+    MusicPackReport,
     WorkerRole,
 )
 from shared.protocol import HEARTBEAT_INTERVAL_SECONDS
 from worker.api_client import ApiError, OrchestratorClient, OrchestratorUnreachableError
 from worker.config import CONNECTION_STEP_PENDING_MESSAGE
 from worker.leases import LeaseTracker
+from worker.music_pack import MusicPack
 from worker.pause import PauseSwitch
 from worker.render_features import DECLARED_RENDER_FEATURES
 from worker.status import StatusBoard
@@ -74,6 +82,7 @@ class Heartbeater:
         shared_tailnet: bool = False,
         monotonic: Callable[[], float] = time.monotonic,
         on_clips_to_withdraw: Callable[[list[ClipToWithdraw]], None] | None = None,
+        music_pack: MusicPack | None = None,
     ) -> None:
         """`fixed_interval_seconds` overrides the orchestrator's
         heartbeat_interval_s (in-process test runs beat faster).
@@ -86,7 +95,8 @@ class Heartbeater:
         `shared_tailnet`: WorkerConfig.shared_tailnet, reported in every beat.
         `monotonic`: the steady clock (tests move it by hand).
         `on_clips_to_withdraw`: the studio's ClipWithdrawer.handle, called
-        with the answer's `clips_to_withdraw` when it lists any."""
+        with the answer's `clips_to_withdraw` when it lists any.
+        `music_pack`: this PC's optional music pack; None on a studio."""
         self._api = api
         self._role = role
         self._storage = storage
@@ -103,8 +113,11 @@ class Heartbeater:
         self._shared_tailnet = shared_tailnet
         self._monotonic = monotonic
         self._on_clips_to_withdraw = on_clips_to_withdraw
+        self._music_pack = music_pack
         # When an orchestrator last refused our render_features (steady clock).
         self._render_features_refused_at: float | None = None
+        # The same for the music pack report (an orchestrator before 2.22.0).
+        self._music_pack_refused_at: float | None = None
         self.interval_seconds: float = fixed_interval_seconds or HEARTBEAT_INTERVAL_SECONDS
         # How many of our kept clips the master has archived (status page).
         self.clips_archived_by_master = 0
@@ -143,20 +156,47 @@ class Heartbeater:
             shared_tailnet=self._shared_tailnet,
             render_features=None
             if self._render_features_refused_recently()
-            else (DECLARED_RENDER_FEATURES),
+            else self._declared_render_features(),
+            music_pack=self._music_pack_report(),
         )
 
-    def _render_features_refused_recently(self) -> bool:
-        refused_at = self._render_features_refused_at
+    def _declared_render_features(self) -> list[str]:
+        """What this version can render, plus "music_removal" while the pack is ready."""
+        if self._music_pack is None:
+            return DECLARED_RENDER_FEATURES
+        return [*DECLARED_RENDER_FEATURES, *self._music_pack.render_features()]
+
+    def _music_pack_report(self) -> MusicPackReport | None:
+        if self._music_pack is None or self._refused_recently(self._music_pack_refused_at):
+            return None
+        return self._music_pack.report()
+
+    def _refused_recently(self, refused_at: float | None) -> bool:
         if refused_at is None:
             return False
         return self._monotonic() - refused_at < RETRY_RENDER_FEATURES_AFTER_SECONDS
 
+    def _render_features_refused_recently(self) -> bool:
+        return self._refused_recently(self._render_features_refused_at)
+
     def _send(self, request: HeartbeatRequest) -> HeartbeatResponse:
-        """POST the beat; resend it without render_features if the orchestrator refuses them."""
+        """POST the beat; resend it without a field an older orchestrator refuses.
+
+        First `music_pack` (refused before contract 2.22.0), then
+        `render_features` (refused before 2.6.0): one at a time, so an
+        orchestrator that knows render features keeps getting them.
+        """
         try:
             return self._api.heartbeat(request)
         except ApiError as error:
+            if request.music_pack is not None and refuses_field(error, "music_pack"):
+                logger.info(
+                    "the orchestrator does not know music_pack yet (older than contract"
+                    " 2.22.0); leaving it out of heartbeats for %d s",
+                    RETRY_RENDER_FEATURES_AFTER_SECONDS,
+                )
+                self._music_pack_refused_at = self._monotonic()
+                return self._send(request.model_copy(update={"music_pack": None}))
             if request.render_features is None or not refuses_render_features(error):
                 raise
         logger.info(
@@ -221,6 +261,9 @@ class Heartbeater:
             self._on_role_answer(answer.role)
         if answer.clips_to_withdraw and self._on_clips_to_withdraw is not None:
             self._on_clips_to_withdraw(answer.clips_to_withdraw)
+        if answer.music_pack_command is not None and self._music_pack is not None:
+            # Frota's "Instalar remoção de música" / "Remover" (LIVESTACK-87).
+            self._music_pack.take_command(answer.music_pack_command)
         return answer
 
     def _publish_clips(self) -> None:
@@ -259,7 +302,12 @@ def refuses_render_features(error: ApiError) -> bool:
     Its answer looks like {"code": "validation_error", "details": {"errors":
     [{"loc": ["body", "render_features"], "msg": "Extra inputs are not permitted"}]}}.
     """
+    return refuses_field(error, "render_features")
+
+
+def refuses_field(error: ApiError, field_name: str) -> bool:
+    """True for a 400 whose validation errors name `field_name` of the request body."""
     if error.status_code != 400 or error.code != "validation_error":
         return False
     problems = error.details.get("errors") or []
-    return any("render_features" in (problem.get("loc") or []) for problem in problems)
+    return any(field_name in (problem.get("loc") or []) for problem in problems)

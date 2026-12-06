@@ -30,7 +30,7 @@ from review_ui.presence_view import presence_sentence
 from review_ui.request_context import orchestrator_for, render_fragment
 from review_ui.routes_job import build_passagem_help
 from review_ui.templating import media_url
-from shared.models import ReviewAction, ReviewUpdate, utc_now
+from shared.models import Job, MusicChoice, ReviewAction, ReviewUpdate, utc_now
 
 router = APIRouter(prefix="/review/api")
 
@@ -116,6 +116,26 @@ async def render_now(request: Request, job_id: str) -> JSONResponse:
     return JSONResponse(
         {"job": job.model_dump(mode="json"), "message": text("result_hold.released")}
     )
+
+
+@router.post("/jobs/{job_id}/keep-music")
+async def keep_music(request: Request, job_id: str) -> JSONResponse:
+    """ "Processar sem remover a música" (LIVESTACK-87): save "Música: manter" now.
+
+    For a job waiting for a PC with the music pack. Only the music choice
+    is sent; everything else of the review stays as saved.
+    """
+    orchestrator = orchestrator_for(request)
+
+    def save_keep() -> Job:
+        job = orchestrator.get_job(job_id)
+        update = ReviewUpdate(
+            expected_version=job.version, action=ReviewAction.SAVE, music=MusicChoice.KEEP
+        )
+        return orchestrator.update_review(job_id, update)
+
+    job = await run_in_threadpool(save_keep)
+    return JSONResponse({"job": job.model_dump(mode="json"), "message": text("music_wait.done")})
 
 
 @router.post("/jobs/{job_id}/regenerate-proxy")

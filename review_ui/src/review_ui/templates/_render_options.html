@@ -33,4 +33,16 @@
   <label class="check"><input type="checkbox" name="no_audio" {% if job.no_audio %}checked{% endif %}>
     {{ t("render.no_audio") }}</label>
   <p class="hint">{{ t("render.no_audio.hint") }}</p>
+
+  {# "Música de fundo" (LIVESTACK-87): keep, reduce or remove. Always the same
+     three choices and hints, whatever is picked, so nothing below moves. #}
+  <fieldset class="choices music-choice" id="music-choice">
+    <legend>{{ t("render.music") }}</legend>
+    {% for value, label, checked in music_box.choices %}
+    <label><input type="radio" name="music" value="{{ value }}" {% if checked %}checked{% endif %}> {{ label }}</label>
+    {% endfor %}
+    <p class="hint">{{ t("render.music.hint") }}</p>
+    <p class="hint">{{ t("render.music.reduce.hint") }}</p>
+    <p class="hint">{{ t("render.music.no_audio.hint") }}</p>
+  </fieldset>
 </fieldset>

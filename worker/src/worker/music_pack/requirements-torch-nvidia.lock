@@ -1,0 +1,13 @@
+# PyTorch for NVIDIA GPUs, for the music pack (LIVESTACK-87, design §53).
+#
+# From PyTorch's own index for CUDA 12.8, the build that also runs on RTX 50
+# cards (the test PC was an RTX 5080):
+#   uv pip install --no-deps --index-url https://download.pytorch.org/whl/cu128 -r <this file>
+# Their other dependencies are pinned in requirements-pypi.lock.
+#
+# NOT hash-pinned yet: the versions are exact, but this file was written on a
+# machine that cannot reach download.pytorch.org, so the wheels' SHA-256 could
+# not be read. `python tools/lock_music_pack.py --torch-hashes` adds them on a
+# machine that can (then the install adds --require-hashes by itself).
+torch==2.7.1+cu128
+torchaudio==2.7.1+cu128

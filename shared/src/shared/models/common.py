@@ -37,6 +37,12 @@ CropPosition = Annotated[float, Field(ge=0, le=1)]
 # a newer worker may declare one an older orchestrator does not know.
 RenderFeatureName = Annotated[str, Field(pattern=r"^[a-z0-9_]{1,40}$")]
 
+# "Reduzir" on the job page (LIVESTACK-87): how far the music stem is turned
+# down, in decibels. -18 dB leaves it clearly in the background; nearer 0
+# it is hardly reduced, below -40 it is as good as removed ("remover").
+DEFAULT_MUSIC_REDUCE_DB = -18.0
+MusicReduceDb = Annotated[float, Field(ge=-40, le=-3)]
+
 # A general video's title or second line (LIVESTACK-74, "Vídeo geral"), as
 # typed on the job page: "Entrevista · Diretor de prova". One pill of the
 # lower third each; 60 characters fit at the pills' full size or a step smaller.

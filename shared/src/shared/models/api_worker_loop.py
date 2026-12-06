@@ -22,6 +22,7 @@ from shared.models.enums import (
     WorkerRole,
 )
 from shared.models.job import Lease
+from shared.models.music_pack import MusicPackCommand, MusicPackReport
 
 
 class Measurement(ReceivedByServer):
@@ -90,6 +91,12 @@ class HeartbeatRequest(ReceivedByServer):
     # refuses this field (400): the worker then sends its beats without it
     # for a while (worker/heartbeat.py).
     render_features: list[RenderFeatureName] | None = Field(default=None, max_length=32)
+    # Where this worker's optional music pack is (LIVESTACK-87). Left out by
+    # workers before 0.13.0; sending it also asks for `music_pack_command`
+    # in the answer. An orchestrator older than contract 2.22.0 refuses
+    # this field (400): the worker then leaves it out for a while, as for
+    # `render_features`.
+    music_pack: MusicPackReport | None = None
 
 
 # Values a newer orchestrator may add (a job state, a lease status, a role)
@@ -130,6 +137,10 @@ class HeartbeatResponse(ReadByClients):
     # switch master and worker on Admin → Workers ("Tornar master"); a
     # worker whose running role differs saves this one and restarts.
     role: WorkerRoleOrNewer | None = None
+    # An admin's "install" or "remove" for this worker's music pack
+    # (LIVESTACK-87), repeated in every answer until the worker's report
+    # names its id. Only sent to workers that reported `music_pack`.
+    music_pack_command: MusicPackCommand | None = None
 
 
 class LeaseRenewRequest(ReceivedByServer):

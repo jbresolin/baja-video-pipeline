@@ -6,6 +6,7 @@ it, without running PyInstaller.
 """
 
 import ast
+import os
 from pathlib import Path
 
 import pytest
@@ -167,6 +168,28 @@ def test_the_localhost_page_script_is_bundled_as_data(tmp_path):
     collected = [arguments[i + 1] for i, a in enumerate(arguments) if a == "--collect-data"]
     assert "worker.page_assets" in collected
     assert resources.files("worker.page_assets").joinpath("page.js").is_file()
+
+
+def test_the_music_packs_files_are_bundled_as_plain_files(tmp_path):
+    # Arrange: the optional music pack (LIVESTACK-87) ships a script and
+    # model code that the pack's own Python runs. They are .py files the
+    # worker never imports, and PyInstaller's --collect-data leaves .py
+    # files out, so the folder must be copied whole with --add-data.
+
+    # Act: ask for the PyInstaller command line.
+    arguments = build.pyinstaller_arguments([], tmp_path / "dist", tmp_path)
+
+    # Assert: the lock files travel as package data, and the runtime folder
+    # is copied to the same place inside the bundle where the worker looks
+    # for it (next to the worker.music_pack package).
+    collected = [arguments[i + 1] for i, a in enumerate(arguments) if a == "--collect-data"]
+    added = [arguments[i + 1] for i, a in enumerate(arguments) if a == "--add-data"]
+    assert "worker.music_pack" in collected, "the lock files are package data"
+    assert len(added) == 1, "one folder is copied as plain files"
+    source, bundle_folder = added[0].rsplit(os.pathsep, 1)
+    assert bundle_folder == "worker/music_pack/runtime", "where the worker looks for the script"
+    assert (Path(source) / "separate_stems.py").is_file(), "the folder really holds the script"
+    assert (Path(source) / "licences" / "THIRD_PARTY_NOTICES.md").is_file(), "and the notices"
 
 
 def test_the_tray_is_a_windowed_onedir_exe_from_entry_tray(tmp_path):

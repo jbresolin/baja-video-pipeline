@@ -134,7 +134,13 @@ def build_info_source(version: str, enroll_url: str | None, modules: list[str]) 
 # --- 3. PyInstaller -------------------------------------------------------
 
 # Packages whose non-Python files must ship inside the frozen worker.
-DATA_PACKAGES = ("worker.overlay_theme", "worker.page_assets")
+DATA_PACKAGES = ("worker.overlay_theme", "worker.page_assets", "worker.music_pack")
+# Folders copied into the frozen worker as plain files, .py files included
+# (--collect-data leaves .py files out): the music pack's script, the
+# vendored model code and the licence texts (LIVESTACK-87). The pack's own
+# Python runs them; the worker never imports them. Given as (folder in the
+# repository, folder inside the bundle).
+PLAIN_FILE_FOLDERS = (("worker/src/worker/music_pack/runtime", "worker/music_pack/runtime"),)
 
 
 def pyinstaller_arguments(modules: list[str], dist: Path, work: Path) -> list[str]:
@@ -165,6 +171,10 @@ def pyinstaller_arguments(modules: list[str], dist: Path, work: Path) -> list[st
     # (worker.overlay_theme), and the localhost page's script.
     for package in DATA_PACKAGES:
         arguments += ["--collect-data", package]
+    for source_folder, bundle_folder in PLAIN_FILE_FOLDERS:
+        # os.pathsep (";" on Windows) keeps a drive letter's colon unambiguous.
+        source = REPO_ROOT / source_folder
+        arguments += ["--add-data", f"{source}{os.pathsep}{bundle_folder}"]
     for module in modules:
         arguments += ["--hidden-import", module]
     return arguments

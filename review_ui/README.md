@@ -116,6 +116,25 @@ rules as `shared/framing.py` (tested in Node); the server side is
 so; Frota shows what each worker version can render; Configurações holds
 the bot's reply to vertical videos.
 
+**Música de fundo** (LIVESTACK-87, design §53). In the same box:
+**manter / reduzir / remover** (three radio buttons, `music`; the hints
+under them are always all there, so choosing moves nothing), with the
+risks in the page's words: quiet speech under loud music can vanish,
+reduced music can still be recognised by platforms, nothing is
+guaranteed about copyright; "Sem áudio" wins. A delivered clip whose
+music no longer matches says so ("está com a música “mantida”; a revisão
+agora diz “removida”"). A job waiting for a PC with the music pack says
+so and has a banner with **"Processar sem remover a música"**
+(`POST /review/api/jobs/{id}/keep-music`: saves `keep`, the page
+reloads). Under "Ver clipe", a clip whose music was reduced or removed
+has **"Ouvir: resultado / original"** (`static/js/clip_listen.js`, tested
+in Node): "original" mutes the preview and plays the review proxy's
+sound from the clip's cut-in. Frota shows each PC's music pack (state,
+step, speed); **Admin → Workers** has its column with "Instalar remoção
+de música" / "Reparar" / "Remover" (asking first) and, always on the
+page, the model's attribution; Configurações holds the reduce level.
+All of it is shaped in `music_removal_view.py`.
+
 **Official pass results** (LIVESTACK-47). For a prova in the
 pass-results configuration (`Job.pass_result.configured`), the job page has
 **"Mostrar resultado da passagem"** under "Mostrar o número da passagem",
@@ -391,6 +410,7 @@ base Caddy as `bvp-review-ui:8001` on `baja-edge`.
 | `pass_result_view.py`, `pass_results_settings_view.py`, `pass_results_trial_view.py` | The official result of the passagem: the job page's line, the Settings block (status, refusals) and "Testar" (LIVESTACK-47) |
 | `pass_speed_view.py` | The top speed under the clock: the speed mark's row of the "Cronômetro" block and the preview's speed (LIVESTACK-67) |
 | `pass_clock_view.py`, `overlay_preview.py` | The running clock's block and the overlay preview's data; the scoped overlay theme (LIVESTACK-48); `GET …/pass-blocks` for unsaved values is in `routes_api.py` (LIVESTACK-53) |
+| `music_removal_view.py` | "Música de fundo" on the job page, the "process without removing the music" banner, "Ouvir: resultado / original", and each PC's music pack on Frota and Admin → Workers (LIVESTACK-87) |
 | `render_options_view.py` | The job page's "Imagem e som" box: orientation sentence, whether "Enquadramento" applies, the choices (LIVESTACK-50) |
 | `result_hold_view.py` | "Esperar o resultado oficial" next to "Pronto", and the banner with "Renderizar agora" while a render waits (LIVESTACK-62) |
 | `event_log_view.py` | Orchestrator events (`Event`) in words: actor names, state changes, reasons; used by the job and fleet pages |
