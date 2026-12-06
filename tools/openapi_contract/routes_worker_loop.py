@@ -7,6 +7,7 @@ from shared.models import (
     ClaimRequest,
     ClaimResponse,
     ClipArchivedRequest,
+    ClipWithdrawnRequest,
     DeliveredRequest,
     FailedRequest,
     HeartbeatRequest,
@@ -52,7 +53,15 @@ def heartbeat(worker_id: str, body: HeartbeatRequest) -> HeartbeatResponse:
 
     `render_features` (contract 2.6.0) replaces the worker's declared render
     features on every beat; left out = none. An orchestrator older than
-    2.6.0 answers 400 to it; the worker then beats without it for 5 min."""
+    2.6.0 answers 400 to it; the worker then beats without it for 5 min.
+
+    `clips_to_withdraw` (contract 2.20.0, LIVESTACK-90) is in the answer
+    only for a studio that declared the render feature "withdraw_clip":
+    the clips of videos discarded after delivery, each with the paths its
+    versions were delivered under and their SHA-256. The studio deletes a
+    file only when its content has one of those hashes, and confirms with
+    `POST /jobs/{id}/clip-withdrawn`; until then the clip is listed on
+    every beat. Left out of the answer for every other worker."""
     not_implemented()
 
 
@@ -414,6 +423,24 @@ def clip_archived(job_id: str, body: ClipArchivedRequest) -> JobStateResponse:
 
 
 @router.post(
+    "/jobs/{job_id}/clip-withdrawn",
+    tags=["delivery"],
+    summary="Studio: nothing of a discarded job's clip is left in the clip folder",
+    response_model=JobStateResponse,
+    responses=error_responses(400, 401, 403, 404),
+)
+def clip_withdrawn(job_id: str, body: ClipWithdrawnRequest) -> JobStateResponse:
+    """Studio role only (403 otherwise). Answers what the heartbeat's
+    `clips_to_withdraw` asked (LIVESTACK-90): the clip is out of
+    latest.m3u and every file of it is deleted (or none was there).
+    `Job.studio_withdrawal` becomes `withdrawn` and the clip is no longer
+    listed. Not sent while a file is still held open. Repeating it, or
+    sending it for a job that is not waiting for it (restored meanwhile),
+    is a no-op 200. The job's state does not change."""
+    not_implemented()
+
+
+@router.post(
     "/jobs/{job_id}/delivered",
     tags=["delivery"],
     summary="Studio ACK after a direct push from a worker",
@@ -423,5 +450,7 @@ def clip_archived(job_id: str, body: ClipArchivedRequest) -> JobStateResponse:
 def delivered(job_id: str, body: DeliveredRequest = Body(...)) -> JobStateResponse:
     """Studio role only (403 otherwise). Accepted from `claimed` (the
     orchestrator records claimed → uploaded → delivered, route `direct`)
-    or from `uploaded`. Then → done. Repeating the call is a no-op 200."""
+    or from `uploaded`. Then → done. Repeating the call is a no-op 200.
+    For a job discarded meanwhile: 409 as for any other state, and the
+    clip named is listed for withdrawal (LIVESTACK-90)."""
     not_implemented()

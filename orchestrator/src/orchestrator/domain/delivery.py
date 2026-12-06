@@ -15,6 +15,7 @@ from orchestrator.db.database import from_db_time, to_db_time
 from orchestrator.domain.clip_archive import outbox_copy_still_needed, record_clip_version
 from orchestrator.domain.clip_names import clip_names_for_job, name_styles
 from orchestrator.domain.clip_preview_status import preview_status
+from orchestrator.domain.clip_withdrawal import withdraw_clip_that_arrived_after_discard
 from orchestrator.domain.job_view import clip_download_file_name, require_job_row
 from orchestrator.domain.leases import require_active_lease, sweep_expired_leases
 from orchestrator.domain.render_inputs import compare_newest_clip
@@ -96,6 +97,20 @@ def acknowledge_direct_push(
     if not is_safe_relative_path(request.relative_path):
         raise ApiError(400, ErrorCode.VALIDATION_ERROR, "relative_path is not a safe clip path")
     actor = events_repo.worker_actor(worker_row["id"])
+    # The video was discarded while its clip was on the way: the ACK is
+    # refused like any ACK that no longer applies, but the clip it names is
+    # in the studio now, so it is asked back (LIVESTACK-90).
+    if withdraw_clip_that_arrived_after_discard(
+        context,
+        worker_row,
+        job_id,
+        sha256=request.sha256,
+        size_bytes=request.size_bytes,
+        relative_path=request.relative_path,
+    ):
+        raise from_illegal_transition(
+            IllegalTransitionError(JobState.DISCARDED, JobState.DELIVERED)
+        )
     with context.database.transaction() as connection:
         now = context.clock.now()
         sweep_expired_leases(connection, now)
@@ -163,6 +178,19 @@ def acknowledge_outbox_pull(
 ) -> JobStateResponse:
     require_studio(worker_row)
     actor = events_repo.worker_actor(worker_row["id"])
+    # Discarded while the studio was pulling it from the outbox: refused,
+    # and the copy the studio now has is asked back (LIVESTACK-90).
+    if is_safe_relative_path(request.relative_path) and withdraw_clip_that_arrived_after_discard(
+        context,
+        worker_row,
+        job_id,
+        sha256=request.sha256,
+        size_bytes=None,
+        relative_path=request.relative_path,
+    ):
+        raise from_illegal_transition(
+            IllegalTransitionError(JobState.DISCARDED, JobState.DELIVERED)
+        )
     mismatch = None
     with context.database.transaction() as connection:
         now = context.clock.now()

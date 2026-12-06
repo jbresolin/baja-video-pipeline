@@ -18,6 +18,7 @@ from shared.state_machine import (
     RETRYABLE_STATES,
     IllegalTransitionError,
     is_transition_allowed,
+    restore_target_for,
     retry_target_for,
     validate_transition,
 )
@@ -55,6 +56,13 @@ LEGAL_TRANSITIONS = [
     (JobState.FAILED, JobState.PROXY_READY),
     (JobState.FAILED, JobState.READY),
     (JobState.FAILED, JobState.DISCARDED),
+    # A reviewer discards a video that was already processed, at any point
+    # from the render to the finished delivery (LIVESTACK-90): it turned
+    # out to be one that should never have gone to the studio.
+    (JobState.CLAIMED, JobState.DISCARDED),
+    (JobState.UPLOADED, JobState.DISCARDED),
+    (JobState.DELIVERED, JobState.DISCARDED),
+    (JobState.DONE, JobState.DISCARDED),
     # A reviewer restores a discarded job to where it was discarded from
     # (LIVESTACK-38: discard can be undone).
     (JobState.DISCARDED, JobState.AWAITING_REVIEW),
@@ -114,14 +122,15 @@ ILLEGAL_TRANSITIONS = [
     # A restored job goes back to where it was; never past it.
     (JobState.DISCARDED, JobState.CLAIMED),
     (JobState.DISCARDED, JobState.DONE),
-    # Discard is only for jobs a reviewer can see (awaiting_review, ready,
-    # failed); a job waiting for its proxy, or already processing or
-    # delivered, cannot be discarded. (A *received* job can: intake
+    # Discard is only for jobs a reviewer can see; a job still waiting for
+    # its proxy cannot be discarded. (A *received* job can: intake
     # discards duplicates as soon as they exist, see LEGAL_TRANSITIONS and
     # tests/orchestrator/test_duplicate_videos.py.)
     (JobState.PROXY_READY, JobState.DISCARDED),
-    (JobState.CLAIMED, JobState.DISCARDED),
-    (JobState.DONE, JobState.DISCARDED),
+    # A restored job never jumps back into the middle of the delivery: it
+    # is rendered again from ready (restore_target_for, further down).
+    (JobState.DISCARDED, JobState.UPLOADED),
+    (JobState.DISCARDED, JobState.DELIVERED),
     # Only received, proxy_ready and claimed can fail; a job waiting for a
     # human, or a delivered clip, cannot.
     (JobState.AWAITING_REVIEW, JobState.FAILED),
@@ -187,11 +196,13 @@ def test_discardable_and_retryable_states_match_the_table():
     assert is_transition_allowed(JobState.FAILED, JobState.READY)
 
 
-def test_discarded_can_only_go_back_to_where_a_discard_comes_from():
-    # "restore" undoes a discard, so the states a discarded job may go to
-    # are exactly the states a job may be discarded from.
+def test_discarded_can_only_go_back_to_where_restore_sends_it():
+    # "restore" undoes a discard. For every state a job may be discarded
+    # from, restore_target_for says where the job goes back to, and the
+    # table must allow exactly those moves out of "discarded" and no other.
     discard_sources = {s for s in JobState if is_transition_allowed(s, JobState.DISCARDED)}
-    assert ALLOWED_TRANSITIONS[JobState.DISCARDED] == discard_sources
+    restore_targets = {restore_target_for(source) for source in discard_sources}
+    assert ALLOWED_TRANSITIONS[JobState.DISCARDED] == restore_targets
     # Anything else is refused, and the error lists the legal targets.
     with pytest.raises(IllegalTransitionError) as caught:
         validate_transition(JobState.DISCARDED, JobState.DONE)
@@ -237,3 +248,35 @@ def test_retry_target_refuses_a_state_a_job_cannot_fail_from():
     # bug in the caller. A ValueError makes that bug loud.
     with pytest.raises(ValueError):
         retry_target_for(JobState.DONE)
+
+
+@pytest.mark.parametrize(
+    ("discarded_from", "expected_target"),
+    [
+        # Before processing: straight back to where it was (LIVESTACK-38).
+        (JobState.AWAITING_REVIEW, JobState.AWAITING_REVIEW),
+        (JobState.READY, JobState.READY),
+        (JobState.FAILED, JobState.FAILED),
+        # A duplicate discarded by intake goes back to the start of the line.
+        (JobState.RECEIVED, JobState.RECEIVED),
+        # After processing (LIVESTACK-90): to ready, never back into the
+        # delivery. The outbox file is gone and the studio copy was
+        # withdrawn, so the clip must be rendered and delivered again.
+        (JobState.CLAIMED, JobState.READY),
+        (JobState.UPLOADED, JobState.READY),
+        (JobState.DELIVERED, JobState.READY),
+        (JobState.DONE, JobState.READY),
+        # A job discarded before the pipeline recorded where from: a
+        # reviewer looks at it again.
+        (None, JobState.AWAITING_REVIEW),
+    ],
+)
+def test_restore_returns_the_job_to_where_it_can_continue(discarded_from, expected_target):
+    # Act: ask where "Restaurar" sends a job discarded from that state.
+    target = restore_target_for(discarded_from)
+
+    # Assert: the expected state, and a move the table allows.
+    assert target == expected_target, (
+        f"a job discarded from {discarded_from} goes to the wrong state"
+    )
+    assert is_transition_allowed(JobState.DISCARDED, target), "the table must allow the restore"

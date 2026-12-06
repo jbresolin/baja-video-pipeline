@@ -8,6 +8,7 @@ from pathlib import PurePosixPath
 from orchestrator.db.database import from_db_time
 from orchestrator.domain.clip_names import clip_names_for_job, name_styles
 from orchestrator.domain.clip_preview_status import preview_status
+from orchestrator.domain.clip_withdrawal import studio_withdrawal_of
 from orchestrator.domain.duplicates import duplicates_of
 from orchestrator.domain.pass_clock import pass_clock_for_job
 from orchestrator.domain.pass_results import pass_result_for_job
@@ -229,6 +230,10 @@ def job_from_row(
         failed_from=JobState(row["failed_from"]) if row["failed_from"] else None,
         discarded_from=JobState(row["discarded_from"]) if row["discarded_from"] else None,
         discard_grace_ends_at=from_db_time(row["discard_grace_ends_at"]),
+        # Discard after processing (LIVESTACK-90): must a discard be
+        # acknowledged, and has the studio taken the clip out of its folder?
+        clip_may_be_in_studio=len(versions) > 0,
+        studio_withdrawal=studio_withdrawal_of(connection, row),
         # Duplicate videos (LIVESTACK-51 item 3).
         duplicate_of=row["duplicate_of"],
         duplicates=duplicates_of(connection, row["id"]),

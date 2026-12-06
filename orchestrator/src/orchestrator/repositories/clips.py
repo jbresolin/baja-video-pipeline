@@ -60,6 +60,23 @@ def next_version_number(connection: sqlite3.Connection, job_id: str) -> int:
     return row["next"]
 
 
+def list_shas_shared_with_kept_jobs(connection: sqlite3.Connection, job_id: str) -> set[str]:
+    """The job's clip hashes that are also a clip of another job that is not discarded."""
+    rows = connection.execute(
+        """
+        SELECT mine.sha256 FROM clip_versions mine
+        WHERE mine.job_id = ?
+          AND EXISTS (SELECT 1 FROM clip_versions other
+                      JOIN jobs ON jobs.id = other.job_id
+                      WHERE other.sha256 = mine.sha256
+                        AND other.job_id != mine.job_id
+                        AND jobs.state != 'discarded')
+        """,
+        (job_id,),
+    ).fetchall()
+    return {row["sha256"] for row in rows}
+
+
 def set_render_inputs(
     connection: sqlite3.Connection, job_id: str, sha256: str, render_inputs_json: str
 ) -> None:

@@ -4,7 +4,7 @@ import sqlite3
 from datetime import datetime
 
 from orchestrator.context import OrchestratorContext
-from orchestrator.domain import clip_archive
+from orchestrator.domain import clip_archive, clip_withdrawal
 from orchestrator.domain.archive_rules import offer_archive_clip
 from orchestrator.domain.discard import discard_grace_is_over
 from orchestrator.domain.fleet_snapshot import FleetSnapshot, accepts_new_raws, is_paused
@@ -102,6 +102,9 @@ def process_heartbeat(
         clip_archive.store_held_clips(connection, worker_id, request.held_clips)
         archived_clips = clip_archive.archived_among(connection, request.held_clips)
         refreshed_row = workers_repo.get_worker_row(connection, worker_id)
+        # Clips of discarded videos the studio must take out of its folder
+        # (LIVESTACK-90); None, so left out, for everyone but such a studio.
+        clips_to_withdraw = clip_withdrawal.clips_to_withdraw_for(connection, refreshed_row)
 
     return HeartbeatResponse(
         lease_status=lease_status,
@@ -109,6 +112,7 @@ def process_heartbeat(
         accepting_new_raws=accepts_new_raws(refreshed_row),
         deletable_job_ids=deletable,
         archived_clip_sha256s=archived_clips,
+        clips_to_withdraw=clips_to_withdraw,
         # Only to workers that sent their own role (see HeartbeatRequest.role).
         role=WorkerRole(refreshed_row["role"]) if request.role is not None else None,
     )

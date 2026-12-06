@@ -15,6 +15,7 @@ from orchestrator.domain import (
     clip_archive,
     clip_downloads,
     clip_previews,
+    clip_withdrawal,
     delivery,
     fleet,
     media_info,
@@ -30,6 +31,7 @@ from shared.models import (
     ClaimRequest,
     ClaimResponse,
     ClipArchivedRequest,
+    ClipWithdrawnRequest,
     DeliveredRequest,
     FailedRequest,
     HeartbeatRequest,
@@ -275,6 +277,16 @@ def clip_archived(
     context: OrchestratorContext = Depends(get_context),
 ) -> JobStateResponse:
     return clip_archive.confirm_clip_archived(context, worker_row, job_id, body)
+
+
+@router.post("/jobs/{job_id}/clip-withdrawn", response_model=JobStateResponse, tags=["delivery"])
+def clip_withdrawn(
+    job_id: str,
+    body: ClipWithdrawnRequest,
+    worker_row: sqlite3.Row = Depends(require_worker),
+    context: OrchestratorContext = Depends(get_context),
+) -> JobStateResponse:
+    return clip_withdrawal.confirm_clip_withdrawn(context, worker_row, job_id, body)
 
 
 @router.post("/jobs/{job_id}/delivered", response_model=JobStateResponse, tags=["delivery"])

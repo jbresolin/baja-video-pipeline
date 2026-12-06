@@ -222,9 +222,18 @@ def update_review(job_id: str, body: ReviewUpdate) -> Job:
       results or all of it is already there. A `save` on a held job
       releases it at once when the result is in or nothing is left to wait
       for. Left out or false: rendered at once, as before.
-    * `action: discard` from awaiting_review/ready/failed → discarded (final):
-      leases revoked, the VPS inbox copy deleted, and holders get the job in
-      `deletable_job_ids` on their next heartbeat. Fields are not required.
+    * `action: discard` from awaiting_review/ready/failed, and also from
+      claimed/uploaded/delivered/done (LIVESTACK-90) → discarded: leases
+      revoked and the outbox file removed; raws are kept for the discard
+      grace period, then holders get the job in `deletable_job_ids`. Fields
+      are not required. When `Job.clip_may_be_in_studio` is true the request
+      must carry `acknowledge_delivered_clip: true`, else 422
+      `validation_error` with `details.field` naming it: the studio is then
+      asked to withdraw the clip (`Job.studio_withdrawal`).
+    * `action: restore` from discarded → `Job.discarded_from`, or `ready`
+      when that was claimed/uploaded/delivered/done (rendered and delivered
+      again; the request to the studio is dropped). 409 `raw_unavailable`
+      after the grace period when no copy of the raw is left.
     * `action: retry` from failed → `Job.failed_from` (`received`,
       `proxy_ready`, or `ready` for a job that failed while `claimed`);
       clears `Job.failure` and `failed_from`. Fields and cuts may be

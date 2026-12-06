@@ -184,12 +184,16 @@ class ReviewAction(StrEnum):
     READY = "ready"
     # Store and send an already processed job back to ready (cut changed).
     REPROCESS = "reprocess"
-    # Drop the job (awaiting_review, ready or failed → discarded).
+    # Drop the job (→ discarded), from awaiting_review, ready or failed, and
+    # since LIVESTACK-90 also after processing (claimed, uploaded, delivered,
+    # done). When a clip may be in the studio, the request must carry
+    # ReviewUpdate.acknowledge_delivered_clip.
     DISCARD = "discard"
     # Try again after a worker failure (failed → Job.failed_from; claimed → ready).
     RETRY = "retry"
-    # Undo a discard (discarded → Job.discarded_from). Always works within
-    # the discard grace period; after it only while a raw copy is left.
+    # Undo a discard (discarded → Job.discarded_from; → ready when it was
+    # discarded after processing). Always works within the discard grace
+    # period; after it only while a raw copy is left.
     RESTORE = "restore"
 
 
@@ -383,6 +387,11 @@ class RenderFeature(StrEnum):
     # come from the VPS (LIVESTACK-81) the worker draws its vendored one.
     # Installer 0.12.0.
     LAYOUT_ENGINE_1 = "layout_engine_1"
+    # Also an ability, and the studio's (LIVESTACK-90): it takes the clip of
+    # a discarded video out of latest.m3u and its folder when the heartbeat
+    # answer lists it (HeartbeatResponse.clips_to_withdraw). Only a studio
+    # that declared it is asked. Installer 0.12.0.
+    WITHDRAW_CLIP = "withdraw_clip"
 
 
 class PassResultProblem(StrEnum):

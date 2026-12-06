@@ -32,7 +32,7 @@ UPDATABLE_JOB_COLUMNS = frozenset(
         "show_pass_result", "largada_s", "show_clock", "duplicate_of",
         "result_hold_until", "speed_mark_s", "result_mark_s",
         "general_video", "general_title", "general_second_line", "no_lower_third",
-        "general_clip_path",
+        "general_clip_path", "clip_withdrawal_requested_at", "clip_withdrawn_at",
     }
 )  # fmt: skip
 
@@ -204,6 +204,15 @@ def list_delivered_job_rows(connection: sqlite3.Connection) -> list[sqlite3.Row]
     return connection.execute(
         "SELECT * FROM jobs WHERE state IN ('delivered', 'done')"
         " AND clip_delivered_at IS NOT NULL ORDER BY clip_delivered_at DESC, id"
+    ).fetchall()
+
+
+def list_job_rows_awaiting_clip_withdrawal(connection: sqlite3.Connection) -> list[sqlite3.Row]:
+    """Discarded jobs whose clip the studio has not confirmed withdrawn, oldest request first."""
+    return connection.execute(
+        "SELECT * FROM jobs WHERE state = 'discarded'"
+        " AND clip_withdrawal_requested_at IS NOT NULL AND clip_withdrawn_at IS NULL"
+        " ORDER BY clip_withdrawal_requested_at, id"
     ).fetchall()
 
 

@@ -54,6 +54,8 @@ ALLOWED_TRANSITIONS: dict[JobState, frozenset[JobState]] = {
             JobState.READY,
             # The worker reported an unrecoverable error (POST /jobs/{id}/failed).
             JobState.FAILED,
+            # A reviewer dropped it while it was being rendered (LIVESTACK-90).
+            JobState.DISCARDED,
         }
     ),
     JobState.FAILED: frozenset(
@@ -68,8 +70,10 @@ ALLOWED_TRANSITIONS: dict[JobState, frozenset[JobState]] = {
         }
     ),
     # A reviewer chose "restore": back to where it was discarded from
-    # (Job.discarded_from). Reviewers discard from the first three states;
-    # intake discards duplicates while they are still "received".
+    # (Job.discarded_from), see restore_target_for. Reviewers discard from
+    # the first three states, and after processing (then the job goes to
+    # ready, not back to claimed/uploaded/delivered/done); intake discards
+    # duplicates while they are still "received".
     JobState.DISCARDED: frozenset(
         {JobState.AWAITING_REVIEW, JobState.READY, JobState.FAILED, JobState.RECEIVED}
     ),
@@ -79,6 +83,8 @@ ALLOWED_TRANSITIONS: dict[JobState, frozenset[JobState]] = {
             JobState.DELIVERED,
             # A reviewer changed the cut before delivery finished.
             JobState.READY,
+            # A reviewer dropped it while it waited for the studio (LIVESTACK-90).
+            JobState.DISCARDED,
         }
     ),
     JobState.DELIVERED: frozenset(
@@ -87,10 +93,20 @@ ALLOWED_TRANSITIONS: dict[JobState, frozenset[JobState]] = {
             JobState.DONE,
             # Reprocessing requested after delivery; the new clip replaces the old.
             JobState.READY,
+            # A reviewer dropped a delivered video; its clip is withdrawn from
+            # the studio (LIVESTACK-90).
+            JobState.DISCARDED,
         }
     ),
-    # Reprocessing requested on a finished job.
-    JobState.DONE: frozenset({JobState.READY}),
+    JobState.DONE: frozenset(
+        {
+            # Reprocessing requested on a finished job.
+            JobState.READY,
+            # A reviewer dropped a finished video; its clip is withdrawn from
+            # the studio (LIVESTACK-90).
+            JobState.DISCARDED,
+        }
+    ),
 }
 
 # States from which a reviewer's "reprocess" action is accepted.
@@ -98,9 +114,10 @@ REPROCESSABLE_STATES: frozenset[JobState] = frozenset(
     {JobState.CLAIMED, JobState.UPLOADED, JobState.DELIVERED, JobState.DONE}
 )
 
-# States from which a reviewer's "discard" action is accepted (design §4).
+# States from which a reviewer's "discard" action is accepted (design §4):
+# before processing, and since LIVESTACK-90 after it too (design §51).
 DISCARDABLE_STATES: frozenset[JobState] = frozenset(
-    {JobState.AWAITING_REVIEW, JobState.READY, JobState.FAILED}
+    {JobState.AWAITING_REVIEW, JobState.READY, JobState.FAILED} | REPROCESSABLE_STATES
 )
 
 # States from which a reviewer's "restore" action is accepted.
@@ -128,6 +145,26 @@ def retry_target_for(failed_from: JobState) -> JobState:
     if failed_from == JobState.CLAIMED:
         return JobState.READY
     return failed_from
+
+
+def restore_target_for(discarded_from: JobState | None) -> JobState:
+    """Where "restore" sends a discarded job, given the state it was discarded from.
+
+    Before processing (awaiting_review, ready, failed, received) it goes
+    straight back. After processing (claimed, uploaded, delivered, done)
+    it goes to ready: the discard removed the outbox file and withdrew the
+    clip from the studio, so the clip has to be rendered and delivered
+    again, with the same review data (LIVESTACK-90).
+
+    None is a job discarded before `discarded_from` existed: it was
+    awaiting review or ready, and awaiting_review is the safe choice (a
+    reviewer looks again).
+    """
+    if discarded_from is None:
+        return JobState.AWAITING_REVIEW
+    if discarded_from in REPROCESSABLE_STATES:
+        return JobState.READY
+    return discarded_from
 
 
 class IllegalTransitionError(ValueError):

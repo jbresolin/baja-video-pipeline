@@ -157,7 +157,19 @@ from tools.openapi_contract import (
 # `not_with_verdict` with `refused_key` "or", `too_many`).
 # PassResultTestResponse.result_column. The line is still
 # ProcessTask.pass_result_text: workers unchanged; VPS only.
-CONTRACT_VERSION = "2.19.0"
+# 2.20.0: discard after processing, and the clip withdrawn from the studio
+# (LIVESTACK-90, design §51). Review action `discard` is also accepted from
+# claimed, uploaded, delivered and done; ReviewUpdate.
+# acknowledge_delivered_clip (422 validation_error naming the field when a
+# clip may be in the studio and it is missing); `restore` of such a job
+# goes to ready. Job.clip_may_be_in_studio and studio_withdrawal
+# (StudioWithdrawal, StudioWithdrawalState). HeartbeatResponse.
+# clips_to_withdraw (ClipToWithdraw), only to a studio that declared the
+# new render feature "withdraw_clip" (installer 0.12.0); POST
+# /jobs/{id}/clip-withdrawn (ClipWithdrawnRequest). Older workers are
+# unchanged: the field is left out of their answers, and an older studio
+# keeps the clip until it is updated (the job page says so).
+CONTRACT_VERSION = "2.20.0"
 
 DESCRIPTION = """\
 Orchestrator API of the Baja video pipeline v2. Generated from
