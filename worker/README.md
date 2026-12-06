@@ -319,6 +319,12 @@ from it. Partial raws nobody resumed for 24 h are deleted at start.
   `…-v2.mp4`, which is what latest.m3u then plays and what is ACKed. The
   older version is deleted once nothing holds it. The `deliver` task skips
   the download entirely when the folder already holds that clip.
+* **studio clip withdrawal** (`studio/withdrawal.py`, `studio/withdrawer.py`,
+  LIVESTACK-90): the heartbeat answer lists the clips of videos discarded
+  after delivery. Each leaves `latest.m3u` and its file is deleted, but
+  only a file whose SHA-256 is one of the listed ones: a path that now
+  holds another video's clip is left alone. A file on air is deleted on a
+  later heartbeat. When nothing is left, `POST /jobs/{id}/clip-withdrawn`.
 * **studio-acks** (studio): after a pushed clip is stored, adds it to
   `latest.m3u` and sends `POST /jobs/{id}/delivered`, retrying every 10 s.
   Owed ACKs are written to `pending_acks.json` (temp file + rename) and

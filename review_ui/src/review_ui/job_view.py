@@ -20,6 +20,7 @@ from shared.state_machine import (
     REPROCESSABLE_STATES,
     RESTORABLE_STATES,
     RETRYABLE_STATES,
+    restore_target_for,
 )
 
 # One sentence per state: what is going on and what happens next. Built from
@@ -184,7 +185,8 @@ def action_buttons(state: JobState) -> list[ActionButton]:
     action after an edit is to render it again: "Salvar e reprocessar"
     (the reprocess action, which saves the fields in the same request)
     comes first as the primary button, and plain "Salvar" follows as a
-    secondary one. Elsewhere "Salvar" stays first.
+    secondary one. Elsewhere "Salvar" stays first. "Descartar" is offered
+    in those states too since LIVESTACK-90, last, as everywhere.
     """
     actions = available_actions(state)
     if ReviewAction.REPROCESS in actions:
@@ -194,6 +196,13 @@ def action_buttons(state: JobState) -> list[ActionButton]:
         ActionButton(action.value, ACTION_LABELS[action], action in PRIMARY_ACTIONS)
         for action in actions
     ]
+
+
+def discard_message(job: Job) -> str:
+    """What the page says after a discard: also that the clip leaves the studio, when it does."""
+    if job.studio_withdrawal is not None:
+        return text("action_done.discard_withdrawing")
+    return text("action_done.discard")
 
 
 def save_message(job: Job) -> str:
@@ -216,16 +225,22 @@ def _state_level(state: JobState) -> str:
 
 
 def discard_note(job: Job, now: datetime) -> StatusNote | None:
-    """What "Restaurar" will do for a discarded job: within or past the grace period."""
+    """What "Restaurar" will do for a discarded job: within or past the grace period.
+
+    A video discarded after processing goes back to "pronto" and its clip
+    is made again (LIVESTACK-90); the sentence says so.
+    """
     if job.state != JobState.DISCARDED:
         return None
-    back_to = state_label(job.discarded_from or JobState.AWAITING_REVIEW)
     ends_at = job.discard_grace_ends_at
-    if ends_at is not None and now < ends_at:
-        return StatusNote(
-            "info", text("explain.discard_grace", until=clock_text(ends_at), state=back_to)
-        )
-    return StatusNote("warning", text("explain.discard_grace_over"))
+    if ends_at is None or now >= ends_at:
+        return StatusNote("warning", text("explain.discard_grace_over"))
+    if job.discarded_from in REPROCESSABLE_STATES:
+        return StatusNote("info", text("explain.discard_grace_rerender", until=clock_text(ends_at)))
+    back_to = state_label(restore_target_for(job.discarded_from))
+    return StatusNote(
+        "info", text("explain.discard_grace", until=clock_text(ends_at), state=back_to)
+    )
 
 
 def explain_status(

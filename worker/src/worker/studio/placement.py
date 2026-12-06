@@ -18,8 +18,14 @@ from latest.m3u, or Defender/Search scanning it. Rules now:
     shared.layout.versioned_clip_relative_path), the caller puts that name
     in latest.m3u, and the old one stays until nothing holds it.
 
-`replace` and `sleep` are parameters so tests can play a Windows-like
-filesystem (a destination that refuses to be replaced while "open").
+`replace`, `delete` and `sleep` are parameters so tests can play a
+Windows-like filesystem (a file that refuses to be replaced or deleted
+while "open").
+
+The same lock also guards the one deletion by content there is
+(`delete_if_content_is_one_of`, LIVESTACK-90): a file is checked and
+deleted in one step, so a clip placed at that very moment is never the
+one deleted.
 """
 
 import json
@@ -27,7 +33,8 @@ import logging
 import os
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Collection
+from enum import StrEnum
 from pathlib import Path, PurePosixPath
 
 from shared.hashing import sha256_of_file
@@ -41,6 +48,23 @@ HASH_CACHE_NAME = ".clip-hashes.json"
 RENAME_BACKOFF_SECONDS = (0.2, 0.5, 1.0, 2.0)
 # Version names tried beside a locked clip ("-v2" … "-v99").
 MAX_VERSION = 99
+
+
+class ContentCheck(StrEnum):
+    """What was found at a path when looking for a clip by its content."""
+
+    # The file has one of the wanted contents (and nobody tried to delete it).
+    MATCHES = "matches"
+    # The file had one of the wanted contents and is gone now.
+    DELETED = "deleted"
+    # It has one of the wanted contents but something holds it open (on air).
+    LOCKED = "locked"
+    # It could not even be read, so nobody can say whose clip it is.
+    UNREADABLE = "unreadable"
+    # Another clip is at that path now; it was left alone.
+    OTHER_CONTENT = "other_content"
+    # No file at that path.
+    MISSING = "missing"
 
 
 class ClipHashCache:
@@ -111,12 +135,14 @@ class ClipPlacer:
         hashes: ClipHashCache,
         *,
         replace: Callable[[Path, Path], None] = os.replace,
+        delete: Callable[[Path], None] = os.unlink,
         sleep: Callable[[float], None] = time.sleep,
         backoff_seconds: tuple[float, ...] = RENAME_BACKOFF_SECONDS,
     ) -> None:
         self.root = root
         self.hashes = hashes
         self._replace = replace
+        self._delete = delete
         self._sleep = sleep
         self._backoff_seconds = backoff_seconds
         # One placement at a time: the receiver and the deliver task may
@@ -141,6 +167,39 @@ class ClipPlacer:
             if self.hashes.sha256_of(self._absolute(candidate)) == sha256:
                 return candidate
         return None
+
+    def content_is_one_of(self, relative_path: str, sha256s: Collection[str]) -> ContentCheck:
+        """Whose clip is at that path? Looks only: MATCHES, OTHER_CONTENT,
+        MISSING or UNREADABLE."""
+        try:
+            found = self.hashes.sha256_of(self._absolute(relative_path))
+        except OSError as error:
+            logger.info("cannot read %s to check its content: %s", relative_path, error)
+            return ContentCheck.UNREADABLE
+        if found is None:
+            return ContentCheck.MISSING
+        return ContentCheck.MATCHES if found in sha256s else ContentCheck.OTHER_CONTENT
+
+    def delete_if_content_is_one_of(
+        self, relative_path: str, sha256s: Collection[str]
+    ) -> ContentCheck:
+        """Delete the file only if its SHA-256 is one of `sha256s` (LIVESTACK-90).
+
+        The check and the deletion happen under the placement lock, so a
+        clip that is being placed at this path cannot slip in between and
+        be deleted in the old one's place.
+        """
+        with self._lock:
+            found = self.content_is_one_of(relative_path, sha256s)
+            if found != ContentCheck.MATCHES:
+                return found
+            try:
+                self._delete(self._absolute(relative_path))
+            except FileNotFoundError:
+                return ContentCheck.MISSING
+            except PermissionError:
+                return ContentCheck.LOCKED
+            return ContentCheck.DELETED
 
     def place(self, staged: Path, relative_path: str, sha256: str) -> str:
         """Move the verified file `staged` into place; returns the name it got.

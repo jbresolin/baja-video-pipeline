@@ -5,6 +5,7 @@ from typing import Any
 
 from pydantic import Field, model_validator
 
+from shared.models.clip_withdrawal import StudioWithdrawal
 from shared.models.common import (
     ByteCount,
     CarNumber,
@@ -363,13 +364,24 @@ class Job(ReadByClients):
     # proxy_ready or claimed). "retry" returns it there (claimed → ready).
     # None in every other state.
     failed_from: JobState | None = None
-    # While state is "discarded": the state it was discarded from
-    # (awaiting_review, ready or failed). "restore" returns it there.
+    # While state is "discarded": the state it was discarded from. "restore"
+    # returns it there, except after processing (claimed, uploaded,
+    # delivered, done): then it goes to ready, to be rendered and delivered
+    # again (shared.state_machine.restore_target_for, LIVESTACK-90).
     discarded_from: JobState | None = None
     # While state is "discarded": until when holders keep the raw (and the
     # VPS its inbox copy). Restore always works before this; after it, only
     # while a holder still has the raw (RAW_UNAVAILABLE otherwise).
     discard_grace_ends_at: datetime | None = None
+    # True when a version of this job's clip reached the studio or its way
+    # there (the job has a clip version). A discard must then carry
+    # ReviewUpdate.acknowledge_delivered_clip, and the job page asks first
+    # (LIVESTACK-90). False from an orchestrator older than this.
+    clip_may_be_in_studio: bool = False
+    # While state is "discarded" and a clip had to be taken back from the
+    # studio: how far that got. None otherwise (nothing was ever delivered,
+    # or the job is not discarded).
+    studio_withdrawal: StudioWithdrawal | None = None
     # Duplicate videos (LIVESTACK-51 item 3). A raw with the same SHA-256
     # as an earlier job that is not discarded is a copy: intake discards it
     # at once (it can be restored like any discard). `duplicate_of` is that

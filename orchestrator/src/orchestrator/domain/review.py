@@ -1,11 +1,13 @@
 """Review queue, review updates, proxy regeneration and team lookup (docs/api.md §7.1)."""
 
 import sqlite3
+from datetime import datetime
 from typing import Any
 
 from orchestrator.context import OrchestratorContext
 from orchestrator.db.database import to_db_time
 from orchestrator.domain import provas_catalog
+from orchestrator.domain.clip_withdrawal import require_delivered_clip_acknowledged
 from orchestrator.domain.discard import discard_job, restore_job
 from orchestrator.domain.general_video import (
     CAR_COLUMNS_CLEARED,
@@ -16,7 +18,7 @@ from orchestrator.domain.general_video import (
 from orchestrator.domain.job_view import load_job, require_job_row
 from orchestrator.domain.render_features import process_waiting_reason
 from orchestrator.domain.result_hold import apply_result_wait_choice
-from orchestrator.domain.transitions import move_job, revoke_job_leases
+from orchestrator.domain.transitions import CLEARED_CLIP_COLUMNS, move_job, revoke_job_leases
 from orchestrator.errors import ApiError, illegal_transition
 from orchestrator.repositories import events as events_repo
 from orchestrator.repositories import jobs as jobs_repo
@@ -55,14 +57,6 @@ EDITABLE_FIELDS = (
     # "Vídeo geral", its title and second line, "Sem tarja" (LIVESTACK-74).
     *GENERAL_REVIEW_FIELDS,
 )  # fmt: skip
-CLEARED_CLIP_COLUMNS = {
-    "clip_sha256": None,
-    "clip_size_bytes": None,
-    "clip_relative_path": None,
-    "clip_route": None,
-    "clip_rendered_by": None,
-    "clip_delivered_at": None,
-}
 CLEARED_FAILURE_COLUMNS = {
     "failure_worker_id": None,
     "failure_task_kind": None,
@@ -265,7 +259,16 @@ def update_review(
         elif update.car_number is not None:
             changes.update(_team_names(connection, update.car_number))
         actor = events_repo.reviewer_actor(reviewer)
-        _apply_action(context, connection, job_row, update.action, changes, merged, actor)
+        _apply_action(
+            context,
+            connection,
+            job_row,
+            update.action,
+            changes,
+            merged,
+            actor,
+            acknowledged_delivered_clip=bool(update.acknowledge_delivered_clip),
+        )
         # "Esperar o resultado oficial" (LIVESTACK-62): hold the render, or
         # check a held job's hold after a save.
         apply_result_wait_choice(
@@ -279,6 +282,12 @@ def update_review(
         return load_job(connection, job_id, context.layout, context.clock.now())
 
 
+def _set_process_waiting_reason(connection: sqlite3.Connection, job_id: str, now: datetime) -> None:
+    """Job.waiting_reason of a job that just became ready again (None when a holder can render)."""
+    waiting = process_waiting_reason(connection, require_job_row(connection, job_id), now)
+    jobs_repo.update_job(connection, job_id, now, {"waiting_reason": waiting})
+
+
 def _apply_action(
     context: OrchestratorContext,
     connection: sqlite3.Connection,
@@ -287,6 +296,7 @@ def _apply_action(
     changes: dict[str, Any],
     merged: dict[str, Any],
     actor: str,
+    acknowledged_delivered_clip: bool = False,
 ) -> None:
     now = context.clock.now()
     job_id = job_row["id"]
@@ -335,12 +345,16 @@ def _apply_action(
         )
         return
     if action == ReviewAction.DISCARD:
+        require_delivered_clip_acknowledged(connection, job_id, acknowledged_delivered_clip)
         # Nothing is deleted yet: raws stay for the grace period (domain/discard.py).
         # A wait for the result (LIVESTACK-62) ends with the job's `ready`.
         discard_job(context, connection, job_row, {**changes, "result_hold_until": None}, actor)
         return
     if action == ReviewAction.RESTORE:
-        restore_job(context, connection, job_row, changes, actor)
+        restored_to = restore_job(context, connection, job_row, changes, actor)
+        if restored_to == JobState.READY:
+            # Says at once when no holder can render it, as a reprocess does.
+            _set_process_waiting_reason(connection, job_id, now)
         return
     # RETRY: back to where the job failed (claimed → ready).
     failed_from = JobState(job_row["failed_from"] or JobState.CLAIMED)

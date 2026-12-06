@@ -5,6 +5,7 @@ from typing import Annotated
 
 from pydantic import Field
 
+from shared.models.clip_withdrawal import ClipToWithdraw
 from shared.models.common import (
     ByteCount,
     ReadByClients,
@@ -118,6 +119,12 @@ class HeartbeatResponse(ReadByClients):
     # SHA-256 of the held_clips the master has archived. Only these may be
     # evicted, and only when near the storage cap, oldest first.
     archived_clip_sha256s: list[Sha256Hex] = Field(default_factory=list)
+    # Studio only: clips of discarded videos to take out of latest.m3u and
+    # the clip folder (LIVESTACK-90). Listed on every beat until the studio
+    # confirms with POST /jobs/{id}/clip-withdrawn. Sent (even when empty)
+    # only to a studio that declared the render feature "withdraw_clip";
+    # left out of the JSON for every other worker, like `role` below.
+    clips_to_withdraw: list[ClipToWithdraw] | None = None
     # The role the orchestrator has for this worker, sent only when the
     # request carried `role` (left out of the JSON otherwise). An admin may
     # switch master and worker on Admin → Workers ("Tornar master"); a

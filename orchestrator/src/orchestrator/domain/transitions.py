@@ -22,6 +22,19 @@ from shared.state_machine import validate_transition
 FINISHED_STATES = frozenset({JobState.DONE, JobState.DISCARDED})
 
 
+# The columns that describe the job's current clip, emptied when the job
+# goes back to ready to be rendered again (a reprocess, or the restore of
+# a video discarded after processing). The clip versions keep the history.
+CLEARED_CLIP_COLUMNS = {
+    "clip_sha256": None,
+    "clip_size_bytes": None,
+    "clip_relative_path": None,
+    "clip_route": None,
+    "clip_rendered_by": None,
+    "clip_delivered_at": None,
+}
+
+
 def move_job(
     connection: sqlite3.Connection,
     job_row: sqlite3.Row,

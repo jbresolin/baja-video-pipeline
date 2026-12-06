@@ -48,4 +48,9 @@ DECLARED_RENDER_FEATURES = [
     # this worker runs are declared one by one, from
     # shared.layout_engine.versions ("layout_engine_1").
     *ENGINE_RENDER_FEATURES,
+    # Installer 0.12.0, LIVESTACK-90: an ability of the studio, declared the
+    # same way: taking a discarded video's clip out of latest.m3u and the
+    # clip folder when the heartbeat answer lists it (worker.studio.withdrawal).
+    # Every role declares it; the orchestrator only ever asks a studio.
+    RenderFeature.WITHDRAW_CLIP.value,
 ]

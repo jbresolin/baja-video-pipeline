@@ -169,6 +169,13 @@ class ReviewUpdate(ReceivedByServer):
     # "Sem tarja": the general video goes out with no lower third at all
     # (and then needs no title). Left out = keep.
     no_lower_third: bool | None = None
+    # Read with `discard` only (LIVESTACK-90). A discard of a video whose
+    # clip may be in the studio (Job.clip_may_be_in_studio) is refused with
+    # 422 unless this is true: the clip is then removed from the studio's
+    # list and folder, and what playout already loaded or aired cannot be
+    # undone. The job page sends it after the reviewer confirmed the notice;
+    # a script cannot discard a delivered clip by accident.
+    acknowledge_delivered_clip: bool | None = None
 
     @model_validator(mode="after")
     def _cuts_in_order(self) -> "ReviewUpdate":

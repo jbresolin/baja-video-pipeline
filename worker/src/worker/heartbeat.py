@@ -10,7 +10,10 @@ beat. The answer tells us:
   * archived_clip_sha256s: kept clips the master has archived; near the
     cap we evict those (oldest first), never any other (worker.clip_store);
   * role: the role the orchestrator has for us (an admin may switch master
-    and worker); handed to `on_role_answer` (worker.role_change).
+    and worker); handed to `on_role_answer` (worker.role_change);
+  * clips_to_withdraw (studio only): clips of discarded videos to take out
+    of the clip folder; handed to `on_clips_to_withdraw`
+    (worker.studio.withdrawal).
 
 Each beat also declares our render features (worker.render_features), so
 the orchestrator offers us only renders we can make. An orchestrator older
@@ -25,7 +28,13 @@ import threading
 import time
 from collections.abc import Callable
 
-from shared.models import HeartbeatRequest, HeartbeatResponse, LeaseHeartbeatStatus, WorkerRole
+from shared.models import (
+    ClipToWithdraw,
+    HeartbeatRequest,
+    HeartbeatResponse,
+    LeaseHeartbeatStatus,
+    WorkerRole,
+)
 from shared.protocol import HEARTBEAT_INTERVAL_SECONDS
 from worker.api_client import ApiError, OrchestratorClient, OrchestratorUnreachableError
 from worker.config import CONNECTION_STEP_PENDING_MESSAGE
@@ -64,6 +73,7 @@ class Heartbeater:
         on_role_answer: Callable[[WorkerRole], None] | None = None,
         shared_tailnet: bool = False,
         monotonic: Callable[[], float] = time.monotonic,
+        on_clips_to_withdraw: Callable[[list[ClipToWithdraw]], None] | None = None,
     ) -> None:
         """`fixed_interval_seconds` overrides the orchestrator's
         heartbeat_interval_s (in-process test runs beat faster).
@@ -74,7 +84,9 @@ class Heartbeater:
         `on_role_answer`: called with the answer's `role` after every
         successful beat (worker.role_change decides what to do with it).
         `shared_tailnet`: WorkerConfig.shared_tailnet, reported in every beat.
-        `monotonic`: the steady clock (tests move it by hand)."""
+        `monotonic`: the steady clock (tests move it by hand).
+        `on_clips_to_withdraw`: the studio's ClipWithdrawer.handle, called
+        with the answer's `clips_to_withdraw` when it lists any."""
         self._api = api
         self._role = role
         self._storage = storage
@@ -90,6 +102,7 @@ class Heartbeater:
         self._on_role_answer = on_role_answer
         self._shared_tailnet = shared_tailnet
         self._monotonic = monotonic
+        self._on_clips_to_withdraw = on_clips_to_withdraw
         # When an orchestrator last refused our render_features (steady clock).
         self._render_features_refused_at: float | None = None
         self.interval_seconds: float = fixed_interval_seconds or HEARTBEAT_INTERVAL_SECONDS
@@ -206,6 +219,8 @@ class Heartbeater:
         self._publish_clips()
         if answer.role is not None and self._on_role_answer is not None:
             self._on_role_answer(answer.role)
+        if answer.clips_to_withdraw and self._on_clips_to_withdraw is not None:
+            self._on_clips_to_withdraw(answer.clips_to_withdraw)
         return answer
 
     def _publish_clips(self) -> None:

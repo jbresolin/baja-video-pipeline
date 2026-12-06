@@ -167,6 +167,8 @@ received → proxy_ready → awaiting_review → ready → claimed (lease) → u
     └───────────┴─────────────────┼───────────────┼────────┴── failed ──► failed_from (retry) | discarded
                                   └── discarded ◄─┘
 
+also → discarded (review action=discard, contract 2.20.0): from claimed | uploaded |
+delivered | done; restore then goes to ready, not back.
 proxy_ready → awaiting_review is automatic.
 back to ready also from: claimed (lease expired/revoked), and claimed | uploaded |
 delivered | done (review action=reprocess).
@@ -183,7 +185,9 @@ direct push: the studio ACK moves claimed → uploaded → delivered in one call
 | claimed → ready | process lease expired or revoked |
 | claimed / uploaded / delivered / done → ready | review `action: reprocess` |
 | awaiting_review / ready → discarded | review `action: discard` (records `discarded_from`) |
-| discarded → `discarded_from` | review `action: restore` |
+| claimed / uploaded / delivered / done → discarded | review `action: discard` (contract 2.20.0; records `discarded_from`; needs `acknowledge_delivered_clip` when `Job.clip_may_be_in_studio`; the clip is withdrawn from the studio) |
+| discarded → `discarded_from` | review `action: restore` (discarded before processing) |
+| discarded → ready | review `action: restore` when `discarded_from` is claimed / uploaded / delivered / done: rendered and delivered again |
 | received → discarded | intake, at job creation, for a duplicate video (same raw SHA-256 as a job not discarded; records `discarded_from: received` and `duplicate_of`; LIVESTACK-51) |
 | received / proxy_ready / claimed → failed | `POST /jobs/{id}/failed` (records `failed_from`) |
 | failed → received / proxy_ready / ready | review `action: retry` (back to `failed_from`; claimed → ready) |
@@ -198,6 +202,19 @@ direct push: the studio ACK moves claimed → uploaded → delivered in one call
   (`deletable_job_ids`) and the inbox cleanup drops the VPS copy; restore
   then works only while some copy is left (a confirmed holder that has not
   deleted it yet, or the inbox), else 409 `raw_unavailable`.
+* **Discard after processing** (contract 2.20.0, LIVESTACK-90, design
+  §51). A job may also be discarded from `claimed`, `uploaded`,
+  `delivered` and `done`. Its leases are revoked and its outbox file is
+  removed at once. When the job has a clip version
+  (`Job.clip_may_be_in_studio`: a clip reached the outbox or the studio),
+  the request must carry `acknowledge_delivered_clip: true` (422
+  `validation_error` naming the field otherwise), and the studio is asked
+  to withdraw the clip: `Job.studio_withdrawal` is `{state: "pending" |
+  "withdrawn", requested_at, withdrawn_at, studio_needs_update}` (§5
+  "Withdrawing a clip"), `null` when there was no clip or the job is not
+  discarded. `restore` sends such a job to `ready`, with no current clip
+  (`Job.clip` is `null`, the versions stay), to be rendered and delivered
+  again as the next version; the request to the studio is dropped.
 * **`failed`**: `Job.failure` holds who failed, under which task, the
   message and exit code; `Job.failed_from` the state it failed from. The
   review queue shows it (`failure_message`). `retry` returns the job to
@@ -263,6 +280,26 @@ when free:   POST /workers/{id}/next        {accept_kinds: [...]}
   `deletable_job_ids` lists held raws of jobs discarded longer ago than the
   discard grace period (§4); delete them. Within the grace period they are
   not listed, because a reviewer may still restore the job.
+* **Withdrawing a clip** (contract 2.20.0, LIVESTACK-90, design §51;
+  studio only). A studio that declares the render feature `withdraw_clip`
+  (installer 0.12.0) gets `clips_to_withdraw` in every heartbeat answer:
+  the clips of videos discarded after delivery that it has not confirmed
+  yet, each `{job_id, relative_paths, sha256s}`. The field is left out of
+  the answer for every other worker. `relative_paths` are the names the
+  job's clip versions were delivered under; `sha256s` the hash of every
+  version (never one that is also a clip of a job that is not discarded).
+  For each clip the studio looks at those names and the `-vN` names
+  beside them, and **only a file whose SHA-256 is in `sha256s`** leaves
+  `latest.m3u` and is deleted: a path that now holds another video's clip
+  is left alone. A matching file that is held open (on air) leaves the
+  playlist and is deleted on a later beat. When no matching file is left,
+  the studio calls `POST /jobs/{id}/clip-withdrawn` (`{"deleted_relative_paths":
+  [...]}`, may be empty); the job is then no longer listed. Until then it
+  is listed on every beat, so the studio keeps no state. A studio `POST
+  …/delivered` or `POST /outbox/{id}/ack` for a discarded job is refused
+  with 409 as before, and the clip it names is listed for withdrawal.
+  While a withdrawal is pending and no studio declares the feature,
+  `Job.studio_withdrawal.studio_needs_update` is true.
 * **Pause.** `paused: true` in the heartbeat means the volunteer paused
   this worker (tray icon or status page, worker/README.md). The worker
   finishes the task it is on, then asks for nothing new, but keeps
@@ -355,6 +392,10 @@ when free:   POST /workers/{id}/next        {accept_kinds: [...]}
   it the job page says an older worker rendered the clip) and
   `upload_clip` (`upload_clip` tasks are offered only to workers that
   declared it).
+  Contract 2.20.0 (LIVESTACK-90, installer 0.12.0) adds one more ability,
+  the studio's: `withdraw_clip` (the heartbeat answer's
+  `clips_to_withdraw` is sent only to a studio that declared it; see
+  "Withdrawing a clip" above).
 
 | Task kind | Who gets it | What to do | How it ends |
 | --- | --- | --- | --- |
@@ -644,6 +685,7 @@ Request/response models are in `shared.models`; the YAML has every field.
 | `POST /jobs/{job_id}/clip` | chunk → `ChunkAccepted` | outbox route; claimed → uploaded |
 | `POST /jobs/{job_id}/delivered` | `DeliveredRequest` → `JobStateResponse` | studio; direct route |
 | `POST /jobs/{job_id}/clip-archived` | `ClipArchivedRequest` → `JobStateResponse` | master, `archive_clip` lease; 422 `hash_mismatch` if the sha256 is no version of the job; state unchanged |
+| `POST /jobs/{job_id}/clip-withdrawn` | `ClipWithdrawnRequest` → `JobStateResponse` | studio (403 otherwise), no lease; nothing of the discarded job's clip is left in its folder (§5 "Withdrawing a clip"); a repeat, or one for a job not waiting for it, is a no-op 200; state unchanged |
 | `POST /jobs/{job_id}/original-upload` | chunk → `ChunkAccepted` | `upload_original` lease; Upload-SHA256 must be the job's (422); ends the lease; state unchanged |
 | `POST /jobs/{job_id}/clip-preview` | chunk + `Clip-SHA256` → `ChunkAccepted` | no lease; only the worker that rendered that clip version (403), only while it is the newest (409 `conflict`); the preview of a delivered clip (below, "Clip previews") |
 | `POST /jobs/{job_id}/clip-download-upload` | chunk → `ChunkAccepted` | `upload_clip` lease; Upload-SHA256 must be the requested clip's (422); ends the lease; state unchanged |
@@ -1248,8 +1290,8 @@ actions (§4), the conflict means another reviewer changed the job.
 | `save` | any except `discarded` | store fields/cuts only |
 | `ready` | `awaiting_review` | → `ready`; needs all fields; with `wait_for_result: true`, the render may wait for the official result (§7.1 "Waiting for the official result") |
 | `reprocess` | `claimed`, `uploaded`, `delivered`, `done` | stores the fields sent with it and → `ready` in one request (the review UI's "Salvar e reprocessar"); revokes any process lease; needs all fields; accepted with no holder online (`waiting_reason` then says so at once); `wait_for_result` as for `ready`. The next rendering is the next clip version, delivered under its `-vN` name (§8.1) |
-| `discard` | `awaiting_review`, `ready`, `failed` | → `discarded`, records `discarded_from`; nothing deleted during the grace period (§4); fields not needed |
-| `restore` | `discarded` | → `discarded_from`; 409 `raw_unavailable` after the grace period when no copy of the raw is left; fields not needed |
+| `discard` | `awaiting_review`, `ready`, `failed`, `claimed`, `uploaded`, `delivered`, `done` | → `discarded`, records `discarded_from`; leases revoked, outbox file removed; raws kept during the grace period (§4); fields not needed. With a clip version (`Job.clip_may_be_in_studio`): needs `acknowledge_delivered_clip: true`, else 422 `validation_error` (`details.field`); the studio is asked to withdraw the clip (§4 "Discard after processing") |
+| `restore` | `discarded` | → `discarded_from`, or → `ready` when that is `claimed`, `uploaded`, `delivered` or `done` (rendered and delivered again); 409 `raw_unavailable` after the grace period when no copy of the raw is left; fields not needed |
 | `retry` | `failed` | → `failed_from` (`claimed` → `ready`); clears `failure`; needs all fields only when the target is `ready` (may be corrected in the same call) |
 
 Other combinations → 409 `illegal_transition`. "All fields" = `prova`,
@@ -1349,7 +1391,8 @@ download name are that name, `shared.layout.clip_version_relative_path`).
 Its `latest.m3u` title is the title and the prova, "Entrevista · Diretor
 de prova — Enduro" ("Vídeo geral" without a title); a new version
 replaces only its own job's entry, and nothing in `geral/` is deleted by
-the studio.
+the studio for a newer clip (only the clip of a discarded video is, by
+its content, §5 "Withdrawing a clip").
 
 Built from the prova's **stored slug** (`provas.slug`, made by
 `shared.layout.slugify_prova` when the prova was created: lowercase ASCII,
@@ -1369,7 +1412,9 @@ is `enduro/42/enduro-042-p3-v2.mp4` for version 2, so the clip on air is
 never written over; the studio puts the new version at the top of
 `latest.m3u` and deletes the older version once nothing holds it open. (A
 file that is locked anyway still gets the next free `-vN` beside it,
-§7.2.) Clip versions keep the first name (`relative_path`), from which
+§7.2.) The clip of a video discarded after delivery is taken out of
+`latest.m3u` and deleted, by content only (§5 "Withdrawing a clip"),
+in `geral/` too. Clip versions keep the first name (`relative_path`), from which
 archive and download names are built; `Job.clip.relative_path` and
 `ManifestEntry.relative_path` are the studio's actual path. The master's archive keeps every version
 (`enduro-042-p3-v2.mp4`, `shared.layout.archive_relative_path`), and
