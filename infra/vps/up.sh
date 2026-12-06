@@ -13,8 +13,11 @@
 #   4. render conf.d/pipeline.caddy (envsubst), install it as
 #      /srv/caddy/conf.d/pipeline.caddy, reload the base Caddy; a reload that
 #      fails puts the previous file back, so other stacks' reloads still work;
-#   5. point the Evolution instance webhook at the orchestrator, with
-#      X-Webhook-Secret, unless it already is;
+#   5. let WhatsApp messages in. Gateway mode (BVP_WHATSAPP_GATEWAY_URL set,
+#      README §8): set this service "up" at the WhatsApp gateway; Evolution's
+#      webhook is the gateway's and is not touched. Direct mode: point the
+#      Evolution instance webhook at the orchestrator, with X-Webhook-Secret,
+#      unless it already is;
 #   6. run compose-smoke.sh.
 #
 # Exit codes: 0 = up and every smoke check passed; 1 = up, but a smoke
@@ -116,6 +119,22 @@ enable_webhook() {
     log "webhook: now $WEBHOOK_URL"
 }
 
+# Gateway mode's step 5: from now on the gateway forwards messages to us.
+set_service_up_at_gateway() {
+    local line
+    line="$(gateway_set_state up)"
+    [[ "${line%%	*}" == "ok" ]] || die "gateway: ${line#*	}"
+    log "gateway: ${line#*	}"
+}
+
+let_whatsapp_messages_in() {
+    if gateway_mode; then
+        set_service_up_at_gateway
+    else
+        enable_webhook
+    fi
+}
+
 run_smoke() {
     log "smoke test:"
     "$SMOKE"
@@ -125,13 +144,13 @@ run_smoke() {
 }
 
 main() {
-    load_env PIPELINE_DOMAIN TAILSCALE_IP EVOLUTION_URL BVP_EVOLUTION_INSTANCE \
-        BVP_EVOLUTION_API_KEY BVP_WEBHOOK_SECRET BVP_ADMIN_TOKEN
+    load_env PIPELINE_DOMAIN TAILSCALE_IP BVP_WEBHOOK_SECRET BVP_ADMIN_TOKEN
+    require_whatsapp_settings
     check_base_stack
     start_containers
     wait_for_orchestrator
     install_caddy_routes
-    enable_webhook
+    let_whatsapp_messages_in
     run_smoke
 }
 

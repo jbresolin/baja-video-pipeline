@@ -2975,3 +2975,121 @@ only the studio PC needs the new worker for the withdrawal.**
   the HTML. A fleet with more than one live studio PC is not handled
   apart: the first confirmation closes the withdrawal (the pipeline
   expects one studio, §7).
+
+## 52. WhatsApp through the gateway (LIVESTACK-83, 2026-12-05)
+
+The Baja Bot account is going to serve more than this pipeline (the
+coordination bot first), and Evolution has one webhook. A small always-on
+service, the **WhatsApp gateway**, now owns the account: Evolution's
+webhook points at it for good, it passes each event to the service its
+routes name, and it sends texts and reactions for them (brief "27 —
+WhatsApp gateway"). Its code is in `jbresolin/bajabot`, folder `gateway/`;
+the base stack (`jbresolin/baja-vps`) runs it. This pipeline is its service
+`video-pipeline`. **The contract between the two is `docs/whatsapp-gateway.md`.**
+Contract 2.21.0 (additive); no migration, no worker or installer change.
+
+* **Two modes for one release.** With `BVP_WHATSAPP_GATEWAY_URL` and
+  `BVP_WHATSAPP_GATEWAY_TOKEN` set the orchestrator is in **gateway mode**;
+  with neither it is in **direct mode** and talks to Evolution exactly as
+  before. One of the two alone, or neither together with no Evolution key,
+  stops the start with the variable named (`config.check_whatsapp_mode`).
+  An empty value counts as unset, because compose passes unset variables
+  as empty. **Direct mode is to be removed after the first event on the
+  gateway**: `clients/evolution.py`, the webhook half of `stack_ctl.py`,
+  `check_evolution_state`/`check_webhook`, and the `BVP_EVOLUTION_*`
+  settings.
+* **One client interface.** `clients/whatsapp.py` holds `WhatsAppClient`
+  (send a text, send a text and report why not, send a reaction, the
+  Settings status) and `context.whatsapp` is one of its two
+  implementations: `WhatsAppGatewayClient` or the old `EvolutionClient`.
+  `context.evolution` is gone; nothing outside `app.build_whatsapp_client`
+  knows the mode.
+* **Intake is unchanged.** The gateway forwards Evolution's body byte for
+  byte to the same route with the same `X-Webhook-Secret`, so the parser,
+  the duplicate check and the replies are the same code. The route only
+  logs the gateway's `X-Gateway-Delivery-Id` and `X-Gateway-Route`.
+* **Media does not go through the gateway.** The orchestrator has always
+  downloaded the encrypted file from the WhatsApp CDN itself, with the
+  address and keys in the webhook body (§15); that is not an Evolution call,
+  so the gateway has no media endpoint. Evolution's own media call
+  (`getBase64FromMediaMessage`) loads the whole file into memory and was
+  never an option for 2 GB documents.
+* **In gateway mode the orchestrator holds no Evolution key** and does not
+  know the instance's name. `BVP_EVOLUTION_API_KEY` became optional
+  (required only in direct mode). The Settings secrets list shows
+  `BVP_WHATSAPP_GATEWAY_TOKEN` instead of it.
+* **Failed sends keep their reasons.** The gateway answers a failed send
+  with 502 and `{"error": {"code", "message", "evolution_status"}}`; the
+  client passes `message` on as the reason (`gateway: Evolution answered
+  HTTP 500: … (evolution_refused)`), so the welcome banner and the
+  `welcome_failed` event still carry Evolution's own words. A gateway that
+  does not answer reads `gateway did not answer: …`. As before, a failed
+  reply never fails intake.
+* **Settings status** (`SettingsStatus`). `evolution` now means "the
+  WhatsApp session": in gateway mode its `state`, `instance` and `error`
+  come from the gateway's `GET /status` (its `unknown` is shown as no
+  state, with the gateway's reason) and `webhook_url`/`webhook_enabled`
+  are null, because the webhook is the gateway's. New
+  `whatsapp_gateway: WhatsAppGatewayStatus | null` (null in direct mode):
+  the service's name and state (`up`/`down`), when the session's state last
+  changed, and the last successful delivery. The page shows "WhatsApp (pelo
+  gateway, …)", "desde …", and "Serviço … no gateway: Recebendo mensagens |
+  Parado: as mensagens não chegam · última mensagem entregue: …" in place
+  of the webhook line. The gateway's status is up to a minute old (it asks
+  Evolution once a minute); direct mode asked Evolution on every page load.
+* **`up.sh` / `down.sh` / smoke test follow the same switch**
+  (`BVP_WHATSAPP_GATEWAY_URL` in `.env`). Gateway mode: `up.sh` sets the
+  service **up** at the gateway (`PUT /services/video-pipeline/state`) after
+  the routes are installed, `down.sh` sets it **down** first, and the smoke
+  test reads `GET /status` (the gateway answers, the session is `open`, the
+  service is up and forwards to `bvp-orchestrator`). They never read or set
+  Evolution's webhook. From the host the gateway is reached at
+  `WHATSAPP_GATEWAY_URL` (the base Caddy's tailnet listener, port 8082),
+  and the token goes to curl through a header file, never on a command line.
+* **What "down" means is unchanged**: between `down.sh` and the next
+  `up.sh` the bot does not answer videos. The gateway drops the service's
+  messages (logged there as `service_down`) and keeps none.
+* **Behaviour that does change in gateway mode:**
+  * A delivery the orchestrator refuses is retried by the gateway for about
+    **two minutes** (2 s doubling to 30 s), not by Evolution for ~20
+    minutes. The one place this shows: a video refused with 413
+    `inbox_full` has two minutes for space to appear instead of twenty. The
+    sender is told to resend either way. The window is the service's
+    `retry` block in the gateway's `config.yaml`, if a longer one is wanted.
+  * A retried delivery can arrive after a later event (an edit before the
+    message it edits). The first attempt is made in order.
+  * If the gateway restarts while a delivery is waiting to retry, that
+    event is lost (logged there as `abandoned`). While the gateway is down
+    Evolution retries its webhook for ~20 minutes, as it did for us.
+* **Tests.** The harness's fake Evolution has a gateway twin
+  (`testing/fake_whatsapp_gateway.py`) that implements the contract in
+  front of the same fake Evolution; `build_harness(..., whatsapp_mode=
+  GATEWAY_MODE)` wires it. `tests/orchestrator/conftest.py` runs every
+  harness test of the WhatsApp-related files (intake with the media
+  download, bot replies and reactions, duplicates, vertical reply, welcome,
+  notes, sender messages, Settings, end to end) once per mode;
+  `test_whatsapp_gateway_mode.py` covers the switch, each failure and the
+  status block; `tests/review_ui/test_admin_settings_whatsapp_status.py`
+  the page; `tests/infra/test_whatsapp_gateway_mode.py` the scripts.
+* **Shared package.** `shared/models/api_operations.py` gained
+  `WhatsAppGatewayStatus` and the nullable `SettingsStatus.whatsapp_gateway`
+  (read by clients, so older review UIs ignore it), and
+  `shared/testing/credentials.py` one placeholder. Nothing else in `shared`
+  or the worker changed.
+* **Tailnet.** Port 8082 on the staging VPS is the gateway's status/admin
+  listener, admins only. `infra/tailnet/acl.hujson` grants nothing new; its
+  tests now also deny 8082 to workers and the studio. João's shared-in
+  personal devices need `tcp:8082` added to their grant to read it.
+* **Switch-over and going back**: `infra/vps/README.md` §8 (the pipeline's
+  side) and the base stack's README §7.2 (the whole sequence).
+* **Checked by hand once, not by any test**: the real gateway process
+  (bajabot `gateway/` at 0.1.0) and this orchestrator's dev server on one
+  machine, with a stand-in for Evolution and for the WhatsApp CDN: a
+  document event posted to the gateway was dropped while the service was
+  down, delivered once it was up, downloaded and decrypted into a job, its
+  ✅ went back out through the gateway with the gateway's key, and the
+  Settings status showed the gateway's view. The automated tests on this
+  side use the fake gateway only.
+* **Not checked**: anything against the real Evolution or a real WhatsApp
+  account, the gateway's container image, and the base stack's Caddy
+  listener on port 8082 (no Docker or Caddy where this was written).

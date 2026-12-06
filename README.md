@@ -21,7 +21,7 @@ OBS. Design: [`docs/design.md`](docs/design.md). API contract:
 | `tests/infra/` | VPS scripts: smoke-test decisions, backup/restore round trip, both shell scripts against fake commands |
 | `infra/` | Tailscale ACLs (`tailnet/`) and the VPS pipeline stack (`vps/`): compose, `up.sh`/`down.sh`, Caddy configs, smoke test, backups (`restore.md`), `MONITORING.md`, `EVENT_DAY.md`. Evolution and the public Caddy live in the base stack, repo `jbresolin/baja-vps` |
 | `.github/workflows/` | `ci.yml` (lint, contract check, tests); `images.yml` (push `ghcr.io/jbresolin/baja-orchestrator` and `baja-review-ui`); `installer.yml` (Windows Setup .exe on `v*` tags) |
-| `docs/` | Design and API docs; `volunteers-pt-BR.md` is the message pinned for volunteers |
+| `docs/` | Design and API docs; `whatsapp-gateway.md` is the contract with the WhatsApp gateway (`jbresolin/bajabot`, `gateway/`); `volunteers-pt-BR.md` is the message pinned for volunteers |
 
 ## Getting started
 

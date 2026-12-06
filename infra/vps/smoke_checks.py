@@ -205,6 +205,52 @@ def check_webhook(got_status: str, body: str, url: str) -> list[str]:
     return [result(PASS, check, f"enabled, {url}")]
 
 
+def check_gateway_status(got_status: str, body: str, service: str, url: str) -> list[str]:
+    """Gateway mode: the WhatsApp gateway's GET /status (docs/whatsapp-gateway.md).
+
+    Three rows: the gateway answers; the WhatsApp session is "open"; this
+    pipeline's service is up there and forwards to the orchestrator.
+    """
+    check = "whatsapp gateway /status"
+    if got_status == "000":
+        return [
+            result(FAIL, check, "no connection (base stack up? WHATSAPP_GATEWAY_URL? README §8)")
+        ]
+    if got_status != "200":
+        return [result(FAIL, check, f"HTTP {got_status}")]
+    try:
+        status = json.loads(body)
+        session = status["session"]
+        services = {entry["name"]: entry for entry in status["services"]}
+    except (json.JSONDecodeError, KeyError, TypeError):
+        return [result(FAIL, check, "unexpected answer from the gateway")]
+    lines = [result(PASS, check, "HTTP 200")]
+
+    check = "whatsapp session (via gateway)"
+    state = session.get("state")
+    if state == "open":
+        lines.append(result(PASS, check, "open"))
+    else:
+        why = f" ({session['error']})" if session.get("error") else ""
+        detail = f"state {state!r}{why}; the base stack's runbook (do NOT scan a new QR first)"
+        lines.append(result(FAIL, check, detail))
+
+    check = f"gateway service {service}"
+    ours = services.get(service)
+    if ours is None:
+        detail = "not in the gateway's config.yaml (or BVP_WHATSAPP_GATEWAY_SERVICE is wrong)"
+        return lines + [result(FAIL, check, detail)]
+    if ours.get("state") != "up":
+        detail = f"state {ours.get('state')!r}: its messages are dropped; run ./up.sh (README §8)"
+        return lines + [result(FAIL, check, detail)]
+    if ours.get("forward_url") != url:
+        detail = (
+            f"forwards to {ours.get('forward_url')!r}, not {url}; fix the gateway's config.yaml"
+        )
+        return lines + [result(FAIL, check, detail)]
+    return lines + [result(PASS, check, f"up, forwards to {url}")]
+
+
 def check_metrics(got_status: str, body: str) -> list[str]:
     check = "orchestrator /metrics"
     if got_status != "200":
@@ -314,6 +360,10 @@ def main(argv: list[str] | None = None) -> int:
     webhook = commands.add_parser("webhook", help="stdin: GET /webhook/find body")
     webhook.add_argument("--got", required=True)
     webhook.add_argument("--url", required=True)
+    gateway = commands.add_parser("gateway-status", help="stdin: the gateway's GET /status body")
+    gateway.add_argument("--got", required=True)
+    gateway.add_argument("--service", required=True)
+    gateway.add_argument("--url", required=True)
     base_network = commands.add_parser("base-network", help="stdin: subnets, or MISSING")
     base_network.add_argument("network")
     base_network.add_argument("--trusted-cidrs", default=DEFAULT_TRUSTED_PROXY_CIDRS)
@@ -347,6 +397,8 @@ def main(argv: list[str] | None = None) -> int:
         lines = check_confd(arguments.path, arguments.domain)
     elif arguments.command == "webhook":
         lines = check_webhook(arguments.got, stdin, arguments.url)
+    elif arguments.command == "gateway-status":
+        lines = check_gateway_status(arguments.got, stdin, arguments.service, arguments.url)
     elif arguments.command == "containers":
         lines = check_containers(stdin, arguments.services)
     elif arguments.command == "http":

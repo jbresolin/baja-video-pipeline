@@ -33,6 +33,8 @@ PLACEHOLDER_SHORT_PASSWORD = "short"
 PLACEHOLDER_ADMIN_TOKEN = "placeholder-admin-token-for-tests"
 PLACEHOLDER_WEBHOOK_SECRET = "placeholder-webhook-secret-for-tests"
 PLACEHOLDER_EVOLUTION_API_KEY = "placeholder-evolution-key-for-tests"
+# The orchestrator's token at the WhatsApp gateway (gateway mode, design §52).
+PLACEHOLDER_WHATSAPP_GATEWAY_TOKEN = "placeholder-whatsapp-gateway-token-for-tests"
 PLACEHOLDER_TAILSCALE_CLIENT_SECRET = "placeholder-tailscale-secret-for-tests"
 # A review UI session token, as the fake orchestrator issues it.
 PLACEHOLDER_SESSION_TOKEN = "placeholder-session-token-for-tests"

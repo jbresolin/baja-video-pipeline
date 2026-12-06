@@ -199,7 +199,9 @@ def test_evolution_refusing_the_text_reports_its_own_answer(harness):
     harness.evolution.refuse_texts_with = 500
     welcome = add_contact(harness, send_welcome=True).json()["welcome"]
     assert welcome["sent"] is False
-    assert welcome["error"].startswith("HTTP 500")
+    # Evolution's status and words reach the admin in both WhatsApp modes
+    # (in gateway mode inside the gateway's own sentence about it).
+    assert "HTTP 500" in welcome["error"]
     assert "Connection Closed" in welcome["error"]
 
 

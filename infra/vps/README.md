@@ -10,9 +10,9 @@ The VPS runs three stacks (design §20):
 
 | Stack | Repo | Runs | Owns |
 | --- | --- | --- | --- |
-| **Base** | `jbresolin/baja-vps` | always | Caddy (container `caddy`, host 80/443, imports `/srv/caddy/conf.d/*.caddy`), Evolution (`evolution:8080`), Postgres, Redis, network `baja-edge`, Evolution's backups and its migration runbook, host basics (swap, journald, ufw) |
+| **Base** | `jbresolin/baja-vps` | always | Caddy (container `caddy`, host 80/443, imports `/srv/caddy/conf.d/*.caddy`), Evolution (`evolution:8080`), the WhatsApp gateway (`whatsapp-gateway:8080`, which owns Evolution's webhook), Postgres, Redis, network `baja-edge`, Evolution's backups and its migration runbook, host basics (swap, journald, ufw) |
 | Scoring staging | `baja-sae-brasil-online` | always | its nginx on `baja-edge`, behind the base Caddy |
-| **Pipeline** | this folder | around events | orchestrator, review UI, `pipeline-edge` (tailnet Caddy), `conf.d/pipeline.caddy` while up, the Evolution instance webhook while up |
+| **Pipeline** | this folder | around events | orchestrator, review UI, `pipeline-edge` (tailnet Caddy), `conf.d/pipeline.caddy` while up, its service state at the WhatsApp gateway (in the old direct mode: the Evolution instance webhook while up; §8) |
 
 Files in this directory:
 
@@ -61,12 +61,17 @@ Files in this directory:
 * **Containers are named for a shared network.** On `baja-edge` the
   orchestrator and review UI answer as `bvp-orchestrator` and `bvp-review-ui`,
   so a generic `orchestrator` from another stack can never shadow them.
-* **The webhook follows the stack.** `up.sh` points Evolution's instance
-  webhook at the orchestrator; `down.sh` disables it. Between events Evolution
-  posts nowhere, and the bot does not answer videos. That is intended.
-* **The global Evolution API key stays out of this repo.** `up.sh`, `down.sh`
-  and the smoke test use the instance token (`BVP_EVOLUTION_API_KEY`), which
-  Evolution accepts for that instance's own routes.
+* **WhatsApp follows the stack.** The base stack's WhatsApp gateway owns the
+  Baja Bot account; this pipeline is one of its services. `up.sh` sets the
+  service **up** at the gateway and `down.sh` sets it **down**. Between
+  events the gateway drops the pipeline's messages and the bot does not
+  answer videos. That is intended. (§8; the old direct mode, where `up.sh`
+  and `down.sh` switch Evolution's webhook themselves, still works for one
+  release.)
+* **No Evolution key in gateway mode.** The gateway is the only holder of
+  the Evolution API key; this stack has a token for the gateway instead. In
+  direct mode `up.sh`, `down.sh` and the smoke test use the instance token
+  (`BVP_EVOLUTION_API_KEY`), never the global key.
 * **Only secrets are edited on the server.** Reviewer logins, WhatsApp
   senders, provas, teams, enrollment tokens and the intake settings are pages
   of the review UI under `/review/admin/` (admins only). Provas and teams come
@@ -87,7 +92,8 @@ three items and stops if one is missing:
 | Container `caddy` | Running, config at `/etc/caddy/Caddyfile` with `import /srv/caddy/conf.d/*.caddy`, admin API on its default `localhost:2019` (for `caddy reload`) |
 | `/srv/caddy/conf.d/` | Host folder, bind-mounted into `caddy` at the same path. `up.sh` writes `pipeline.caddy` there |
 | `/srv/pipeline` in `caddy` | Read-only bind mount of the host's `/srv/pipeline`, by default at the same path (`CADDY_PIPELINE_DIR` otherwise). The base Caddy serves `proxies/` and `thumbs/` from it (after asking the orchestrator, §7). Docker creates an empty root-owned folder if it does not exist yet; §2.1 then fixes the owner |
-| Evolution | `evolution:8080` on `baja-edge`, v2.3.x webhook API; reachable from the VPS host at `EVOLUTION_URL` (normally its public hostname) |
+| WhatsApp gateway (gateway mode, §8) | `whatsapp-gateway:8080` on `baja-edge`, with a service `video-pipeline` in its config that forwards to `http://bvp-orchestrator:8000/intake/evolution-webhook`; its status and service-state routes reachable from the VPS host at `WHATSAPP_GATEWAY_URL` (`http://<TAILSCALE_IP>:8082`) |
+| Evolution (direct mode, §8) | `evolution:8080` on `baja-edge`, v2.3.x webhook API; reachable from the VPS host at `EVOLUTION_URL` (`http://<TAILSCALE_IP>:8081`) |
 | `baja-edge` subnet | `10.201.0.0/24`, pinned by the base stack; `BVP_TRUSTED_PROXY_CIDRS` names it (§9). This compose declares no subnet for it |
 
 ## 2. One-time preparation on the VPS
@@ -183,8 +189,12 @@ sudo nano .env            # fill in everything
 sudo docker compose config -q     # must print nothing
 ```
 
-`BVP_EVOLUTION_INSTANCE` and `BVP_EVOLUTION_API_KEY` (the instance token)
-come from the base stack's Evolution; its runbook says where to read them.
+WhatsApp is configured for one of two modes (§8). Gateway mode:
+`BVP_WHATSAPP_GATEWAY_URL`, `BVP_WHATSAPP_GATEWAY_TOKEN` (the service's
+`token` in the gateway's config) and `WHATSAPP_GATEWAY_URL`. Direct mode:
+`EVOLUTION_URL`, `BVP_EVOLUTION_INSTANCE` and `BVP_EVOLUTION_API_KEY` (the
+instance token), which come from the base stack's Evolution; its runbook
+says where to read them.
 
 ## 4. Users (review UI logins)
 
@@ -276,9 +286,12 @@ first and says what it did or why it did nothing.
    reloads the base Caddy (always: that also picks up reviewer edits). If the
    base Caddy refuses it, the previous file is put back, or the new one
    removed, so a bad file never blocks the other stacks' reloads.
-5. Asks Evolution for the instance webhook and sets it (§8) unless it
-   already points at `http://bvp-orchestrator:8000/intake/evolution-webhook`
-   with the right secret, events, and `base64` off.
+5. Lets WhatsApp messages in (§8). Gateway mode: sets the service
+   `video-pipeline` **up** at the WhatsApp gateway; Evolution's webhook is
+   not touched. Direct mode: asks Evolution for the instance webhook and
+   sets it unless it already points at
+   `http://bvp-orchestrator:8000/intake/evolution-webhook` with the right
+   secret, events, and `base64` off.
 6. Runs `compose-smoke.sh` (§11).
 
 Exit 0 = up and every check passed; 1 = up, but a smoke check failed; 2 =
@@ -286,8 +299,10 @@ a step failed and `up.sh` stopped there (the message says which).
 
 **`down.sh`**
 
-1. Disables the instance webhook, so Evolution stops posting to an
-   orchestrator that is about to stop. A webhook that someone pointed at a
+1. Stops WhatsApp messages (§8). Gateway mode: sets the service **down** at
+   the gateway, which then drops its messages (none is kept). Direct mode:
+   disables the instance webhook, so Evolution stops posting to an
+   orchestrator that is about to stop; a webhook that someone pointed at a
    different URL is left alone.
 2. Removes `/srv/caddy/conf.d/pipeline.caddy` and reloads the base Caddy, so
    `PIPELINE_DOMAIN` stops being served (browsers get a TLS error for it
@@ -297,11 +312,12 @@ a step failed and `up.sh` stopped there (the message says which).
    raws) stays as it is for the next `up.sh`.
 
 Every step runs even if an earlier one failed, so the containers always stop.
-Exit 0 = all done; 1 = down, but a step needs a look (e.g. Evolution was
-unreachable, so the webhook may still be on).
+Exit 0 = all done; 1 = down, but a step needs a look (e.g. the gateway or
+Evolution was unreachable, so messages may still be let in).
 
 The decisions live in `stack_ctl.py` (stdlib only), tested with fake
-`docker`/`curl` in `tests/infra/test_up_down.py`.
+`docker`/`curl` in `tests/infra/test_up_down.py` (direct mode) and
+`tests/infra/test_whatsapp_gateway_mode.py` (gateway mode).
 
 ## 7. Listeners and routes
 
@@ -314,7 +330,7 @@ the Caddy-side facts live here. If one of them changes, update
 | --- | --- | --- | --- |
 | `:443` `PIPELINE_DOMAIN` | internet | base Caddy, `conf.d/pipeline.caddy` | `/review*` → `bvp-review-ui:8001` (its own login page); `/proxies/*`, `/thumbs/*` → static behind `forward_auth` to `/auth/media` (session cookie); `POST /enroll` → `bvp-orchestrator:8000` (no auth, 16 KB body cap); `/` → 302 to `/review/`; anything else 404 |
 | `${TAILSCALE_IP}:8080` | tailnet only | `pipeline-edge`, `Caddyfile.tailnet` | `/inbox/*`, `/outbox/*` → static behind `forward_auth`; everything else → orchestrator |
-| `bvp-orchestrator:8000` | `baja-edge` and `pipeline` networks | — | base Caddy (`/enroll`, `/auth/media`), Evolution's webhook (`POST /intake/evolution-webhook`), `pipeline-edge`, review UI |
+| `bvp-orchestrator:8000` | `baja-edge` and `pipeline` networks | — | base Caddy (`/enroll`, `/auth/media`), the WhatsApp gateway forwarding Evolution's webhook (`POST /intake/evolution-webhook`; in direct mode Evolution itself), `pipeline-edge`, review UI |
 
 **DNS and certificates.** `PIPELINE_DOMAIN` is **DNS-only at Cloudflare
 (grey cloud)**: the A/AAAA record points straight at the VPS and Cloudflare
@@ -373,7 +389,109 @@ a Caddyfile a first argument starting with `/` is a matcher, and the old
 and rename them when complete, so Caddy never serves half a file. Range
 requests (resume, seeking) are handled by `file_server`.
 
-## 8. The Evolution webhook
+## 8. WhatsApp: gateway mode and direct mode
+
+The pipeline reaches WhatsApp in one of two ways (design §52). `.env`
+decides, and the orchestrator, `up.sh`, `down.sh` and the smoke test all
+follow the same switch:
+
+| | **Gateway mode** | **Direct mode** (kept for one release) |
+| --- | --- | --- |
+| Selected by | `BVP_WHATSAPP_GATEWAY_URL` (with `BVP_WHATSAPP_GATEWAY_TOKEN` and `WHATSAPP_GATEWAY_URL`) set in `.env` | none of them set |
+| Who owns Evolution's webhook | the base stack's WhatsApp gateway, permanently | this stack: `up.sh` points it at the orchestrator, `down.sh` disables it |
+| Videos arrive | Evolution → gateway → `bvp-orchestrator:8000/intake/evolution-webhook`, body unchanged | Evolution → the same route |
+| Bot replies go | orchestrator → gateway → Evolution | orchestrator → Evolution |
+| Evolution key in this `.env` | none | the instance token |
+| `up.sh` step 5 | sets the service `video-pipeline` **up** at the gateway | sets Evolution's instance webhook |
+| `down.sh` step 1 | sets it **down** (the gateway then drops its messages; none is kept) | disables Evolution's webhook |
+| Smoke test | the gateway's `/status`: session `open`, service up, forwards to the orchestrator | Evolution: instance `open`, webhook points at the orchestrator |
+
+The exchange with the gateway, field by field, is
+[`docs/whatsapp-gateway.md`](../../docs/whatsapp-gateway.md). The gateway
+itself (config, logs, adding another service) is the base stack's README §7.
+
+### 8.1 Gateway mode
+
+What must agree between this `.env` and the gateway's
+`/srv/whatsapp-gateway/config/config.yaml` (service `video-pipeline`):
+
+| This `.env` | Gateway `config.yaml` |
+| --- | --- |
+| `BVP_WEBHOOK_SECRET` | `forward_secret` |
+| `BVP_WHATSAPP_GATEWAY_TOKEN` | `token` |
+| `BVP_WHATSAPP_GATEWAY_SERVICE` (default `video-pipeline`) | `name` |
+| — | `forward_url: http://bvp-orchestrator:8000/intake/evolution-webhook` |
+
+Two addresses for the same gateway, because the orchestrator is a
+container and the scripts run on the host:
+
+* `BVP_WHATSAPP_GATEWAY_URL=http://whatsapp-gateway:8080`: over `baja-edge`.
+* `WHATSAPP_GATEWAY_URL=http://<TAILSCALE_IP>:8082`: the base Caddy's
+  tailnet listener, which lets through only `/status`, `/health`,
+  `/services/*` and `/deliveries`.
+
+The token is sent to curl through a temporary header file, so it is never
+on a command line.
+
+**Switching over** (once; the base stack's README §7.2 has the whole
+sequence with the gateway's side, this is step 4 of it):
+
+```bash
+cd /opt/baja/infra/vps
+git pull
+sudo nano .env
+```
+
+Add these three lines. **Keep** `EVOLUTION_URL`, `BVP_EVOLUTION_INSTANCE`
+and `BVP_EVOLUTION_API_KEY` as they are: they are ignored in gateway mode
+and are what going back needs.
+
+```
+BVP_WHATSAPP_GATEWAY_URL=http://whatsapp-gateway:8080
+BVP_WHATSAPP_GATEWAY_TOKEN=<the service's token from the gateway's config.yaml>
+WHATSAPP_GATEWAY_URL=http://<TAILSCALE_IP>:8082
+```
+
+```bash
+sudo docker compose config -q     # must print nothing
+sudo ./up.sh                      # in season; off-season the next up.sh does it
+```
+
+`up.sh` must print `gateway: service video-pipeline is up at the gateway:
+messages are delivered` and end with `ALL CHECKS PASSED`, with the rows
+`whatsapp gateway /status`, `whatsapp session (via gateway)` and `gateway
+service video-pipeline`. Then do step 5 of the base stack's runbook
+(`./setup.sh --point-webhook-at-gateway` there) and its test video (step 6).
+On the review UI, Admin → Configurações → Situação now reads `WhatsApp (pelo
+gateway, …) Conectado` and `Serviço video-pipeline no gateway: Recebendo
+mensagens`.
+
+**Going back to direct mode:**
+
+```bash
+cd /opt/baja/infra/vps
+sudo nano .env        # put a # in front of the three lines above
+sudo ./up.sh          # recreates the orchestrator and points Evolution's webhook back at it
+```
+
+**If `up.sh` stops at the gateway step** (exit 2), its message names the
+setting: the gateway did not answer (`WHATSAPP_GATEWAY_URL`; is the base
+stack up?), refused the token (`BVP_WHATSAPP_GATEWAY_TOKEN` ≠ the
+service's `token`), or says the token is another service's
+(`BVP_WHATSAPP_GATEWAY_SERVICE` ≠ its `name`). The containers and routes
+are already up at that point; fix `.env` or the gateway's config and run
+`up.sh` again.
+
+**What differs from direct mode in use:** a delivery the orchestrator
+refuses is retried by the gateway for about two minutes (Evolution retried
+for about twenty), which only matters for a video refused because the inbox
+is full; and the Settings page's WhatsApp state can be up to a minute old.
+Design §52 lists the rest.
+
+### 8.2 Direct mode: the Evolution webhook
+
+Only when the gateway variables are not set. To be removed after the first
+event on the gateway.
 
 From the v2.3.7 source [R8] and docs [R13][R20]:
 
@@ -404,7 +522,10 @@ orchestrator streams and decrypts documents from the WhatsApp CDN itself
 
 **Rotating the webhook secret**: change `BVP_WEBHOOK_SECRET` in `.env`,
 then `sudo ./up.sh`. It recreates the orchestrator with the new value and,
-seeing the old header on the webhook, sets the new one.
+seeing the old header on the webhook, sets the new one. (In gateway mode
+the same secret is the service's `forward_secret` in the gateway's
+`config.yaml`: change it there too and restart the gateway, base stack
+README §12.)
 
 ## 9. `/enroll` source IP and `BVP_TRUSTED_PROXY_CIDRS`
 
@@ -502,8 +623,11 @@ Read-only. It prints one row per check and ends with `ALL CHECKS PASSED`
 | `orchestrator /health via <TAILSCALE_IP>:8080` | 200 `{"status":"ok"}` | `ip_nonlocal_bind` (§2.2), `tailscale ip -4` = `TAILSCALE_IP`, `docker compose logs pipeline-edge` |
 | `orchestrator via 443 (POST /enroll)` | an empty body comes back 400 from the orchestrator | orchestrator down or not on `baja-edge`. The public site has no `/health` (design §8), so this is the 443 probe. It uses one of the VPS IP's 10 `/enroll` tries per 10 min |
 | `orchestrator /metrics` | 200 with the admin token, `bvp_jobs` present | `BVP_ADMIN_TOKEN` |
-| `evolution instance state` | `open` | the base stack's runbook. **Do not scan a QR** as a first reaction |
-| `evolution webhook` | enabled, pointing at `bvp-orchestrator` | `./up.sh` (§8) |
+| `whatsapp gateway /status` (gateway mode) | the gateway answers at `WHATSAPP_GATEWAY_URL` | the base stack is up? its README §7 |
+| `whatsapp session (via gateway)` (gateway mode) | the gateway reports the session `open` | the base stack's runbook. **Do not scan a QR** as a first reaction. Right after the gateway started it can say `unknown` for up to a minute |
+| `gateway service video-pipeline` (gateway mode) | the service is `up` at the gateway and forwards to `bvp-orchestrator` | `./up.sh` (§8.1); a wrong forward address is the gateway's `config.yaml` |
+| `evolution instance state` (direct mode) | `open` | the base stack's runbook. **Do not scan a QR** as a first reaction |
+| `evolution webhook` (direct mode) | enabled, pointing at `bvp-orchestrator` | `./up.sh` (§8.2) |
 | `reviewers file` | missing, or parses with the orchestrator's rules (it is only imported on a first start, §4) | §4 (`user hash`, one space, no colon) |
 | `owner <path>` | `/srv/pipeline`, its five folders, and `reviewers.txt` / `teams.csv` if present, are `10001:10001` | the `chown` the row prints |
 | `inbox filesystem` | `/srv/pipeline/inbox` is its own mount, no bigger than `BVP_INBOX_CAP_GB` GiB | §2.3 |

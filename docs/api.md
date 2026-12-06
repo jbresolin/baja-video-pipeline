@@ -44,7 +44,7 @@ types**; this page explains the behaviour around them. Design background:
 | `adminBearer` | `Authorization: Bearer <token>` | João / scripts | `BVP_ADMIN_TOKEN` |
 | `sessionBearer` | `Authorization: Bearer <session token>` | review UI, for the signed-in user | `POST /auth/login` (§9); users in the orchestrator's DB, role `reviewer` or `admin` |
 | `sessionCookie` | `Cookie: bvp_session=<session token>` | the browser, via Caddy `forward_auth` | the cookie the review UI sets; read only by `GET /auth/media` |
-| `webhookSecret` | `X-Webhook-Secret: <secret>` | Evolution | `BVP_WEBHOOK_SECRET`, set as a custom header in Evolution's instance webhook |
+| `webhookSecret` | `X-Webhook-Secret: <secret>` | the WhatsApp gateway (gateway mode) or Evolution (direct mode) | `BVP_WEBHOOK_SECRET`: the service's `forward_secret` in the gateway's config, or a custom header in Evolution's instance webhook |
 
 * The orchestrator checks all of them itself, so everything is testable
   locally without Caddy or Tailscale. The three bearer kinds share the
@@ -1072,9 +1072,15 @@ name.
 
 **Evolution webhook.** The route is exactly **`POST
 /intake/evolution-webhook`** with the header **`X-Webhook-Secret:
-<BVP_WEBHOOK_SECRET>`** (wrong or missing → 401); Evolution posts it over
-the VPS's internal Docker network (no public route), and `infra/vps/up.sh`
-configures it as the Baja Bot **instance** webhook (no global webhook; nothing else consumes it).
+<BVP_WEBHOOK_SECRET>`** (wrong or missing → 401), posted over
+the VPS's internal Docker network (no public route). Who posts it depends
+on the WhatsApp mode (design §52). In **gateway mode** the WhatsApp gateway
+forwards Evolution's body unchanged, with the same secret header plus
+`X-Gateway-*` headers (the orchestrator logs `X-Gateway-Delivery-Id` and
+`X-Gateway-Route`); the whole exchange with the gateway is
+[`docs/whatsapp-gateway.md`](whatsapp-gateway.md). In **direct mode**
+Evolution posts it itself, and `infra/vps/up.sh` configures it as the Baja
+Bot **instance** webhook.
 Only `event == "messages.upsert"` from others (`fromMe == false`) in a
 private chat is considered, plus `messages.edited` and `messages.delete`
 (below, "Sender messages"): a `remoteJid` ending in `@g.us` or
@@ -1117,7 +1123,10 @@ video they are about, because volunteers send several files in a row:
 
 A ⚠️ video gets no ✅ later (the warning stays visible); a later ❌
 replaces it if the download then fails (WhatsApp keeps one reaction per
-message). Reactions go through Evolution `POST /message/sendReaction/{instance}`
+message). In gateway mode replies go to the WhatsApp gateway (`POST
+/messages/reaction`, `POST /messages/text`, the same bodies;
+`docs/whatsapp-gateway.md` §2), which passes them to Evolution; in direct
+mode straight to Evolution. Reactions go through Evolution `POST /message/sendReaction/{instance}`
 with `{"key": {"remoteJid", "fromMe": false, "id"}, "reaction"}`, the key
 **exactly as it arrived** (an `@lid` `remoteJid` stays `@lid`: reactions
 address the message). Texts go through `sendText` to the phone number
@@ -1517,9 +1526,12 @@ variables keep the names fixed in design §8.
 | `BVP_DISCARD_GRACE_HOURS` | `24` | How long a discarded job's raws are kept (holders and inbox) so `restore` works (§4). First-start default |
 | `BVP_OUTBOX_KEEP_UNARCHIVED_HOURS` | `72` | An outbox clip the studio ACKed but the master has not archived is kept this long (master offline). First-start default |
 | `BVP_WHATSAPP_MEDIA_BASE_URL` | `https://mmg.whatsapp.net` | Only media URLs under this are fetched (dev: the fake CDN) |
-| `BVP_EVOLUTION_URL` | `http://evolution:8080` | Evolution API, for `sendText` replies |
-| `BVP_EVOLUTION_API_KEY` | — (required) | Evolution API key (`BVP_EVOLUTION_INSTANCE_TOKEN` is accepted as an alias) |
-| `BVP_EVOLUTION_INSTANCE` | `baja-bot` | Evolution instance name |
+| `BVP_WHATSAPP_GATEWAY_URL` | empty | The WhatsApp gateway, e.g. `http://whatsapp-gateway:8080`. Set together with the token = **gateway mode** (design §52, `docs/whatsapp-gateway.md`); one without the other stops the start |
+| `BVP_WHATSAPP_GATEWAY_TOKEN` | empty | This service's token at the gateway |
+| `BVP_WHATSAPP_GATEWAY_SERVICE` | `video-pipeline` | This service's name in the gateway's config |
+| `BVP_EVOLUTION_URL` | `http://evolution:8080` | **Direct mode only** (neither gateway variable set; to be removed): Evolution API, for `sendText` replies |
+| `BVP_EVOLUTION_API_KEY` | — (required in direct mode) | Direct mode only: Evolution API key (`BVP_EVOLUTION_INSTANCE_TOKEN` is accepted as an alias) |
+| `BVP_EVOLUTION_INSTANCE` | `baja-bot` | Direct mode only: Evolution instance name |
 | `BVP_TEAMS_FILE` | empty | Optional old CSV `car_number,team_name,school`, imported once into an empty teams table on the first start |
 | `TAILSCALE_OAUTH_CLIENT_ID`, `TAILSCALE_OAUTH_CLIENT_SECRET`, `TAILSCALE_TAILNET`, `TAILSCALE_API_BASE` | see design §8 | Auth-key minting for `/enroll` (`infra/tailnet/mint_auth_key.md`) |
 

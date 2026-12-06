@@ -1,8 +1,15 @@
-"""Routes: health, intake (Evolution webhook, dev upload) and enrollment."""
+"""Routes: health, intake (Evolution webhook, dev upload) and enrollment.
 
+The webhook body is Evolution's, whoever posts it: Evolution itself (direct
+mode) or the WhatsApp gateway, which forwards it unchanged with the same
+X-Webhook-Secret header plus its own X-Gateway-* headers (design §52,
+docs/whatsapp-gateway.md).
+"""
+
+import logging
 from typing import Any
 
-from fastapi import APIRouter, BackgroundTasks, Body, Depends, File, Form, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Body, Depends, File, Form, Header, UploadFile
 from fastapi.responses import JSONResponse
 
 from orchestrator.api.auth import (
@@ -27,6 +34,11 @@ from shared.models import (
 )
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
+
+# Set by the WhatsApp gateway on every event it forwards (docs/whatsapp-gateway.md).
+GATEWAY_DELIVERY_ID_HEADER = "X-Gateway-Delivery-Id"
+GATEWAY_ROUTE_HEADER = "X-Gateway-Route"
 
 
 @router.get("/health", tags=["meta"])
@@ -44,8 +56,17 @@ def health() -> dict[str, str]:
 def evolution_webhook(
     background_tasks: BackgroundTasks,
     payload: Any = Body(...),
+    gateway_delivery_id: str | None = Header(default=None, alias=GATEWAY_DELIVERY_ID_HEADER),
+    gateway_route: str | None = Header(default=None, alias=GATEWAY_ROUTE_HEADER),
     context: OrchestratorContext = Depends(get_context),
 ):
+    if gateway_delivery_id is not None:
+        # The id to look for in the gateway's own log (GET /deliveries there).
+        logger.info(
+            "webhook from the WhatsApp gateway: delivery %s, route %s",
+            gateway_delivery_id,
+            gateway_route,
+        )
     outcome = intake.handle_webhook(context, payload)
     # Replies and the download run after the answer is sent (Evolution
     # wants a fast 2xx); FastAPI runs these sync functions in a thread.

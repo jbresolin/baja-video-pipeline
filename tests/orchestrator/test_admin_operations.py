@@ -9,7 +9,9 @@
   Secrets are never shown, only "configured" or "missing".
 """
 
-from orchestrator.testing.harness import build_harness
+import pytest
+
+from orchestrator.testing.harness import DIRECT_MODE, build_harness
 from orchestrator.testing.scenarios import claim_ok, receive_job
 from shared.models import TaskKind, WorkerRole
 from shared.testing.credentials import (
@@ -208,6 +210,9 @@ def test_secrets_are_only_reported_as_configured_or_missing(tmp_path):
         assert secret not in str(page)
 
 
+# Direct mode only: there the orchestrator reads Evolution's webhook itself.
+# The same block in gateway mode is in test_whatsapp_gateway_mode.py.
+@pytest.mark.only_whatsapp_mode(DIRECT_MODE)
 def test_the_status_block_shows_evolution_and_disk(harness):
     harness.evolution.connection_state = "connecting"
     status = settings_page(harness)["status"]
