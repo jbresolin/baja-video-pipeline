@@ -55,6 +55,9 @@ def test_every_heartbeat_declares_the_render_features(harness):
         "result_from_time",
         # Installer 0.12.0, LIVESTACK-80: the layout engine version it runs.
         "layout_engine_1",
+        # Installer 0.12.0, LIVESTACK-90: the studio's ability to take a
+        # discarded video's clip out of its folder (declared by every role).
+        "withdraw_clip",
     ]
     assert sent.render_features == DECLARED_RENDER_FEATURES
 

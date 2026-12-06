@@ -21,7 +21,13 @@ GET /jobs/{id}; when that is unavailable, they are guessed from the path.
 A general video (LIVESTACK-74) is listed by its title ("Entrevista ·
 Diretor de prova — Enduro"). Its clips all live in "geral/", and each has
 a name of its own, so a new one replaces only an older version of the
-same job in the playlist, and no file there is ever deleted.
+same job in the playlist, and no file there is ever deleted by a newer
+clip.
+
+The clip of a video that was discarded after its delivery is taken out
+again (`withdraw_clip`, LIVESTACK-90): out of the playlist, and its file
+deleted, but only a file whose content is that clip's. The rules are in
+worker.studio.withdrawal.
 """
 
 import json
@@ -42,7 +48,8 @@ from shared.layout import (
 )
 from shared.models import Job
 from worker.config import write_text_atomically
-from worker.studio.placement import ClipHashCache, ClipPlacer
+from worker.studio.placement import ClipHashCache, ClipPlacer, ContentCheck
+from worker.studio.withdrawal import WithdrawalOutcome, names_to_look_at
 
 logger = logging.getLogger(__name__)
 
@@ -116,13 +123,57 @@ class StudioLibrary:
             ]
             entries.insert(0, entry)
             entries = entries[: self.max_playlist_entries]
-            index_text = json.dumps([_entry_to_dict(e) for e in entries], ensure_ascii=False)
-            write_text_atomically(self.root / PLAYLIST_INDEX_NAME, index_text)
-            playlist_text = render_latest_playlist(entries, self.max_playlist_entries)
-            write_text_atomically(self.playlist_path, playlist_text)
+            self._write_playlist(entries)
             self._delete_superseded_versions(entry, {e.relative_path for e in entries})
         logger.info("latest.m3u now starts with %s", relative_path)
         return entry
+
+    def withdraw_clip(self, relative_paths: list[str], sha256s: list[str]) -> WithdrawalOutcome:
+        """Take a discarded video's clip out of latest.m3u and delete its files.
+
+        A file counts as that clip only when its SHA-256 is one of
+        `sha256s`: `relative_paths` only say where to look. A path that now
+        holds another video's clip keeps both its file and its playlist line.
+        A matching file leaves the playlist at once even when it cannot be
+        deleted yet (held open on air); the caller asks again later.
+        """
+        wanted = set(sha256s)
+        with self._lock:
+            names = names_to_look_at(self.placer, relative_paths)
+            found = {name: self.placer.content_is_one_of(name, wanted) for name in names}
+            ours = [name for name in names if found[name] == ContentCheck.MATCHES]
+            # The playlist first: if the studio stops right after this, the
+            # files are still there to be recognized and deleted next time.
+            # The other way round would leave playlist lines for files that
+            # are gone, which nothing could match to this clip any more.
+            self._remove_from_playlist(set(ours))
+            for name in ours:
+                found[name] = self.placer.delete_if_content_is_one_of(name, wanted)
+        return WithdrawalOutcome(
+            deleted=[name for name in names if found[name] == ContentCheck.DELETED],
+            still_waiting=[
+                name
+                for name in names
+                if found[name] in (ContentCheck.LOCKED, ContentCheck.UNREADABLE)
+            ],
+            left_alone=[name for name in names if found[name] == ContentCheck.OTHER_CONTENT],
+        )
+
+    def _remove_from_playlist(self, relative_paths: set[str]) -> None:
+        """Rewrite the index and latest.m3u without those clips (the caller holds the lock)."""
+        entries = self._load_index()
+        kept = [entry for entry in entries if entry.relative_path not in relative_paths]
+        if len(kept) == len(entries):
+            return
+        self._write_playlist(kept)
+        logger.info("latest.m3u no longer lists %s", ", ".join(sorted(relative_paths)))
+
+    def _write_playlist(self, entries: list[PlaylistEntry]) -> None:
+        """The hidden index, then latest.m3u, each replaced in one step."""
+        index_text = json.dumps([_entry_to_dict(e) for e in entries], ensure_ascii=False)
+        write_text_atomically(self.root / PLAYLIST_INDEX_NAME, index_text)
+        playlist_text = render_latest_playlist(entries, self.max_playlist_entries)
+        write_text_atomically(self.playlist_path, playlist_text)
 
     def _delete_superseded_versions(self, newest: PlaylistEntry, in_playlist: set[str]) -> None:
         """Old versions of `newest`'s passagem that nothing holds open any more.

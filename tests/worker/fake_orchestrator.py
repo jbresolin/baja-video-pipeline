@@ -30,6 +30,8 @@ from shared.models import (
     ClaimRequest,
     ClaimResponse,
     ClipArchivedRequest,
+    ClipToWithdraw,
+    ClipWithdrawnRequest,
     DeliveredRequest,
     EnrollRequest,
     EnrollResponse,
@@ -113,6 +115,13 @@ class FakeOrchestrator:
         # The Clip-SHA256 header of every clip preview chunk (LIVESTACK-52).
         self.preview_clip_sha256_headers: list[str | None] = []
         self.delivered: list[tuple[str, DeliveredRequest]] = []
+        # Clips of discarded videos listed in every heartbeat answer
+        # (LIVESTACK-90); None plays an orchestrator from before that.
+        self.clips_to_withdraw: list[ClipToWithdraw] | None = None
+        # POST /jobs/{id}/clip-withdrawn bodies (job id, request), in order.
+        # A confirmed job leaves the list above, as on the real one.
+        self.clip_withdrawn: list[tuple[str, ClipWithdrawnRequest]] = []
+        self.clip_withdrawn_calls_to_fail = 0
         self.outbox_acks: list[tuple[str, OutboxAckRequest]] = []
         self.file_requests: list[tuple[str, dict[str, str]]] = []  # (path, headers)
         self.enroll_requests: list[EnrollRequest] = []
@@ -177,6 +186,7 @@ class FakeOrchestrator:
             Route("/jobs/{job_id}/failed", self._failed, methods=["POST"]),
             Route("/jobs/{job_id}/delivered", self._delivered, methods=["POST"]),
             Route("/jobs/{job_id}/clip-archived", self._clip_archived, methods=["POST"]),
+            Route("/jobs/{job_id}/clip-withdrawn", self._clip_withdrawn, methods=["POST"]),
             Route("/outbox/{job_id}/ack", self._outbox_ack, methods=["POST"]),
             Route("/inbox/{name}", self._file_endpoint(self.inbox), methods=["GET"]),
             Route("/outbox/{name}", self._file_endpoint(self.outbox), methods=["GET"]),
@@ -239,6 +249,7 @@ class FakeOrchestrator:
             # Like the real one: our role, only to a worker that sent its own.
             # A test sets `self.role` to play "an admin made it the master".
             role=self.role if body.role is not None else None,
+            clips_to_withdraw=self.clips_to_withdraw,
         )
         return JSONResponse(answer.model_dump(mode="json", exclude_none=True))
 
@@ -370,6 +381,16 @@ class FakeOrchestrator:
         self.clip_archived.append((request.path_params["job_id"], body))
         self._end_lease(body.lease_id)
         return JSONResponse({"job_id": request.path_params["job_id"], "state": "done"})
+
+    async def _clip_withdrawn(self, request: Request) -> Response:
+        if self.clip_withdrawn_calls_to_fail > 0:
+            self.clip_withdrawn_calls_to_fail -= 1
+            return error(503, "upstream_error")
+        job_id = request.path_params["job_id"]
+        body = ClipWithdrawnRequest.model_validate(await request.json())
+        self.clip_withdrawn.append((job_id, body))
+        self.clips_to_withdraw = [c for c in self.clips_to_withdraw or [] if c.job_id != job_id]
+        return JSONResponse({"job_id": job_id, "state": "discarded"})
 
     async def _outbox_ack(self, request: Request) -> Response:
         body = OutboxAckRequest.model_validate(await request.json())

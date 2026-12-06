@@ -45,6 +45,7 @@ from worker.studio.acknowledger import RETRY_DELAY_SECONDS, DeliveryAcknowledger
 from worker.studio.library import StudioLibrary
 from worker.studio.pending_acks import PENDING_ACKS_FILE_NAME
 from worker.studio.receiver_app import build_receiver_app
+from worker.studio.withdrawer import ClipWithdrawer
 from worker.tasks import TASK_HANDLERS
 from worker.tasks.environment import MeasurementLog, TaskEnvironment, TaskSettings
 
@@ -123,8 +124,11 @@ class Daemon:
         self.leases = LeaseTracker()
         self.measurements = MeasurementLog()
         self.library = None
+        self.withdrawer = None
         if self.role == WorkerRole.STUDIO:
             self.library = StudioLibrary(config.resolved_studio_clip_root(config_path))
+            # Takes the clips of discarded videos out of the folder (LIVESTACK-90).
+            self.withdrawer = ClipWithdrawer(self.api, self.library)
         self.env = TaskEnvironment(
             api=self.api,
             storage=self.storage,
@@ -154,6 +158,7 @@ class Daemon:
                 config_path, self.role, role, restart=self.shutdown.set
             ),
             shared_tailnet=config.shared_tailnet,
+            on_clips_to_withdraw=self.withdrawer.handle if self.withdrawer else None,
         )
         self.stage_freed = threading.Event()
         self.stages: dict[TaskKind, StageRunner] = {

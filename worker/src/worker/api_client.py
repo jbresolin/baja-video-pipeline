@@ -16,6 +16,7 @@ from shared.models import (
     ClaimRequest,
     ClaimResponse,
     ClipArchivedRequest,
+    ClipWithdrawnRequest,
     DeliveredRequest,
     EnrollRequest,
     EnrollResponse,
@@ -194,6 +195,11 @@ class OrchestratorClient:
     def clip_archived(self, job_id: str, request: ClipArchivedRequest) -> JobStateResponse:
         response = self._post_json(f"/jobs/{job_id}/clip-archived", request)
         return read_answer(JobStateResponse, response, "clip archived")
+
+    def clip_withdrawn(self, job_id: str, request: ClipWithdrawnRequest) -> JobStateResponse:
+        """Studio: nothing of the discarded job's clip is left in the clip folder."""
+        response = self._post_json(f"/jobs/{job_id}/clip-withdrawn", request)
+        return read_answer(JobStateResponse, response, "clip withdrawn")
 
     def delivered(self, job_id: str, request: DeliveredRequest) -> JobStateResponse:
         response = self._post_json(f"/jobs/{job_id}/delivered", request)

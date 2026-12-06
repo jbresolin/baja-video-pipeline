@@ -45,6 +45,7 @@ from worker.storage import Storage
 from worker.studio.acknowledger import DeliveryAcknowledger
 from worker.studio.library import StudioLibrary
 from worker.studio.receiver_app import build_receiver_app
+from worker.studio.withdrawer import ClipWithdrawer
 from worker.tasks import TASK_HANDLERS
 from worker.tasks.environment import MeasurementLog, TaskEnvironment, TaskSettings
 
@@ -190,6 +191,8 @@ def build_harness(
         file_server_port=8710,
         receiver_port=8720,
         monotonic=steady_clock,
+        # A studio takes discarded videos' clips out of its folder (LIVESTACK-90).
+        on_clips_to_withdraw=ClipWithdrawer(api, library).handle if library else None,
     )
     stage_freed = Event()
     stages = {
