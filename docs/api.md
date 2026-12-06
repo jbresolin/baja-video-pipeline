@@ -912,6 +912,30 @@ unsaved values. `PassResultTestResponse` adds `result_seconds_before_end`
 and `result_from_mark`. The hold is unchanged (it waits for the value).
 General videos never have any of it.
 
+**The result from whichever column has a value** (LIVESTACK-89, contract
+2.19.0; design §50). A number `result` block may have `"or"`, a list of 1
+to 3 alternatives, each `{"column": …}` with optional `unit`, `decimals`,
+`penalties`, `corrected_column` and `extra` (as in the main block; `"_"`
+comment keys ignored). The main column is read first, then each
+alternative in order, and the first with a value for the run makes the
+whole line with its own keys ("23,03 s" or "15,81 m"). "No value" is
+`no_result_yet` or `no_such_run` for that column; any other problem
+(`not_a_number`, `column_missing`, `car_not_in_table`) stops there and is
+the answer; no value anywhere answers what the main column alone would.
+Refused with 422: `or` next to `verdict` (`not_with_verdict`,
+`refused_key: "or"`), `verdict` inside an alternative
+(`alternative_with_verdict`), an empty list (`no_alternatives`), more
+than 3 (`too_many`, `maximum: 3`), a column equal to the main one or to
+an earlier alternative's (`same_column`, `column`), any other key in an
+alternative (`unknown_key`; the timing keys belong to the main block),
+and `or` in a prova with a `clock` block (`alternatives_not_with_clock`,
+`refused_key: "or"`). Paths name an alternative as
+`provas.TRA.result.or[0].column`. `PassResultTestResponse` adds
+`result_column`: the column the `text` came from, only for a result with
+alternatives. Nothing else changes: the line is `PassResult.text` /
+`ProcessTask.pass_result_text`, with the same render feature, render
+input and hold.
+
 **General videos** (LIVESTACK-74, contract 2.15.0; design §44). A video
 about no one car (an interview, several cars on the track).
 `ReviewUpdate.general_video: true` ("Vídeo geral" on the job page) stores

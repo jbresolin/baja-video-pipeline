@@ -2577,3 +2577,122 @@ Two things from João's use of the clock, the speed and the job page
 * **Not checked**: the previews in a real browser (only Node on the parts
   and the stylesheet's text), and the unit drawn on a worker PC (CI draws
   it on Linux with Pillow and ffmpeg 9.0).
+
+## 50. The result from whichever column has a value (LIVESTACK-89, 2026-12-05)
+
+Section 49 is left free: two open pull requests (#38, the WhatsApp
+gateway, and #39, the layout engine) both wrote theirs as §49 when this
+one was opened, so this takes §50.
+
+In **Tração** a run has either a **time** (the car completed the course,
+column "Tempo") or a **distance** (it stopped on the way, column
+"Distância"), in two columns of the same table; the other one is empty
+for that run. A result read one column, so a Tração clip showed the
+distance ("11,32 m", §48) and a run that finished showed nothing (brief
+"29 — Result from whichever column has a value"). Contract 2.19.0;
+**VPS only: no worker change, no installer, no migration, no new render
+feature.**
+
+* **Configuration**: a number `result` block may have **`or`**, a list of
+  alternatives tried in order when the main column has no value for the
+  run. Each has its own `column` and may have `unit`, `decimals`,
+  `penalties`, `corrected_column` and `extra`, meaning what they mean in
+  the main block (`orchestrator/domain/pass_results_config_alternatives.py`).
+  Tração:
+
+  ```jsonc
+  "TRA": {
+    "show_by_default": true,
+    "result": {
+      "column": "Tempo", "unit": "s", "decimals": 2,       // the run finished: "23,03 s"
+      "or": [
+        {"column": "Distância", "unit": "m", "decimals": 2} // it stopped: "15,81 m"
+      ]
+    }
+  }
+  ```
+
+* **Which column is shown**: the first of (main, then each alternative in
+  the order written) whose column **has a value** for the run, and the
+  whole line is that column's: its unit and decimals, its penalties, its
+  corrected column, its extras. The main block's are not mixed into an
+  alternative's line. With a value in both, the main column wins.
+* **"Has no value"** is exactly what "no result yet" already meant for a
+  column (§32: `null`, dashes of any length, empty, "SPOILERS", "?"), and
+  a passagem past that column's list (`no_such_run`). Everything else
+  **stops the search and is the answer**: a value that is there but is
+  not a number (`not_a_number`), a column the table does not have
+  (`column_missing`), a car not in the table. A judge's typo in "Tempo"
+  must be seen, not papered over by the distance; a misspelt alternative
+  in Settings must not look like "no result yet" forever. An alternative
+  is only looked at when it is needed, so its problems never touch a run
+  the main column answers.
+* **None has a value**: the answer is the main column's, word for word
+  what a result without `or` gives ("no result yet", or "no such run"
+  past the list). So the hold (§38) waits until either column gets its
+  value and releases on the first fetch that sees it, and the outdated
+  flag (§25, §32) works on the text as always: a result entered late in
+  either column flags the clip, and so does a value moving from one
+  column to the other (a time entered for a run delivered with its
+  distance: "15,81 m" → "24,50 s").
+* **Refused** on save (and beside the field in the form), each with a
+  pt-BR sentence (`review_ui/catalog/result_alternatives.py`):
+  `or` next to `verdict` (`not_with_verdict`: a word is read another
+  way); a `verdict` inside an alternative (`alternative_with_verdict`);
+  an empty `or` (`no_alternatives`: leave the key out); more than **3**
+  (`too_many`); an alternative repeating the main column or an earlier
+  alternative's (`same_column`: it is tried only when that very column is
+  empty, so it could never be shown); unknown keys in an alternative, the
+  timing keys included (when the line appears is said once, in the main
+  block, and applies whichever column gives the value); and `or` in a
+  prova with a **`clock`** block (`alternatives_not_with_clock`: the
+  clock counts up to one column's time, §33, and a run whose value is in
+  another column has no time to stop on). `or` works with
+  `seconds_before_end` and `from_mark` (§45).
+* **One function still**: all of it is inside `build_pass_text`
+  (`orchestrator/domain/pass_text.py`), so the job page, "Testar", the
+  render task, the hold, the render inputs and the "results changed"
+  sentence agree without a change of their own. The worker gets a text
+  as before.
+* **"Testar" names the column**: for a result with alternatives the
+  answer carries `result_column`, and "Testar" and the form's preview
+  write it in front of the line, "Tempo: 23,03 s" / "Distância: 15,81 m"
+  (the admin is checking which column was used; the line alone does not
+  say). The preview's pill, the job page and the clip show the line
+  without it. A result with one column names none, so nothing changes
+  there.
+* **The form** (§46): "Resultado na tarja → Número" has **"Se estiver
+  vazio, usar:"**, rows with a column picker (the table's real columns),
+  unit and decimals, "Adicionar coluna alternativa" and "Remover"
+  (`review_ui/static/js/results_config_alternative_fields.js`). Removing
+  the last row removes the `or` key; "add" is switched off at three rows
+  and in a prova with a clock, where the hint says why (rows already
+  there stay, so they can be removed); choosing "Passou / não passou"
+  drops the rows with the other number-only keys. An alternative's
+  `penalties`, `corrected_column` and `extra` have no fields: the form
+  keeps them and lists them under "Só no JSON". A configuration with
+  `or` goes through the form unchanged.
+* **Code**: the extras' check moved to `pass_results_config_extras.py`
+  (shared by the result and its alternatives), and the unit and column
+  length limits to `pass_results_config_values.py`. `build_pass_text`
+  writes the main block as an alternative (`columns_to_read`) so one
+  function builds the line for whichever column has the value.
+* **Rollout**: update the VPS (orchestrator and review UI together),
+  paste the Tração block above into Settings (or add the row in the
+  form), "Testar" a finished run and an unfinished one. Clips already
+  delivered for runs that finished had no line; they are flagged "no
+  longer matches" once the configuration reads their time (as long as
+  the table is still fetched, §32), and reprocessing stays the
+  reviewer's decision (§25).
+* **Not checked**: **the results API's real answer for the Tração table
+  was not seen.** The fixture `tests/fixtures/results_api/26SU_TRA.json`
+  was built by hand from the values on the 2026 SU results page, in the
+  shape of `26SU_MAN.json` (list columns, `null` for an empty slot,
+  `display` skipping it). If the API writes an empty slot another way
+  that already means "no result" (a dash, an empty text), it falls
+  through the same; if it writes something else (a `0`, a word), that
+  run would show the wrong column or `not_a_number`, and "Testar" shows
+  the car's row to tell. The column names "Tempo" and "Distância" are as
+  the results page writes them; the form's picker lists the real ones.
+  The form was drawn once in headless Chrome on a stand-in page (rows,
+  add, remove), not on the real Settings page.
