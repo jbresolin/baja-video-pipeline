@@ -42,6 +42,7 @@ from shared.models import (
     HolderConfirmResponse,
     Lease,
     LeaseHeartbeatStatus,
+    MusicPackCommand,
     NextTaskRequest,
     NextTaskResponse,
     OutboxAckRequest,
@@ -83,6 +84,13 @@ class FakeOrchestrator:
         # False plays an orchestrator older than contract 2.6.0: a heartbeat
         # with render_features is refused with 400, as its strict model does.
         self.knows_render_features = True
+        # False plays an orchestrator older than contract 2.21.0: a heartbeat
+        # with music_pack is refused the same way (LIVESTACK-87).
+        self.knows_music_pack = True
+        # An admin's Frota request for this worker's music pack, answered in
+        # every heartbeat until a test clears it (like the real orchestrator
+        # does once the worker's report names its id).
+        self.music_pack_command: MusicPackCommand | None = None
         self.delivered_calls_to_fail = 0
         # (status, code) to refuse every /delivered with, e.g. (409, "illegal_transition").
         self.delivered_refusal: tuple[int, str] | None = None
@@ -230,6 +238,9 @@ class FakeOrchestrator:
         if not self.knows_render_features and "render_features" in raw_body:
             problem = {"loc": ["body", "render_features"], "msg": "Extra inputs are not permitted"}
             return error(400, "validation_error", "request is not valid", errors=[problem])
+        if not self.knows_music_pack and "music_pack" in raw_body:
+            problem = {"loc": ["body", "music_pack"], "msg": "Extra inputs are not permitted"}
+            return error(400, "validation_error", "request is not valid", errors=[problem])
         body = HeartbeatRequest.model_validate(raw_body)
         self.heartbeats.append(body)
         statuses = {
@@ -250,6 +261,8 @@ class FakeOrchestrator:
             # A test sets `self.role` to play "an admin made it the master".
             role=self.role if body.role is not None else None,
             clips_to_withdraw=self.clips_to_withdraw,
+            # Like the real one: only to a worker that reported a music pack.
+            music_pack_command=self.music_pack_command if body.music_pack is not None else None,
         )
         return JSONResponse(answer.model_dump(mode="json", exclude_none=True))
 

@@ -149,6 +149,9 @@ class TaskEnvironment:
     role: WorkerRole | None = None
     # Item 13: is the studio reachable (probed, remembered for 5 minutes)?
     studio_reachability: StudioReachability = field(default_factory=StudioReachability)
+    # The optional music pack (LIVESTACK-87, worker.music_pack.MusicPack);
+    # None on a studio and in tests that do not need one.
+    music_pack: object | None = None
 
     def transfer_client(self, cancel: CancelToken) -> httpx.Client:
         return transfer_client_for(self.transfer_transport, cancel)

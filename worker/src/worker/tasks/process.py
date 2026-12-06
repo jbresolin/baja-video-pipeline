@@ -3,7 +3,9 @@
 Render (docs/api.md §5, contract §30): trim to the reviewer's cuts, turn
 and fit the picture into 1920×1080 (LIVESTACK-50: "Girar", and the
 framing for a picture that is not 16:9, shared.framing), draw the overlay,
-loudnorm (or no sound at all: "Sem áudio"), tone-map HDR.
+loudnorm (or no sound at all: "Sem áudio"), tone-map HDR. With "Música:
+reduzir / remover" (LIVESTACK-87) the sound is first rebuilt without its
+music by the optional music pack (worker.music_pack.clip_audio).
 
 The overlay is drawn by the layout engine (LIVESTACK-80, design §49):
 the task's fields become a data document (worker.overlay_data), the
@@ -43,6 +45,7 @@ from shared.hashing import sha256_of_file
 from shared.media_probe import MediaInfo
 from shared.models import (
     MeasurementKind,
+    MusicChoice,
     ProcessTask,
     RenderInputsReport,
     ReportedClock,
@@ -51,11 +54,13 @@ from shared.models import (
 from worker.api_client import ApiError, OrchestratorUnreachableError
 from worker.failures import TaskFailedError, probe_input
 from worker.leases import ActiveLease, CancelToken, TaskCancelledError
+from worker.music_pack.clip_audio import remove_work_folder
 from worker.overlay_data import OverlayText
 from worker.overlay_look import LOOK_VERSION, render_clip_overlay
 from worker.tasks.clip_delivery import deliver_clip
 from worker.tasks.clip_preview import send_clip_preview
 from worker.tasks.environment import TaskEnvironment
+from worker.tasks.process_music import rebuilt_audio_or_none
 
 logger = logging.getLogger(__name__)
 
@@ -94,6 +99,8 @@ def render_inputs(task: ProcessTask) -> dict:
         "raw_sha256", "cut_in_s", "cut_out_s", "prova", "car_number",
         "team_name", "school_short", "passagem", "show_pass", "has_audio",
         "rotation", "framing", "crop_position", "no_audio",
+        # "Música" (LIVESTACK-87): a changed choice renders again.
+        "music",
         # The result line (LIVESTACK-47): a published or corrected result
         # renders again instead of reusing the clip without it.
         "pass_result_text",
@@ -107,7 +114,12 @@ def render_inputs(task: ProcessTask) -> dict:
         "general_video", "general_title", "general_second_line", "no_lower_third",
     )  # fmt: skip
     # As JSON values: the sidecar is a JSON file (the clock is an object).
-    return task.model_dump(mode="json", include=set(fields))
+    inputs = task.model_dump(mode="json", include=set(fields))
+    # The reduce level only matters to a clip that reduces: a new Settings
+    # value must not make "manter" and "remover" clips render again.
+    if task.music == MusicChoice.REDUCE:
+        inputs["music_reduce_db"] = task.music_reduce_db
+    return inputs
 
 
 def render_inputs_report(task: ProcessTask, clip_sha256: str) -> RenderInputsReport:
@@ -135,6 +147,10 @@ def render_inputs_report(task: ProcessTask, clip_sha256: str) -> RenderInputsRep
         framing=task.framing,
         crop_position=task.crop_position,
         no_audio=task.no_audio,
+        # "Música" as done (LIVESTACK-87): the task's choice, which is "keep"
+        # for a clip without sound; the level only when it reduced.
+        music=task.music,
+        music_reduce_db=task.music_reduce_db if task.music == MusicChoice.REDUCE else None,
         # The result line as drawn: None when the clip has no result pill.
         pass_result_text=overlay.result_line(),
         # Where it started (LIVESTACK-75): None = the whole clip, or no pill.
@@ -250,6 +266,8 @@ def _reuse_or_render(
     env.storage.delete_clip(task.job_id)
 
     render_path = env.storage.tmp_path(f"{task.job_id}.render.mp4")
+    # The WAVs of "Música: reduzir / remover" (worker.music_pack.clip_audio).
+    music_work_folder = env.storage.tmp_path(f"{task.job_id}.music")
     started_at = time.monotonic()
     try:
         # Unreadable raw → scope "job"; a failing ffmpeg render
@@ -267,6 +285,10 @@ def _reuse_or_render(
             directory=render_path.parent,
             stem=task.job_id,
         )
+        # "Música" (LIVESTACK-87): the clip's sound rebuilt without (or with
+        # less of) its music, or None to use the raw's sound as always. A
+        # failure here fails the task: never a clip with the music left in.
+        rebuilt_audio = rebuilt_audio_or_none(env, task, info, raw_path, music_work_folder, cancel)
         env.media.render_final(
             raw_path,
             render_path,
@@ -277,6 +299,7 @@ def _reuse_or_render(
             cancel=cancel,
             frame_plan=plan,
             keep_audio=not task.no_audio,
+            replacement_audio=rebuilt_audio,
         )
         # Order matters for crash safety: the old sidecar is already gone,
         # so a crash between these two lines leaves a clip without a
@@ -285,6 +308,7 @@ def _reuse_or_render(
         sidecar_path.write_text(json.dumps(render_inputs(task)), encoding="utf-8")
     finally:
         render_path.unlink(missing_ok=True)
+        remove_work_folder(music_work_folder)
         # Every overlay picture of this job, also after a failure half way.
         for overlay_picture in render_path.parent.glob(f"{task.job_id}.*.png"):
             overlay_picture.unlink(missing_ok=True)

@@ -14,6 +14,8 @@ import sys
 import threading
 import time
 from collections import deque
+from collections.abc import Callable
+from contextlib import AbstractContextManager, nullcontext
 from pathlib import Path
 
 from shared.ffmpeg import (
@@ -25,11 +27,14 @@ from shared.ffmpeg import (
 from shared.framing import FramePlan
 from shared.layout_engine.rendered import RenderedOverlay
 from shared.media_probe import MediaInfo, build_probe_command, parse_probe_output
+from shared.music_audio import build_loudness_measure_command, parse_integrated_loudness
 from worker.leases import CancelToken
 
 logger = logging.getLogger(__name__)
 
 PROBE_TIMEOUT_SECONDS = 120
+# Measuring the loudness of a clip's sound reads a short WAV: seconds at most.
+LOUDNESS_TIMEOUT_SECONDS = 300
 POLL_INTERVAL_SECONDS = 0.2
 # How many of ffmpeg's last stderr lines go into a failure report.
 STDERR_TAIL_LINES = 15
@@ -117,11 +122,14 @@ class MediaTools:
         cancel: CancelToken,
         frame_plan: FramePlan | None = None,
         keep_audio: bool = True,
+        replacement_audio: Path | None = None,
     ) -> None:
         """`overlay`: the clip's overlay as the layout engine rendered it
         (worker.overlay_look); None = nothing drawn on the picture.
         `frame_plan`: turn and fit the picture (LIVESTACK-50); None = as before.
-        `keep_audio=False` ("Sem áudio") renders without sound."""
+        `keep_audio=False` ("Sem áudio") renders without sound.
+        `replacement_audio`: the clip's sound from this WAV instead of the
+        raw's (LIVESTACK-87, worker.music_pack.clip_audio)."""
         args = build_final_render_command(
             raw,
             clip,
@@ -133,8 +141,38 @@ class MediaTools:
             tone_map_hdr=info.is_hdr,
             frame_plan=frame_plan,
             overlay=overlay,
+            replacement_audio=replacement_audio,
         )
         self.run_ffmpeg(args, cancel, what="final render")
+
+    def measure_integrated_loudness(self, audio: Path) -> float | None:
+        """The file's loudness in LUFS (EBU R 128, ffmpeg's ebur128); None = too quiet or short.
+
+        Used to bring a clip's rebuilt sound back to the original's
+        loudness (LIVESTACK-87, worker.music_pack.audio_rebuild).
+        """
+        args = build_loudness_measure_command(audio, ffmpeg_binary=self.ffmpeg_path)
+        try:
+            finished = subprocess.run(
+                args,
+                capture_output=True,
+                text=True,
+                errors="replace",
+                timeout=LOUDNESS_TIMEOUT_SECONDS,
+                check=False,
+                creationflags=_NO_WINDOW,
+            )
+        except FileNotFoundError as missing:
+            raise RuntimeError(f"cannot run ffmpeg at '{self.ffmpeg_path}'") from missing
+        except subprocess.TimeoutExpired as too_slow:
+            raise MediaToolError("ffmpeg loudness measurement timed out") from too_slow
+        if finished.returncode != 0:
+            tail = _last_lines(finished.stderr)
+            raise MediaToolError(
+                f"ffmpeg loudness measurement failed with exit code {finished.returncode}:\n{tail}",
+                finished.returncode,
+            )
+        return parse_integrated_loudness(finished.stderr)
 
     # --- Running ---
 
@@ -152,33 +190,67 @@ class MediaTools:
             )
 
 
-def run_cancellable_process(args: list[str], cancel: CancelToken) -> tuple[int, str]:
+class ProcessTimedOutError(Exception):
+    """The process ran past its time limit and was stopped. Carries its last stderr lines."""
+
+    def __init__(self, time_limit_seconds: float, stderr_tail: str) -> None:
+        self.time_limit_seconds = time_limit_seconds
+        self.stderr_tail = stderr_tail
+        super().__init__(f"stopped after {time_limit_seconds:.0f} s")
+
+
+def run_cancellable_process(
+    args: list[str],
+    cancel: CancelToken,
+    *,
+    time_limit_seconds: float | None = None,
+    environment: dict[str, str] | None = None,
+    around_start: Callable[[], AbstractContextManager[None]] = nullcontext,
+) -> tuple[int, str]:
     """Start `args`, poll until it exits; terminate it if `cancel` fires.
 
     Returns (exit code, last lines of stderr). stderr goes through a pipe
     read by a background thread into a bounded buffer, so a chatty process
     can never block on a full pipe.
+
+    `time_limit_seconds`: stop the process and raise ProcessTimedOutError
+    when it runs longer (the music pack's separation, which must never
+    hang a render; ffmpeg runs have no limit). `environment`: the
+    process's environment variables instead of ours. `around_start`: a
+    context entered only while the process is being created (the music
+    pack uses it, worker.music_pack.child_processes).
     """
     try:
-        process = subprocess.Popen(
-            args,
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.PIPE,
-            text=True,
-            errors="replace",
-            creationflags=_NO_WINDOW,
-        )
+        with around_start():
+            process = subprocess.Popen(
+                args,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.PIPE,
+                text=True,
+                errors="replace",
+                creationflags=_NO_WINDOW,
+                env=environment,
+            )
     except FileNotFoundError as missing:
         raise RuntimeError(f"cannot run '{args[0]}'") from missing
 
     stderr_lines: deque[str] = deque(maxlen=STDERR_TAIL_LINES)
     reader = _start_stderr_reader(process, stderr_lines)
+    started_at = time.monotonic()
     try:
         while process.poll() is None:
             if cancel.reason() is not None:
                 _stop_process(process)
                 cancel.raise_if_cancelled()
+            ran_too_long = (
+                time_limit_seconds is not None
+                and time.monotonic() - started_at > time_limit_seconds
+            )
+            if ran_too_long:
+                _stop_process(process)
+                reader.join(timeout=5)
+                raise ProcessTimedOutError(time_limit_seconds, "".join(stderr_lines).strip())
             time.sleep(POLL_INTERVAL_SECONDS)
     finally:
         if process.poll() is None:  # an unexpected error above: never leave it running

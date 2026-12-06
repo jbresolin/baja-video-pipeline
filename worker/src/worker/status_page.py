@@ -12,8 +12,11 @@ LIVESTACK-38 item 9, extended in LIVESTACK-41. From top to bottom:
   * the same "Pausar"/"Retomar" and "Desligar o worker" buttons as the
     tray (they call the localhost JSON API, worker.local_api);
   * technical details (worker id, URLs, version, working folder, last
-    error, all in pt-BR; the board's internal notes are not shown) and
-    "Registrar de novo" in a collapsed "Detalhes" section.
+    error, all in pt-BR; the board's internal notes are not shown),
+    "Registrar de novo" and the link to "Licenças e créditos" in a
+    collapsed "Detalhes" section;
+  * the optional music pack: its state and the install / repair / remove
+    button (worker.music_pack.page_section, LIVESTACK-87).
 
 Everything here is the page's *live* region: worker.setup_page swaps it in
 place every few seconds (item 14). It must never contain a form field.
@@ -22,6 +25,11 @@ place every few seconds (item 14). It must never contain a form field.
 import html
 from datetime import datetime
 
+from worker.music_pack.page_section import (
+    LICENCES_LINK_TEXT,
+    LICENCES_PAGE_PATH,
+    render_music_pack_section,
+)
 from worker.tray.state import Colour, ServiceState, view_for
 
 GIGABYTE = 1024**3
@@ -209,6 +217,9 @@ def render_status_body(document: dict, now: datetime) -> str:
         f"{state_line(document)}{_notices(document)}"
         f"<h2>Agora</h2>{doing_html}<table class='facts'>{facts}</table>"
         f"{_studio_hint(document.get('studio'))}{actions}{_details(document, now)}"
+        # Last on purpose: its lines change during an install, and nothing
+        # below it can be pushed around (LIVESTACK-87).
+        f"{render_music_pack_section(document)}"
     )
 
 
@@ -300,4 +311,9 @@ def _details(document: dict, now: datetime) -> str:
             "<p>Trocar a identidade deste PC na equipe Baja (com um token novo): "
             f"{re_register_button()}</p>"
         )
-    return f"<details><summary>Detalhes</summary><table>{table}</table>{re_register}</details>"
+    # The worker's "about/licences" line (LIVESTACK-87, João's answer 1c).
+    licences = f"<p><a href='{LICENCES_PAGE_PATH}'>{html.escape(LICENCES_LINK_TEXT)}</a></p>"
+    return (
+        f"<details><summary>Detalhes</summary><table>{table}</table>{re_register}{licences}"
+        "</details>"
+    )

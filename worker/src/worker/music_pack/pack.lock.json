@@ -1,0 +1,18 @@
+{
+  "pack_version": 1,
+  "uv": {
+    "version": "0.9.17",
+    "url": "https://github.com/astral-sh/uv/releases/download/0.9.17/uv-x86_64-pc-windows-msvc.zip",
+    "sha256": "ebc76197bf3e1a58f9dac6f70f49b0ebd3e6907ab35289ce228bce5ba8a3f201",
+    "size_bytes": 21453642
+  },
+  "python_version": "3.12",
+  "torch_index_url": "https://download.pytorch.org/whl/cu128",
+  "pypi_index_url": "https://pypi.org/simple",
+  "weights": {
+    "file_name": "checkpoint-multi.ckpt",
+    "url": "https://zenodo.org/records/12701995/files/checkpoint-multi.ckpt?download=1",
+    "size_bytes": null,
+    "sha256": null
+  }
+}

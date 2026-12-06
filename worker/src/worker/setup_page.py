@@ -33,6 +33,13 @@ from worker.config import GIGABYTE, save_config
 from worker.config_problems import read_config
 from worker.display_name import display_name_change
 from worker.local_api import build_api_endpoints, build_status_document
+from worker.music_pack import MusicPack
+from worker.music_pack.manager import LICENCES_FOLDER_NAME, runtime_folder
+from worker.music_pack.page_section import (
+    LICENCES_PAGE_PATH,
+    SECTION_STYLE,
+    render_licences_page,
+)
 from worker.page_assets import page_script
 from worker.page_views import (
     STATUS_TITLE,
@@ -67,17 +74,24 @@ def render_page(parts: PageParts) -> str:
     """The whole document: live region, form region and the script."""
     return (
         "<!doctype html><html lang='pt-BR'><head><meta charset='utf-8'>"
-        f"<title>{html.escape(parts.title)}</title><style>{PAGE_STYLE}{STATUS_STYLE}</style>"
+        f"<title>{html.escape(parts.title)}</title><style>{PAGE_STYLE}{STATUS_STYLE}{SECTION_STYLE}</style>"
         f"</head><body><div id='live'>{parts.live_html}</div>"
         f"<div id='forms' data-form='{parts.form_key}' data-edited='no'>{parts.form_html}</div>"
         f"<script>{page_script()}</script></body></html>"
     )
 
 
-def page_parts(config_path: Path, status: StatusBoard, pause: PauseSwitch) -> PageParts:
+def page_parts(
+    config_path: Path,
+    status: StatusBoard,
+    pause: PauseSwitch,
+    music_pack: MusicPack | None = None,
+) -> PageParts:
     """Which view to show right now, from worker.json and the status board."""
     reading = read_config(config_path)
-    document = build_status_document(reading.config, status, pause, problem=reading.problem)
+    document = build_status_document(
+        reading.config, status, pause, problem=reading.problem, music_pack=music_pack
+    )
     values, _ = status.snapshot()
     if reading.problem is not None:
         return config_problem_parts(reading.problem, document)
@@ -104,11 +118,14 @@ def build_setup_app(
     pause: PauseSwitch | None = None,
     stop_service: Callable[[], None] | None = None,
     re_register: Callable[[], bool] | None = None,
+    current_music_pack: Callable[[], MusicPack | None] = lambda: None,
 ) -> Starlette:
     """`pause` is shared with the daemon (a fresh switch on worker.json if
     not given); `stop_service` is what "Desligar o worker" does and
     `re_register` what "Registrar de novo" does (WorkerLifecycle.re_register).
-    Their defaults do nothing, so tests and plain runs are safe."""
+    Their defaults do nothing, so tests and plain runs are safe.
+    `current_music_pack()` is the running daemon's optional music pack
+    (LIVESTACK-87), None while there is none."""
     pause = pause or PauseSwitch(config_path)
     stop_service = stop_service or (lambda: None)
     re_register = re_register or (lambda: False)
@@ -118,7 +135,7 @@ def build_setup_app(
         return request.headers.get("host", "") in allowed_hosts
 
     def current_parts() -> PageParts:
-        return page_parts(config_path, status, pause)
+        return page_parts(config_path, status, pause, current_music_pack())
 
     async def show(request: Request) -> Response:
         if not host_is_local(request):
@@ -176,6 +193,12 @@ def build_setup_app(
         setup_submitted.set()
         return RedirectResponse("/", status_code=303)
 
+    async def show_licences(request: Request) -> Response:
+        """ "Licenças e créditos": the third-party notices that ship with the worker."""
+        if not host_is_local(request):
+            return PlainTextResponse("forbidden", status_code=403)
+        return HTMLResponse(render_licences_page(runtime_folder() / LICENCES_FOLDER_NAME))
+
     api = build_api_endpoints(
         config_path,
         status,
@@ -185,6 +208,7 @@ def build_setup_app(
         host_is_local,
         re_register=re_register,
         page_update=lambda: current_parts().as_json(),
+        current_music_pack=current_music_pack,
     )
     return Starlette(
         routes=[
@@ -197,5 +221,8 @@ def build_setup_app(
             Route("/api/resume", api["/api/resume"], methods=["POST"]),
             Route("/api/stop", api["/api/stop"], methods=["POST"]),
             Route("/api/re-register", api["/api/re-register"], methods=["POST"]),
+            Route("/api/music-pack/install", api["/api/music-pack/install"], methods=["POST"]),
+            Route("/api/music-pack/remove", api["/api/music-pack/remove"], methods=["POST"]),
+            Route(LICENCES_PAGE_PATH, show_licences, methods=["GET"]),
         ]
     )

@@ -17,6 +17,7 @@ Startup:
 import argparse
 import logging
 import os
+import shutil
 import signal
 import subprocess
 import sys
@@ -25,6 +26,7 @@ from pathlib import Path
 
 import httpx
 
+from shared.models import WorkerRole
 from worker.config import CONFIG_FILE_NAME, DEFAULT_SETUP_PAGE_PORT, WorkerConfig
 from worker.config_problems import read_config
 from worker.daemon import Daemon, build_api_client
@@ -32,6 +34,7 @@ from worker.enrollment import detect_capabilities
 from worker.lifecycle import WorkerLifecycle
 from worker.logging_setup import configure_logging
 from worker.media_tools import MediaTools
+from worker.music_pack import MusicPack, build_music_pack
 from worker.pause import PauseSwitch
 from worker.servers import BackgroundServer
 from worker.setup_page import build_setup_app
@@ -108,17 +111,27 @@ def main(argv: list[str] | None = None) -> int:
     # One pause switch for the page/tray API and the daemon (worker.pause).
     pause = PauseSwitch(config_path)
 
+    # The running daemon's optional music pack (LIVESTACK-87), for the page's
+    # section and buttons. Empty until a daemon runs, and on a studio.
+    music_pack_of_running_daemon: list[MusicPack] = []
+
     def start_daemon(config: WorkerConfig, stop: threading.Event) -> Daemon:
+        media = _media_tools_for(config)
+        music_pack = _music_pack_for(config, config_path, media, stop)
         daemon = Daemon(
             config,
             config_path,
             status,
             stop,
-            media=_media_tools_for(config),
+            media=media,
             transport=httpx.HTTPTransport(),
             pause=pause,
+            music_pack=music_pack,
         )
         daemon.start()
+        music_pack_of_running_daemon.clear()
+        if music_pack is not None:
+            music_pack_of_running_daemon.append(music_pack)
         return daemon
 
     def use_log_folder_of(config: WorkerConfig) -> None:
@@ -149,6 +162,7 @@ def main(argv: list[str] | None = None) -> int:
             pause=pause,
             stop_service=stop_service_action(shutdown),
             re_register=lifecycle.re_register,
+            current_music_pack=lambda: next(iter(music_pack_of_running_daemon), None),
         ),
         "127.0.0.1",
         page_port,
@@ -158,6 +172,22 @@ def main(argv: list[str] | None = None) -> int:
     lifecycle.run()
     setup_server.stop()
     return 0
+
+
+def _music_pack_for(
+    config: WorkerConfig, config_path: Path, media: MediaTools, stop: threading.Event
+) -> MusicPack | None:
+    """This PC's optional music pack; a studio renders nothing, so it has none.
+
+    Building it only looks (is there an NVIDIA GPU? what does the record
+    say?); nothing is downloaded until somebody presses the button.
+    """
+    if config.role == WorkerRole.STUDIO:
+        return None
+    working_folder = config.resolved_working_folder(config_path)
+    return build_music_pack(
+        working_folder, media, stop, disk_free=lambda folder: shutil.disk_usage(folder).free
+    )
 
 
 def _media_tools_for(config: WorkerConfig) -> MediaTools:

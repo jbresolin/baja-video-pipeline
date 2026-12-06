@@ -103,6 +103,10 @@ class FakeMediaTools(MediaTools):
         # Called just before a render "runs": lets a test revoke a lease or
         # request shutdown while the render is in progress.
         self.during_render: Callable[[str], None] | None = None
+        # What "measuring the loudness" of each audio file says, by file
+        # name, in LUFS (LIVESTACK-87); a file not listed measures -23.0.
+        self.loudness_by_file_name: dict[str, float | None] = {}
+        self.measured_files: list[Path] = []
 
     def probe(self, media_path: Path) -> MediaInfo:
         self.probed_paths.append(media_path)
@@ -123,6 +127,10 @@ class FakeMediaTools(MediaTools):
         if self.failing_render == what:
             raise MediaToolError(f"ffmpeg {what} failed with exit code 1:\nmoov atom not found", 1)
         Path(args[-1]).write_bytes(f"fake {what} output ".encode() * 1000)
+
+    def measure_integrated_loudness(self, audio: Path) -> float | None:
+        self.measured_files.append(audio)
+        return self.loudness_by_file_name.get(audio.name, -23.0)
 
     def command_for(self, what: str) -> list[str]:
         return next(args for name, args in self.commands if name == what)
