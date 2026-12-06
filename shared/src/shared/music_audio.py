@@ -1,6 +1,6 @@
 """ffmpeg commands and maths for rebuilding a clip's sound without its music (LIVESTACK-87).
 
-"Música: reduzir / remover" (design §52). A worker with the music pack
+"Música: reduzir / remover" (design §53). A worker with the music pack
 splits the cut's sound into three files ("stems"): speech, music and
 effects (engines, crowd). This module says how the clip's sound is put
 back together from them:

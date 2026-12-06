@@ -25,7 +25,7 @@ never asks for a feature anyway.
 Each beat also says where our optional music pack is (worker.music_pack,
 LIVESTACK-87); a ready pack adds "music_removal" to the declared features,
 and the answer may carry Frota's request to install or remove it. An
-orchestrator older than contract 2.21.0 refuses the `music_pack` field the
+orchestrator older than contract 2.22.0 refuses the `music_pack` field the
 same way and is treated the same way: left out for 5 minutes.
 """
 
@@ -116,7 +116,7 @@ class Heartbeater:
         self._music_pack = music_pack
         # When an orchestrator last refused our render_features (steady clock).
         self._render_features_refused_at: float | None = None
-        # The same for the music pack report (an orchestrator before 2.21.0).
+        # The same for the music pack report (an orchestrator before 2.22.0).
         self._music_pack_refused_at: float | None = None
         self.interval_seconds: float = fixed_interval_seconds or HEARTBEAT_INTERVAL_SECONDS
         # How many of our kept clips the master has archived (status page).
@@ -182,7 +182,7 @@ class Heartbeater:
     def _send(self, request: HeartbeatRequest) -> HeartbeatResponse:
         """POST the beat; resend it without a field an older orchestrator refuses.
 
-        First `music_pack` (refused before contract 2.21.0), then
+        First `music_pack` (refused before contract 2.22.0), then
         `render_features` (refused before 2.6.0): one at a time, so an
         orchestrator that knows render features keeps getting them.
         """
@@ -192,7 +192,7 @@ class Heartbeater:
             if request.music_pack is not None and refuses_field(error, "music_pack"):
                 logger.info(
                     "the orchestrator does not know music_pack yet (older than contract"
-                    " 2.21.0); leaving it out of heartbeats for %d s",
+                    " 2.22.0); leaving it out of heartbeats for %d s",
                     RETRY_RENDER_FEATURES_AFTER_SECONDS,
                 )
                 self._music_pack_refused_at = self._monotonic()

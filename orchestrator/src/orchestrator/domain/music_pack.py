@@ -1,4 +1,4 @@
-"""The workers' optional music pack, seen from the orchestrator (LIVESTACK-87, design §52).
+"""The workers' optional music pack, seen from the orchestrator (LIVESTACK-87, design §53).
 
 The pack itself lives on a worker PC (worker.music_pack). Here:
 

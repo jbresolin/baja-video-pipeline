@@ -1,4 +1,4 @@
-""" "Música: manter / reduzir / remover" as a render sees it (LIVESTACK-87, design §52).
+""" "Música: manter / reduzir / remover" as a render sees it (LIVESTACK-87, design §53).
 
 The reviewer's choice is saved on the job (jobs.music). What a render does
 with it depends on two more things, decided here in one place so the

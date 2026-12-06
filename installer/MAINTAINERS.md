@@ -31,7 +31,7 @@ bundles, and what it does on a volunteer's PC. Volunteer docs (pt-BR):
 | `--leave-tailnet` | Uninstaller | `tailscale logout`, only if the PC carries `tag:worker`/`tag:studio` |
 | `--version`, `--check` | CI, support | version; import every bundled module, check the optional music pack's files are in the build, run bundled ffmpeg/ffprobe (exit 0 = good) |
 
-The optional **music pack** (LIVESTACK-87, design §52) is *not* part of
+The optional **music pack** (LIVESTACK-87, design §53) is *not* part of
 the installer: no PyTorch, no model weights. What the installer does
 carry is small: the pack's lock files, its script and vendored model code
 (`worker/music_pack/runtime/`, copied as plain files by `build.py`,

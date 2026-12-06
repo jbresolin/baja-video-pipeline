@@ -1,4 +1,4 @@
-"""A render's sound with the music turned down or removed (LIVESTACK-87, design §52).
+"""A render's sound with the music turned down or removed (LIVESTACK-87, design §53).
 
 Called by worker.tasks.process when the task says "Música: reduzir" or
 "remover". Step by step, all in the task's own temporary folder:

@@ -4,7 +4,7 @@
 -- review like "Sem áudio". 'keep' is every job from before this change.
 ALTER TABLE jobs ADD COLUMN music TEXT NOT NULL DEFAULT 'keep';
 
--- The optional music pack of a worker PC (design §52).
+-- The optional music pack of a worker PC (design §53).
 --   music_pack_json:          the worker's last report (MusicPackReport), from
 --                             its heartbeat; NULL = never reported (a worker
 --                             before 0.13.0).

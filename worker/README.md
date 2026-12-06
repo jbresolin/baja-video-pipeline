@@ -335,7 +335,7 @@ from it. Partial raws nobody resumed for 24 h are deleted at start.
   gone, 409 reprocessed/discarded meanwhile, 422 mismatch); 401/403/408/429
   and network errors keep it for the next round.
 
-### The music pack (LIVESTACK-87, design §52)
+### The music pack (LIVESTACK-87, design §53)
 
 "Música: reduzir / remover" on a job needs a model that splits a clip's
 sound into speech, music and effects (Bandit v2). It runs on PyTorch,

@@ -1,6 +1,6 @@
 # worker/music_pack
 
-The optional "music pack" (LIVESTACK-87, design §52): a second Python
+The optional "music pack" (LIVESTACK-87, design §53): a second Python
 environment with PyTorch and the Bandit v2 model, installed only on PCs
 with an NVIDIA GPU, used to turn down or remove background music in a clip.
 

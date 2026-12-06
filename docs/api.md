@@ -385,15 +385,15 @@ when free:   POST /workers/{id}/next        {accept_kinds: [...]}
   travels like any other, and no task requires it yet. A render that
   carries a layout (LIVESTACK-81) will require the engine version its
   layout needs.
-  Contract 2.21.0 (LIVESTACK-87, installer 0.13.0) adds `music_removal`:
+  Contract 2.22.0 (LIVESTACK-87, installer 0.13.0) adds `music_removal`:
   a task needs it when its `music` is `reduce` or `remove` ("Música" in
   §7.1), which is never the case for a clip without sound. It is the one
   feature that is not a version: a worker declares it only while its
   optional music pack is installed and passed its self-test (design
-  §52). Without it, `waiting_reason` is "waiting for a holder of the raw
+  §53). Without it, `waiting_reason` is "waiting for a holder of the raw
   that has the music removal pack installed (Frota: 'Instalar remoção de
   música' on a PC with an NVIDIA GPU)".
-* **The music pack in the heartbeat** (contract 2.21.0, design §52):
+* **The music pack in the heartbeat** (contract 2.22.0, design §53):
   `HeartbeatRequest.music_pack` (`MusicPackReport`: `state` unsupported /
   absent / installing / ready / failed / removing, `step`, `percent`,
   `problem` in pt-BR, `gpu_name`, `speed_x_realtime`, `last_command_id`)
@@ -402,7 +402,7 @@ when free:   POST /workers/{id}/next        {accept_kinds: [...]}
   (`MusicPackCommand`: `id`, `action` install / remove) carries an
   admin's request, in every answer until a report's `last_command_id` is
   its `id`; only sent to a worker that reported `music_pack`. An
-  orchestrator before 2.21.0 refuses the request field with 400: the
+  orchestrator before 2.22.0 refuses the request field with 400: the
   worker resends the beat without it and leaves it out for 5 minutes.
   Contract 2.11.0 (LIVESTACK-52, installer 0.7.0) adds two names that are
   abilities rather than render options, declared the same way and never
@@ -503,11 +503,11 @@ show** (`shared.framing.effective_framing`: none for a picture that is
 16:9 after the turn, the band only for `crop`). Inputs recorded before
 2.6.0 have `rotation`/`no_audio` null, compared as 0/false.
 
-Música (contract 2.21.0, LIVESTACK-87): the inputs also hold `music`
+Música (contract 2.22.0, LIVESTACK-87): the inputs also hold `music`
 (`keep` / `reduce` / `remove`) and `music_reduce_db`. Recorded as it
 sounds: `keep` for a clip without sound, the level only for `reduce`.
 `changed` gains `music` when the choice differs, or both reduce by levels
-more than 0.1 dB apart. Inputs recorded before 2.21.0 have `music` null,
+more than 0.1 dB apart. Inputs recorded before 2.22.0 have `music` null,
 compared as `keep`.
 
 Pass results (contract 2.7.0, LIVESTACK-47): the inputs also hold
@@ -1381,8 +1381,8 @@ overwritten: the new clip is stored as `…-v2.mp4` (next free number), and
 that path is the one in `latest.m3u` and in the ACK's `relative_path`. A
 second push of a clip already ACKed sends no second ACK.
 
-**Música: manter / reduzir / remover** (contract 2.21.0, LIVESTACK-87,
-design §52). The review fields gain `music` (`keep` default, `reduce`,
+**Música: manter / reduzir / remover** (contract 2.22.0, LIVESTACK-87,
+design §53). The review fields gain `music` (`keep` default, `reduce`,
 `remove`), saved by `PATCH …/review` like the others (left out = keep
 what is saved) and on `Job.music`. The process task carries `music` and
 `music_reduce_db` (`AdminSettings.music_reduce_db`, −40…−3, default

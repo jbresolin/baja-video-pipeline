@@ -1,4 +1,4 @@
-"""The optional music pack of a worker, as it travels (LIVESTACK-87, design §52).
+"""The optional music pack of a worker, as it travels (LIVESTACK-87, design §53).
 
 A worker PC with a supported NVIDIA GPU can install a "music pack": its
 own Python environment with the Bandit v2 model, which splits a clip's

@@ -84,7 +84,7 @@ class FakeOrchestrator:
         # False plays an orchestrator older than contract 2.6.0: a heartbeat
         # with render_features is refused with 400, as its strict model does.
         self.knows_render_features = True
-        # False plays an orchestrator older than contract 2.21.0: a heartbeat
+        # False plays an orchestrator older than contract 2.22.0: a heartbeat
         # with music_pack is refused the same way (LIVESTACK-87).
         self.knows_music_pack = True
         # An admin's Frota request for this worker's music pack, answered in

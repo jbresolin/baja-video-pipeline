@@ -18,7 +18,7 @@ with a pt-BR sentence for the page and Frota.
 uv was chosen over "an embedded Python plus pip" (the brief's wording)
 because it does the same job with one pinned exe: it downloads a
 standalone Python, installs from lock files with hash checks, and keeps a
-cache that makes a resumed install quick. Decision noted in design §52.
+cache that makes a resumed install quick. Decision noted in design §53.
 """
 
 import errno

@@ -125,7 +125,7 @@ def test_a_request_already_taken_on_survives_a_restart(harness, tmp_path):
 
 
 def test_an_older_orchestrator_refusing_the_field_still_gets_heartbeats(harness, tmp_path):
-    # Arrange: the VPS runs an orchestrator from before contract 2.21.0,
+    # Arrange: the VPS runs an orchestrator from before contract 2.22.0,
     # which answers 400 to the unknown `music_pack` field.
     give_the_worker_a_pack(harness, tmp_path)
     harness.orchestrator.knows_music_pack = False

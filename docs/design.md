@@ -3100,7 +3100,7 @@ Trackside clips often carry the PA's music, and a platform may mute or
 claim a stream for it. Brief "28 — Remove background music", settled by
 João's answers (2026-12-05): go ahead with the Bandit v2 weights (CC
 BY-SA 4.0) downloaded by each PC from their published source; **NVIDIA
-PCs only**; "Reduzir" stays at −18 dB. Contract 2.21.0, migration 0025,
+PCs only**; "Reduzir" stays at −18 dB. Contract 2.22.0, migration 0025,
 installer 0.13.0.
 
 * **What the test showed** (João's PC, RTX 5080, six trackside clips):
@@ -3210,7 +3210,7 @@ installer 0.13.0.
   (`static/js/clip_listen.js`). Reprocessing with another choice is the
   undo.
 * **Deployment order: the VPS first, then the workers** (§29). An
-  orchestrator before 2.21.0 answers 400 to a heartbeat carrying
+  orchestrator before 2.22.0 answers 400 to a heartbeat carrying
   `music_pack`; a 0.13.0 worker sends it again without the field and
   leaves it out for 5 minutes, as for `render_features`.
 * **Decisions not in the brief.**

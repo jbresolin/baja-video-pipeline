@@ -1,4 +1,4 @@
-# The music pack's Python packages that come from PyPI (LIVESTACK-87, design §52).
+# The music pack's Python packages that come from PyPI (LIVESTACK-87, design §53).
 #
 # Every package is pinned to one version with the SHA-256 of its files, so
 # every PC installs exactly the same bytes: installed with

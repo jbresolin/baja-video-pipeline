@@ -116,7 +116,7 @@ rules as `shared/framing.py` (tested in Node); the server side is
 so; Frota shows what each worker version can render; Configurações holds
 the bot's reply to vertical videos.
 
-**Música de fundo** (LIVESTACK-87, design §52). In the same box:
+**Música de fundo** (LIVESTACK-87, design §53). In the same box:
 **manter / reduzir / remover** (three radio buttons, `music`; the hints
 under them are always all there, so choosing moves nothing), with the
 risks in the page's words: quiet speech under loud music can vanish,

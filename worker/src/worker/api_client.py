@@ -151,7 +151,7 @@ class OrchestratorClient:
         body = request.model_dump(mode="json")
         # Left out, not null: an orchestrator older than contract 2.6.0
         # refuses the `render_features` key itself, whatever its value, and
-        # one older than 2.21.0 does the same to `music_pack` (worker/heartbeat.py).
+        # one older than 2.22.0 does the same to `music_pack` (worker/heartbeat.py).
         for key_older_orchestrators_refuse in ("render_features", "music_pack"):
             if body[key_older_orchestrators_refuse] is None:
                 del body[key_older_orchestrators_refuse]

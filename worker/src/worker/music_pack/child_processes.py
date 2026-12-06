@@ -16,7 +16,7 @@ programs it starts:
 
 Nothing here matters when the worker runs from source (tests, Linux).
 This could not be tried on a frozen Windows build when it was written
-(design §52, "Not checked").
+(design §53, "Not checked").
 """
 
 import ctypes

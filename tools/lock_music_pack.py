@@ -48,7 +48,7 @@ PLATFORM_ARGUMENTS = [
 ]  # fmt: skip
 
 PYPI_HEADER = """\
-# The music pack's Python packages that come from PyPI (LIVESTACK-87, design §52).
+# The music pack's Python packages that come from PyPI (LIVESTACK-87, design §53).
 #
 # Every package is pinned to one version with the SHA-256 of its files, so
 # every PC installs exactly the same bytes: installed with
@@ -59,7 +59,7 @@ PYPI_HEADER = """\
 # Python 3.12). Do not edit by hand.
 """
 TORCH_HEADER = f"""\
-# PyTorch for NVIDIA GPUs, for the music pack (LIVESTACK-87, design §52).
+# PyTorch for NVIDIA GPUs, for the music pack (LIVESTACK-87, design §53).
 #
 # From PyTorch's own index for CUDA 12.8, the build that also runs on RTX 50
 # cards (the test PC was an RTX 5080):
