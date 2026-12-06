@@ -191,8 +191,17 @@ nunca recarrega a página inteira):
   adicione uma fonte **Fonte de vídeo VLC** (VLC Video Source) e coloque
   nela essa playlist;
 * **Detalhes** (clique para abrir): informações técnicas para a equipe
-  Baja, como o número deste PC, endereços, versão e o último erro, e o
-  botão **Registrar de novo**.
+  Baja, como o número deste PC, endereços, versão e o último erro, o
+  botão **Registrar de novo** e o link **Licenças e créditos de
+  terceiros**;
+* no fim da página, **Remoção de música (opcional)**: só aparece com botão
+  em PCs com placa de vídeo **NVIDIA** com pelo menos 4 GB. Se a equipe
+  pedir, clique em **Instalar remoção de música**: o PC baixa cerca de
+  4 GB e passa a ocupar cerca de 5,4 GB a mais na pasta de trabalho; leva
+  de 10 a 30 minutos e a página mostra a etapa. Se parar com um aviso
+  (internet caiu, disco cheio), resolva o que o aviso diz e clique em
+  **Reparar**: ele continua de onde parou. **Remover** apaga tudo. Quem
+  não instalar continua ajudando normalmente com os outros clipes.
 
 Para saber se está tudo certo: o ícone está **verde** ou **azul**, e o
 "último contato" é de poucos segundos atrás. O PC pode ficar com a tela

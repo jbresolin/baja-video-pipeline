@@ -16,6 +16,11 @@ from baja_installer.bundled_modules import (
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+# Python files that ship with the worker but are never imported by it: the
+# music pack's own Python runs them (LIVESTACK-87). The folder has no
+# __init__.py, so it is not a package of the worker; the build copies it as
+# plain files (installer/build.py, PLAIN_FILE_FOLDERS).
+MUSIC_PACK_RUNTIME_FOLDER = ("worker", "music_pack", "runtime")
 
 
 def module_names_on_disk(source_root: Path, package: str) -> set[str]:
@@ -23,6 +28,8 @@ def module_names_on_disk(source_root: Path, package: str) -> set[str]:
     names = set()
     for path in (source_root / package).rglob("*.py"):
         parts = path.relative_to(source_root).with_suffix("").parts
+        if parts[: len(MUSIC_PACK_RUNTIME_FOLDER)] == MUSIC_PACK_RUNTIME_FOLDER:
+            continue
         if parts[-1] == "__init__":
             parts = parts[:-1]
         names.add(".".join(parts))
@@ -49,6 +56,26 @@ def test_every_worker_and_shared_module_is_in_the_list():
     on_disk = {name for name in on_disk if not name.startswith("shared.testing")}
 
     assert on_disk - set(discover_bundled_modules()) == set()
+
+
+def test_the_music_packs_scripts_are_not_modules_of_the_worker():
+    # Arrange: the folder with the script and model code that the music
+    # pack's own Python runs. It needs PyTorch, which the worker's exe
+    # does not have.
+    runtime_folder = REPO_ROOT.joinpath("worker", "src", *MUSIC_PACK_RUNTIME_FOLDER)
+
+    # Act: ask for the list of modules the exe imports at its self-check.
+    bundled = discover_bundled_modules()
+
+    # Assert: the folder is not a package (no __init__.py), so nothing in
+    # it is on that list. If it were, BajaWorker.exe --check would try to
+    # import PyTorch and fail on every PC.
+    assert not (runtime_folder / "__init__.py").exists(), (
+        "runtime/ must not be a Python package of the worker"
+    )
+    assert not any("music_pack.runtime" in name for name in bundled), (
+        "the pack's scripts must not be imported by the frozen worker"
+    )
 
 
 def test_test_helpers_are_not_bundled():

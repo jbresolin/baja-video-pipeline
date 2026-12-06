@@ -33,7 +33,6 @@ UPDATABLE_JOB_COLUMNS = frozenset(
         "result_hold_until", "speed_mark_s", "result_mark_s",
         "general_video", "general_title", "general_second_line", "no_lower_third",
         "general_clip_path", "clip_withdrawal_requested_at", "clip_withdrawn_at",
-        "general_clip_path",
         "music",
     }
 )  # fmt: skip

@@ -29,7 +29,15 @@ bundles, and what it does on a volunteer's PC. Volunteer docs (pt-BR):
 | `--first-run [--config P]` | Setup's last page, Start menu "concluir conexão" | opens the setup page, waits for enrollment, `tailscale up`, deletes the key, updates `worker.json`, restarts the service |
 | `--init-config P` | Setup, every install/upgrade | sets `ffmpeg_path` and `enroll_url` in `worker.json`, keeps everything else |
 | `--leave-tailnet` | Uninstaller | `tailscale logout`, only if the PC carries `tag:worker`/`tag:studio` |
-| `--version`, `--check` | CI, support | version; import every bundled module + run bundled ffmpeg/ffprobe (exit 0 = good) |
+| `--version`, `--check` | CI, support | version; import every bundled module, check the optional music pack's files are in the build, run bundled ffmpeg/ffprobe (exit 0 = good) |
+
+The optional **music pack** (LIVESTACK-87, design §52) is *not* part of
+the installer: no PyTorch, no model weights. What the installer does
+carry is small: the pack's lock files, its script and vendored model code
+(`worker/music_pack/runtime/`, copied as plain files by `build.py`,
+`PLAIN_FILE_FOLDERS`, since PyInstaller's `--collect-data` leaves `.py`
+files out) and the licence texts (`THIRD_PARTY_NOTICES.md` and the two
+licences). A PC downloads the rest itself when someone installs the pack.
 
 ## Building
 
