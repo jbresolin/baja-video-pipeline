@@ -28,6 +28,7 @@ from shared.models.common import (
     CarNumber,
     CropPosition,
     GeneralText,
+    MusicReduceDb,
     PassNumber,
     PassResultText,
     ReadByClients,
@@ -36,7 +37,7 @@ from shared.models.common import (
     Seconds,
     Sha256Hex,
 )
-from shared.models.enums import Framing, NameStyle
+from shared.models.enums import Framing, MusicChoice, NameStyle
 from shared.models.pass_clock import RenderClock, ReportedClock
 from shared.models.pass_speed import RenderSpeed, ReportedSpeed
 
@@ -91,6 +92,9 @@ class RenderInputField(StrEnum):
     GENERAL_SECOND_LINE = "general_second_line"
     # "Sem tarja": the clip goes out with no lower third at all.
     NO_LOWER_THIRD = "no_lower_third"
+    # "Música" (LIVESTACK-87): kept, reduced or removed, or reduced by
+    # another amount since the clip was made.
+    MUSIC = "music"
 
 
 class RenderInputs(ReadByClients):
@@ -129,6 +133,12 @@ class RenderInputs(ReadByClients):
     framing: Framing | None = None
     crop_position: CropPosition | None = None
     no_audio: bool | None = None
+    # "Música" as it sounds (LIVESTACK-87): "keep" for a clip without sound
+    # ("Sem áudio" wins); `music_reduce_db` only for "reduce". None for
+    # inputs recorded before LIVESTACK-87, which the comparison reads as
+    # "keep" (what was rendered then).
+    music: MusicChoice | None = None
+    music_reduce_db: float | None = None
     # The overlay's result line (ProcessTask.pass_result_text, LIVESTACK-47).
     # None = no result pill, which is also what inputs recorded before
     # LIVESTACK-47 mean. In "now": the text from the latest results the
@@ -208,6 +218,11 @@ class RenderInputsReport(ReceivedByServer):
     framing: Framing | None = None
     crop_position: CropPosition | None = None
     no_audio: bool | None = None
+    # "Música" as the worker did it (ProcessTask.music; LIVESTACK-87), and
+    # the reduce level it used. Left out by workers before 0.13.0, which
+    # never get a task that asks for it.
+    music: MusicChoice | None = None
+    music_reduce_db: MusicReduceDb | None = None
     # The result line as drawn (ProcessTask.pass_result_text; LIVESTACK-47).
     # Left out by workers before 0.5.0, which never get a task carrying one.
     pass_result_text: PassResultText | None = None

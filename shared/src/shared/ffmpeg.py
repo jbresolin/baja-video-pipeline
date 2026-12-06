@@ -205,6 +205,7 @@ def build_final_render_command(
     tone_map_hdr: bool = False,
     frame_plan: FramePlan | None = None,
     overlay: RenderedOverlay | None = None,
+    replacement_audio: Path | None = None,
 ) -> list[str]:
     """Command that trims the raw, draws the overlay and normalises loudness.
 
@@ -223,6 +224,11 @@ def build_final_render_command(
     `frame_plan` (shared.framing.plan_frame) turns and fits a picture
     that is not 16:9 into 1920×1080; None, or a plan without framing and
     rotation, is the render used before LIVESTACK-50, unchanged.
+    `replacement_audio` (LIVESTACK-87, "Música: reduzir / remover") is a WAV
+    holding the clip's sound already cut to the clip (it starts at the
+    cut-in): the clip takes its sound from it instead of from the raw,
+    through the same loudnorm. The picture path is unchanged. Ignored
+    when `has_audio` is False.
     """
     if cut_out_s <= cut_in_s:
         raise ValueError("cut_out_s must be greater than cut_in_s")
@@ -259,8 +265,15 @@ def build_final_render_command(
     maps = ["-map", "[video]"]
     audio_args = ["-an"]
     if has_audio:
+        audio_source = "[0:a:0]"
+        if replacement_audio is not None:
+            # One more input after the raw and the overlay's pictures; its
+            # number is how many inputs there are so far. No -ss: the file
+            # already starts at the cut-in.
+            audio_source = f"[{inputs.count('-i')}:a:0]"
+            inputs += ["-i", str(replacement_audio)]
         filters.append(
-            "[0:a:0]loudnorm="
+            f"{audio_source}loudnorm="
             f"I={settings.loudness_integrated_lufs}:"
             f"TP={settings.loudness_true_peak_db}:"
             f"LRA={settings.loudness_range_lu}[audio]"

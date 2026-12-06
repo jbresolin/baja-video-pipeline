@@ -10,7 +10,12 @@ from shared.duplicate_video_message import (
 )
 from shared.models.api_admin import ServerDisk
 from shared.models.api_catalog import ResultsSyncReport
-from shared.models.common import ReadByClients, ReceivedByServer
+from shared.models.common import (
+    DEFAULT_MUSIC_REDUCE_DB,
+    MusicReduceDb,
+    ReadByClients,
+    ReceivedByServer,
+)
 from shared.models.enums import (
     EnrollmentTokenStatus,
     IntakeMode,
@@ -145,6 +150,9 @@ class AdminSettings(ReadByClients):
     # long "Pronto" with the box ticked holds a render for the official
     # result. Fixed on the job when it is held: a change affects new holds only.
     result_wait_minutes: int = Field(default=15, ge=1, le=120)
+    # "Reduzir" on the job page (LIVESTACK-87): the music is turned down by
+    # this many decibels. A change shows on clips already made as "out of date".
+    music_reduce_db: MusicReduceDb = DEFAULT_MUSIC_REDUCE_DB
 
 
 class UpdateSettingsRequest(ReceivedByServer):
@@ -182,6 +190,7 @@ class UpdateSettingsRequest(ReceivedByServer):
     clip_download_keep_minutes: float | None = Field(default=None, ge=0, le=1440)
     clip_download_unused_hours: float | None = Field(default=None, ge=0, le=720)
     result_wait_minutes: int | None = Field(default=None, ge=1, le=120)
+    music_reduce_db: MusicReduceDb | None = None
 
 
 class EvolutionStatus(ReadByClients):

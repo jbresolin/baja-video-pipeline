@@ -19,6 +19,7 @@ from shared.models.enums import (
     ClipDownloadState,
     Framing,
     JobState,
+    MusicChoice,
     OriginalState,
     ReviewAction,
     SenderMessageKind,
@@ -131,6 +132,9 @@ class ReviewUpdate(ReceivedByServer):
     framing: Framing | None = None
     crop_position: CropPosition | None = None
     no_audio: bool | None = None
+    # "Música: manter / reduzir / remover" (LIVESTACK-87). Left out = keep
+    # what is saved.
+    music: MusicChoice | None = None
     # "Mostrar resultado da passagem" (LIVESTACK-47). Left out = keep. A job
     # never set follows its prova's `show_by_default` (Job.show_pass_result).
     show_pass_result: bool | None = None
