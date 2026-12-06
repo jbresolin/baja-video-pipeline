@@ -254,8 +254,7 @@
         <p class="hint">{{ t("job.no_actions") }}</p>
         {% endfor %}
         {# "Baixar clipe" (LIVESTACK-52): any clip, wherever it is; js/clip_review.js. #}
-        {# Not for a discarded video: its clip is being taken back, not handed out. #}
-        {% if job.clip and job.state != "discarded" %}
+        {% if job.clip %}
         <button type="button" class="action subtle" data-clip-download="{{ job.id }}" title="{{ t('clip_download.button.title') }}">{{ t("clip_download.button") }}</button>
         <span class="hint" data-clip-download-status aria-live="polite"></span>
         {% endif %}
