@@ -86,6 +86,9 @@ PLACE_WHEN_NOT_ITS_OWN = {
     "unit with a verdict": "provas.ST1.result",
     # A count next to a number: a number's form has no count field.
     "count without a verdict": "provas.MAN.result",
+    # A verdict inside an alternative (LIVESTACK-89): an alternative's row
+    # has no verdict field, so the row itself shows it.
+    "a verdict in an alternative": "provas.TRA.result.or[0]",
 }
 
 # The preview's pills (as the relay sends them), one row per kind of result.

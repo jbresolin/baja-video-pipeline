@@ -22,7 +22,8 @@
 // tables (`tables`, null when the API did not list them: a text field
 // with "Carregar"). "rows" is a map edited as rows (verdict words,
 // penalty names: `parts` per row, read back together into `rowsAction`);
-// "group" is a list of items with their own fields (the extra columns).
+// "group" is a list of items with their own fields (the extra columns,
+// the alternatives of LIVESTACK-89; `addDisabled` switches its "add" off).
 // "note" is a sentence (a block only the JSON can edit).
 import { t } from "./text.js";
 import {

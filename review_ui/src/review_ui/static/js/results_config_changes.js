@@ -49,13 +49,15 @@ export function withProvaRenamed(document, oldId, newId) {
 }
 
 // "off" removes the result; "number" or "verdict" keeps the column, the
-// extras and when it appears, and drops what the other kind refuses.
+// extras and when it appears, and drops what the other kind refuses (for
+// a verdict that includes the `or` alternatives, which are numbers).
 export function withResultKind(document, provaId, kind) {
   const entry = valueAt(document, provaPath(provaId));
   if (kind === "off") return withoutKeyAt(document, provaPath(provaId, "result"));
   const result = isObject(entry.result) ? { ...entry.result } : { column: "" };
   if (kind === "verdict") {
     for (const key of NUMBER_ONLY_KEYS) delete result[key];
+    delete result.or;
     if (!isObject(result.verdict)) result.verdict = {};
   } else {
     delete result.verdict;
@@ -109,6 +111,23 @@ export function withExtraRemoved(document, provaId, index) {
   const path = provaPath(provaId, "result", "extra");
   const extras = valueAt(document, path).filter((_, position) => position !== index);
   return extras.length ? withValueAt(document, path, extras) : withoutKeyAt(document, path);
+}
+
+// An alternative ("Se estiver vazio, usar:", LIVESTACK-89) starts with an
+// empty column, which the check asks to fill in.
+export function withAlternativeAdded(document, provaId) {
+  const path = provaPath(provaId, "result", "or");
+  const alternatives = valueAt(document, path);
+  const kept = Array.isArray(alternatives) ? alternatives : [];
+  return withValueAt(document, path, [...kept, { column: "" }]);
+}
+
+// The last one removed takes the `or` key with it: the check refuses an empty list.
+export function withAlternativeRemoved(document, provaId, index) {
+  const path = provaPath(provaId, "result", "or");
+  const alternatives = valueAt(document, path).filter((_, position) => position !== index);
+  if (alternatives.length) return withValueAt(document, path, alternatives);
+  return withoutKeyAt(document, path);
 }
 
 // An extra's unit as fixed text ("text") or names by count ("by_count").
@@ -176,6 +195,10 @@ export function withAction(document, action, value) {
       return withExtraAdded(document, provaId);
     case "extra_remove":
       return withExtraRemoved(document, provaId, index);
+    case "or_add":
+      return withAlternativeAdded(document, provaId);
+    case "or_remove":
+      return withAlternativeRemoved(document, provaId, index);
     case "extra_unit_mode":
       return withExtraUnitMode(document, provaId, index, value);
     case "verdict_rows":

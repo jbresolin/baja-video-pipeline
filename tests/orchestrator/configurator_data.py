@@ -3,7 +3,7 @@
 What this module is for: the Settings form edits the pass-results
 configuration (docs/design.md §32). Its tests need
 
-* every example configuration the design gives, §32 to §45, written out
+* every example configuration the design gives, §32 to §50, written out
   here as Python dicts (the design's are JSONC with comments), so a test
   can check that the form keeps each one exactly as it is;
 * an event whose results API lists several results tables: one fake
@@ -31,7 +31,7 @@ from tests.orchestrator.avf_data import AVF_PROVA, avf_table
 from tests.orchestrator.pass_results_data import MAN_PROVA, man_table, save_config
 from tests.orchestrator.suspensao_data import SUSPENSAO_PROVAS, suspensao_table
 
-# --- The design's example configurations, §32 to §45 ---
+# --- The design's example configurations, §32 to §50 ---
 
 # §32, the commented example, with §33's extra unit by count added to SUS
 # (the design's own text says an extra's unit may be names by count).
@@ -127,6 +127,22 @@ EXAMPLE_45_RESULT_TIMING = {
     }
 }
 
+# §50: Tração's time or, when the car stopped on the way, its distance
+# (LIVESTACK-89): the `or` list, each alternative with its own unit.
+EXAMPLE_50_TRACAO = {
+    "provas": {
+        "TRA": {
+            "show_by_default": True,
+            "result": {
+                "column": "Tempo",
+                "unit": "s",
+                "decimals": 2,
+                "or": [{"column": "Distância", "unit": "m", "decimals": 2}],
+            },
+        }
+    }
+}
+
 # Every example by name, for table-driven tests (the names say the section).
 DESIGN_EXAMPLES = {
     "§32 national example": EXAMPLE_32_NATIONAL,
@@ -135,6 +151,7 @@ DESIGN_EXAMPLES = {
     "§42 AVF speed before the end": EXAMPLE_42_AVF_BEFORE_END,
     "§43 Suspensão verdict": EXAMPLE_43_VERDICT,
     "§45 result from the mark or the end": EXAMPLE_45_RESULT_TIMING,
+    "§50 Tração time or distance": EXAMPLE_50_TRACAO,
 }
 
 

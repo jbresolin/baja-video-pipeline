@@ -291,6 +291,8 @@ function groupField(field, callbacks, tableStatus) {
   }
   const add = element("button", "", field.addLabel);
   add.type = "button";
+  // Switched off when one more item would be refused (the hint says why).
+  add.disabled = Boolean(field.addDisabled);
   add.addEventListener("click", () => callbacks.onAction(field.addAction, null));
   frame.append(add);
   return frame;

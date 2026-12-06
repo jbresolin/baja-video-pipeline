@@ -2,10 +2,13 @@
 //
 // Off, a number (column, unit, decimals, penalties, corrected column) or
 // "Passou / não passou" (column, the words and their texts, the count's
-// names); for both, the extra columns and when the result appears. What a
+// names); for both, the extra columns and when the result appears. A
+// number also has "Se estiver vazio, usar:", the other columns to read
+// (LIVESTACK-89, js/results_config_alternative_fields.js). What a
 // field description holds is explained at the top of
 // js/results_config_fields.js.
 import { t } from "./text.js";
+import { alternativeRows } from "./results_config_alternative_fields.js";
 import {
   columnField,
   decimalsField,
@@ -67,6 +70,7 @@ export function resultSection(provaId, entry, context) {
       columnField(path(provaId, "result.corrected_column"), at("corrected_column"),
         t("script.configurator.corrected_column"), result.corrected_column ?? "", table, context,
         { optional: true }),
+      alternativeRows(provaId, entry, table, context),
     );
   } else {
     section.fields.push(verdictRows(provaId, result), ...countFields(provaId, result));
