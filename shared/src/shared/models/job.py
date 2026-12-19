@@ -5,6 +5,7 @@ from typing import Any
 
 from pydantic import Field, model_validator
 
+from shared.models.clip_versions import ClipVersionState, KeptCopyReturn, VersionRemoval
 from shared.models.clip_withdrawal import StudioWithdrawal
 from shared.models.common import (
     ByteCount,
@@ -167,6 +168,36 @@ class ClipVersion(ReadByClients):
     # What this version was rendered from (LIVESTACK-43); None for clips
     # rendered before the orchestrator recorded it.
     render_inputs: RenderInputs | None = None
+    # Where this version stands (LIVESTACK-92): held for review, published
+    # (offered to the studio) or removed. "published" from an older orchestrator.
+    state: ClipVersionState = ClipVersionState.PUBLISHED
+    # True for the version the job's clip is now (Job.clip). At most one.
+    current: bool = False
+    # The reviewer whose "Pronto" or "Salvar e reprocessar" asked for this
+    # rendering; None for versions rendered before LIVESTACK-92.
+    requested_by: str | None = None
+    # Held for review: since when. None for a version that was never held.
+    held_at: datetime | None = None
+    # A held version's "Publicar": when and by whom.
+    published_at: datetime | None = None
+    published_by: str | None = None
+    # When the studio last acknowledged this version (it may be delivered
+    # again after a roll back). None until then, and for older versions
+    # whose delivery was not recorded per version.
+    delivered_at: datetime | None = None
+    # Removed ("Descartar esta versão", "Voltar para a versão anterior"):
+    # when, by whom and how. The version stays in the history.
+    removed_at: datetime | None = None
+    removed_by: str | None = None
+    removal: VersionRemoval | None = None
+    # True when the review data that produced this version was recorded
+    # (every version rendered from LIVESTACK-92 on): "Voltar" to it puts the
+    # review back as it was. False for older versions: the page says the
+    # review data could not be restored.
+    review_data_kept: bool = False
+    # A version removed after it was published: how far the studio got in
+    # withdrawing it (design §51's mechanism). None when nothing is asked.
+    studio_withdrawal: StudioWithdrawal | None = None
 
 
 class ProbeReport(ReadByClients):
@@ -386,6 +417,20 @@ class Job(ReadByClients):
     # studio: how far that got. None otherwise (nothing was ever delivered,
     # or the job is not discarded).
     studio_withdrawal: StudioWithdrawal | None = None
+    # "Marcar para revisão antes de publicar" (LIVESTACK-92), as last saved
+    # with "Pronto" or "Salvar e reprocessar": every rendering of this job
+    # is kept for review instead of being sent to the studio.
+    hold_for_review: bool = False
+    # The version waiting for "Publicar" (the current clip, held); None
+    # when there is none. The job's state is then "uploaded".
+    held_version: int | None = Field(default=None, ge=1)
+    # The version "Voltar para a versão anterior" would bring back; None
+    # when the action is not offered (one version left, a held version, a
+    # job being rendered or not processed).
+    roll_back_to_version: int | None = Field(default=None, ge=1)
+    # The current version's kept copy on its way back to the VPS before the
+    # studio can take it (after a roll back); None otherwise.
+    kept_copy_return: KeptCopyReturn | None = None
     # Duplicate videos (LIVESTACK-51 item 3). A raw with the same SHA-256
     # as an earlier job that is not discarded is a copy: intake discards it
     # at once (it can be restored like any discard). `duplicate_of` is that
@@ -481,6 +526,9 @@ class JobSummary(ReadByClients):
     # Until when the render waits for the official result (Job.result_hold_until,
     # LIVESTACK-62): the queue shows "⏳ aguardando resultado". None when not held.
     result_hold_until: datetime | None = None
+    # The clip is held for review, waiting for "Publicar" (Job.held_version,
+    # LIVESTACK-92): the queue marks it and can list only those.
+    held_for_review: bool = False
     # Who has this job's page open now, first arrived first (LIVESTACK-51):
     # the queue shows "👤 Alessander" so people pick another video. Filled
     # in by GET /review/queue only; nothing is locked.
@@ -515,4 +563,5 @@ class JobSummary(ReadByClients):
             vertical=job.vertical,
             duplicate_of=job.duplicate_of,
             result_hold_until=job.result_hold_until,
+            held_for_review=job.held_version is not None,
         )

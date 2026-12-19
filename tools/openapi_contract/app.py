@@ -10,6 +10,7 @@ from tools.openapi_contract import (
     routes_intake_enrollment,
     routes_metrics,
     routes_review_delivery,
+    routes_versions,
     routes_worker_loop,
 )
 
@@ -187,7 +188,23 @@ from tools.openapi_contract import (
 # first: an older orchestrator refuses a 0.13.0 worker's heartbeat that
 # carries `music_pack` (400); the worker sends the beat again without it
 # and leaves it out for 5 minutes, as for `render_features`.
-CONTRACT_VERSION = "2.22.0"
+# 2.24.0: hold a version for review, and roll back to the previous one
+# (LIVESTACK-92, design §55). ReviewUpdate.hold_for_review and
+# Job.hold_for_review ("Marcar para revisão antes de publicar"): the render
+# is offered with delivery "outbox" and its version is kept, not offered to
+# the studio. Job.held_version, roll_back_to_version, kept_copy_return
+# (KeptCopyReturn); ClipVersion.state (ClipVersionState held / published /
+# removed), current, requested_by, held_at, published_at, published_by,
+# delivered_at, removed_at, removed_by, removal (VersionRemoval),
+# review_data_kept, studio_withdrawal; JobSummary.held_for_review and GET
+# /review/queue?held=true. POST /jobs/{id}/publish-held-version,
+# …/drop-held-version, …/roll-back-version (VersionActionRequest), error
+# code kept_copy_missing. A version rolled back is withdrawn through
+# HeartbeatResponse.clips_to_withdraw (unchanged shape, now also for a job
+# that is not discarded); the version brought back reaches the outbox
+# through an upload_clip task whose upload_url is POST
+# /jobs/{id}/kept-clip-upload. Workers unchanged: VPS only.
+CONTRACT_VERSION = "2.24.0"
 
 DESCRIPTION = """\
 Orchestrator API of the Baja video pipeline v2. Generated from
@@ -206,6 +223,7 @@ def build_contract_app() -> FastAPI:
     app.include_router(routes_intake_enrollment.router)
     app.include_router(routes_worker_loop.router)
     app.include_router(routes_review_delivery.router)
+    app.include_router(routes_versions.router)
     app.include_router(routes_metrics.router)
     app.include_router(routes_auth.router)
     app.include_router(routes_admin_people.router)

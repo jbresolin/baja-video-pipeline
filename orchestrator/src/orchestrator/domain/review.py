@@ -15,6 +15,7 @@ from orchestrator.domain.general_video import (
     missing_fields_to_render,
     tidy_general_fields,
 )
+from orchestrator.domain.held_versions import drop_held_version_on_the_way_out
 from orchestrator.domain.job_view import load_job, require_job_row
 from orchestrator.domain.render_features import process_waiting_reason
 from orchestrator.domain.result_hold import (
@@ -259,6 +260,11 @@ def update_review(
             "reviewed_by": reviewer,
             "reviewed_at": to_db_time(now),
         }
+        # "Marcar para revisão antes de publicar" (LIVESTACK-92): stored with
+        # the actions that start a render, and kept by every later one.
+        hold_choice_given = update.hold_for_review is not None
+        if hold_choice_given and update.action in (ReviewAction.READY, ReviewAction.REPROCESS):
+            changes["hold_for_review"] = int(bool(update.hold_for_review))
         if merged["general_video"]:
             # No car, so no team on the job either (LIVESTACK-74).
             changes.update(CAR_COLUMNS_CLEARED)
@@ -286,6 +292,11 @@ def update_review(
             context.clock.now(),
         )
         return load_job(connection, job_id, context.layout, context.clock.now())
+
+
+def reviewer_of(actor: str) -> str:
+    """The reviewer's name in an event actor: "reviewer:ana" → "ana"."""
+    return actor.removeprefix("reviewer:")
 
 
 def _set_process_waiting_reason(connection: sqlite3.Connection, job_id: str, now: datetime) -> None:
@@ -334,6 +345,8 @@ def _apply_action(
         return
     if action == ReviewAction.REPROCESS:
         _check_ready_to_render(connection, merged)
+        # A version still held for review is replaced without being published.
+        drop_held_version_on_the_way_out(connection, job_row, reviewer_of(actor), now)
         revoke_job_leases(
             connection,
             job_id,
@@ -361,6 +374,7 @@ def _apply_action(
         return
     if action == ReviewAction.DISCARD:
         require_delivered_clip_acknowledged(connection, job_id, acknowledged_delivered_clip)
+        drop_held_version_on_the_way_out(connection, job_row, reviewer_of(actor), now)
         # Nothing is deleted yet: raws stay for the grace period (domain/discard.py).
         # A wait for the result (LIVESTACK-62) ends with the job's `ready`.
         discard_job(context, connection, job_row, {**changes, "result_hold_until": None}, actor)

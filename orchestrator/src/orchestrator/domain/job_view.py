@@ -8,12 +8,22 @@ from pathlib import PurePosixPath
 from orchestrator.db.database import from_db_time
 from orchestrator.domain.clip_names import clip_names_for_job, name_styles
 from orchestrator.domain.clip_preview_status import preview_status
-from orchestrator.domain.clip_withdrawal import studio_withdrawal_of
+from orchestrator.domain.clip_withdrawal import (
+    clip_may_be_in_studio,
+    studio_withdrawal_of,
+    version_withdrawal_of,
+)
 from orchestrator.domain.duplicates import duplicates_of
 from orchestrator.domain.pass_clock import pass_clock_for_job
 from orchestrator.domain.pass_results import pass_result_for_job
 from orchestrator.domain.pass_speed import pass_speed_for_job
 from orchestrator.domain.render_inputs import compare_newest_clip
+from orchestrator.domain.version_history import (
+    held_version_row,
+    kept_copy_return_of,
+    roll_back_target_row,
+    version_state,
+)
 from orchestrator.errors import not_found
 from orchestrator.repositories import app_settings as settings_repo
 from orchestrator.repositories import clips as clips_repo
@@ -41,6 +51,7 @@ from shared.models import (
     RecordedAtSource,
     RenderInputs,
     TaskKind,
+    VersionRemoval,
 )
 
 
@@ -53,7 +64,10 @@ def _media_info_from_row(row: sqlite3.Row) -> ProbeReport | None:
     return None if text is None else ProbeReport.model_validate(json.loads(text))
 
 
-def clip_versions_of(connection: sqlite3.Connection, job_id: str) -> list[ClipVersion]:
+def clip_versions_of(
+    connection: sqlite3.Connection, job_id: str, current_sha256: str | None = None
+) -> list[ClipVersion]:
+    """Every version of the job's clip, oldest first; `current_sha256` marks the current one."""
     return [
         ClipVersion(
             version=version["version"],
@@ -71,6 +85,19 @@ def clip_versions_of(connection: sqlite3.Connection, job_id: str) -> list[ClipVe
                 if version["render_inputs_json"] is not None
                 else None
             ),
+            # Held, published, removed (LIVESTACK-92).
+            state=version_state(version),
+            current=version["sha256"] == current_sha256,
+            requested_by=version["requested_by"],
+            held_at=from_db_time(version["held_at"]),
+            published_at=from_db_time(version["published_at"]),
+            published_by=version["published_by"],
+            delivered_at=from_db_time(version["delivered_at"]),
+            removed_at=from_db_time(version["removed_at"]),
+            removed_by=version["removed_by"],
+            removal=VersionRemoval(version["removal"]) if version["removal"] else None,
+            review_data_kept=version["review_json"] is not None,
+            studio_withdrawal=version_withdrawal_of(connection, version),
         )
         for version in clips_repo.list_versions(connection, job_id)
     ]
@@ -114,7 +141,7 @@ def job_from_row(
     """`layout` says whether the VPS outbox still has the clip (ClipInfo.in_outbox)
     and the preview (Job.clip_preview); `now` (the context's clock) whether a
     missing preview may still come. Left out: the real time."""
-    versions = clip_versions_of(connection, row["id"])
+    versions = clip_versions_of(connection, row["id"], row["clip_sha256"])
     # The names a render draws now (the overlay preview, LIVESTACK-48).
     names = clip_names_for_job(name_styles(connection), row)
     clip = None
@@ -148,6 +175,8 @@ def job_from_row(
             failed_at=from_db_time(row["failure_at"]),
         )
     proxy_available = bool(row["proxy_available"])
+    held = held_version_row(connection, row)
+    roll_back_to = roll_back_target_row(connection, row)
     # Worked out once: the speed under the clock needs it too (LIVESTACK-67).
     clock = pass_clock_for_job(connection, row)
     return Job(
@@ -234,8 +263,13 @@ def job_from_row(
         discard_grace_ends_at=from_db_time(row["discard_grace_ends_at"]),
         # Discard after processing (LIVESTACK-90): must a discard be
         # acknowledged, and has the studio taken the clip out of its folder?
-        clip_may_be_in_studio=len(versions) > 0,
+        clip_may_be_in_studio=clip_may_be_in_studio(connection, row["id"]),
         studio_withdrawal=studio_withdrawal_of(connection, row),
+        # Held for review, and going back to an earlier version (LIVESTACK-92).
+        hold_for_review=bool(row["hold_for_review"]),
+        held_version=held["version"] if held is not None else None,
+        roll_back_to_version=roll_back_to["version"] if roll_back_to is not None else None,
+        kept_copy_return=kept_copy_return_of(connection, row, now or datetime.now(UTC)),
         # Duplicate videos (LIVESTACK-51 item 3).
         duplicate_of=row["duplicate_of"],
         duplicates=duplicates_of(connection, row["id"]),

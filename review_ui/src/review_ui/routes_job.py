@@ -27,6 +27,7 @@ from review_ui.request_context import orchestrator_for, render_page
 from review_ui.result_hold_view import result_hold_note, result_wait_box
 from review_ui.sender_messages_view import SenderMessagesSection, sender_messages_section
 from review_ui.settings import JOB_PANEL_POLL_SECONDS
+from review_ui.versions_view import held_box, hold_toggle_shown, roll_back_offer, version_rows
 from shared.models import Job, Team, utc_now
 
 router = APIRouter()
@@ -124,6 +125,13 @@ def job_page(request: Request, job_id: str) -> HTMLResponse:
         # What "Pré-visualizar overlay" draws over the player (LIVESTACK-48).
         preview=overlay_preview_data(job),
         actions=action_buttons(job.state),
+        # "Marcar para revisão antes de publicar", next to "Pronto" and
+        # "Salvar e reprocessar" (LIVESTACK-92).
+        hold_toggle_shown=hold_toggle_shown(job.state),
+        # The version waiting for "Publicar", the versions list and "Voltar".
+        held=held_box(job),
+        versions=version_rows(job),
+        roll_back=roll_back_offer(job),
         # "Esperar o resultado oficial (até N min)" next to "Pronto" (LIVESTACK-62).
         wait_box=result_wait_box(job, action_buttons(job.state)),
         prova_choices=prova_choices(orchestrator, job),

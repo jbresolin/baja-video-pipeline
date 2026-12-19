@@ -18,6 +18,7 @@ import { setupMarkOutsideCut } from "./mark_outside_cut.js";
 import { setupSpeedOrder } from "./speed_order.js";
 import { t } from "./text.js";
 import { setupClipListen } from "./clip_listen.js";
+import { setupVersionActions } from "./versions.js";
 
 // Player keys that change the form (cut marks, the largada, the speed mark
 // and the result mark, and their nudges).
@@ -209,3 +210,6 @@ startPolling(document.getElementById("job-panel"), (html) => {
   const latestVersion = Number(document.getElementById("status-strip").dataset.version);
   document.getElementById("stale-banner").hidden = !(latestVersion > review.version());
 });
+
+// "Publicar", "Descartar esta versão" and "Voltar para a versão anterior" (LIVESTACK-92).
+setupVersionActions({ jobElement });

@@ -21,6 +21,12 @@ orchestrator cannot touch the studio PC's folder, so it asks the studio:
 
 "Restaurar" drops the request (both columns cleared, domain/discard.py).
 
+The same mechanism withdraws a single version removed by "Voltar para a
+versão anterior" (LIVESTACK-92, domain/roll_back.py) from a job that is
+not discarded: the version is stamped (clip_versions.withdrawal_*), the
+heartbeat answer lists only the removed versions' names and hashes, and
+the studio's confirmation closes the versions that answer listed.
+
 A clip can also arrive *after* the discard: a worker was pushing it to
 the studio at that very moment. The studio's ACK is then refused as
 before (409), but the clip it names is recorded and the request is opened
@@ -33,10 +39,11 @@ reaches job_view through the review queue.
 
 import json
 import sqlite3
-from datetime import datetime
+from datetime import UTC, datetime
 
 from orchestrator.context import OrchestratorContext
 from orchestrator.db.database import from_db_time, to_db_time
+from orchestrator.domain.version_history import was_offered_to_the_studio
 from orchestrator.errors import ApiError, forbidden, not_found
 from orchestrator.repositories import clips as clips_repo
 from orchestrator.repositories import events as events_repo
@@ -66,8 +73,15 @@ WITHDRAWAL_COLUMNS_CLEARED = {
 
 
 def clip_may_be_in_studio(connection: sqlite3.Connection, job_id: str) -> bool:
-    """True when the job has a clip version: a clip reached the outbox or the studio."""
-    return len(clips_repo.list_versions(connection, job_id)) > 0
+    """True when the job has a clip version that reached the studio or its way there.
+
+    A version held for review all its life (LIVESTACK-92) never did: it was
+    only ever in the outbox, out of the studio's reach.
+    """
+    return any(
+        was_offered_to_the_studio(version)
+        for version in clips_repo.list_versions(connection, job_id)
+    )
 
 
 def require_delivered_clip_acknowledged(
@@ -111,7 +125,7 @@ def studio_can_withdraw(worker_row: sqlite3.Row) -> bool:
 
 
 def clips_to_withdraw_for(
-    connection: sqlite3.Connection, worker_row: sqlite3.Row
+    connection: sqlite3.Connection, worker_row: sqlite3.Row, now: datetime | None = None
 ) -> list[ClipToWithdraw] | None:
     """What the heartbeat answer tells this worker to withdraw.
 
@@ -120,10 +134,51 @@ def clips_to_withdraw_for(
     """
     if not studio_can_withdraw(worker_row):
         return None
-    return [
+    listed = [
         _clip_to_withdraw(connection, job_row)
         for job_row in jobs_repo.list_job_rows_awaiting_clip_withdrawal(connection)
     ]
+    # Versions removed by "Voltar para a versão anterior" (LIVESTACK-92), of
+    # jobs that are not discarded: only those versions, never the job's others.
+    listed_job_ids = {clip.job_id for clip in listed}
+    for job_id in clips_repo.list_job_ids_with_versions_awaiting_withdrawal(connection):
+        if job_id not in listed_job_ids:
+            listed.append(removed_versions_to_withdraw(connection, job_id))
+    # Remember what this answer asked, so the studio's confirmation (which
+    # names no versions) closes exactly these and not one removed meanwhile.
+    listed_at = to_db_time(now or datetime.now(UTC))
+    for clip in listed:
+        _stamp_listed_versions(connection, clip.job_id, listed_at)
+    return listed
+
+
+def removed_versions_to_withdraw(connection: sqlite3.Connection, job_id: str) -> ClipToWithdraw:
+    """The removed versions of a job that is not discarded: their names and hashes.
+
+    A hash that is also a live version of another video that is not
+    discarded is never listed (two jobs of the same raw, reviewed the same
+    way, can render the same bytes), as for a discard.
+    """
+    paths: list[str] = []
+    hashes: list[str] = []
+    for version in clips_repo.list_versions_awaiting_withdrawal(connection, job_id):
+        for path in (
+            version["relative_path"],
+            clip_version_relative_path(version["relative_path"], version["version"]),
+            version["studio_relative_path"],
+        ):
+            if path is not None and path not in paths:
+                paths.append(path)
+        if not clips_repo.is_sha_a_kept_version_elsewhere(connection, job_id, version["sha256"]):
+            hashes.append(version["sha256"])
+    return ClipToWithdraw(job_id=job_id, relative_paths=paths, sha256s=hashes)
+
+
+def _stamp_listed_versions(connection: sqlite3.Connection, job_id: str, listed_at: str) -> None:
+    for version in clips_repo.list_versions_awaiting_withdrawal(connection, job_id):
+        clips_repo.update_version(
+            connection, job_id, version["version"], {"withdrawal_listed_at": listed_at}
+        )
 
 
 def _clip_to_withdraw(connection: sqlite3.Connection, job_row: sqlite3.Row) -> ClipToWithdraw:
@@ -172,6 +227,18 @@ def confirm_clip_withdrawn(
         job_row = jobs_repo.get_job_row(connection, job_id)
         if job_row is None:
             raise not_found("job")
+        closed_versions = _close_listed_version_withdrawals(connection, job_id, now)
+        if closed_versions:
+            events_repo.record_event(
+                connection,
+                now,
+                actor=events_repo.worker_actor(worker_row["id"]),
+                kind="clip_withdrawn",
+                job_id=job_id,
+                worker_id=worker_row["id"],
+                reason=f"removed version(s) {closed_versions}: "
+                + _deleted_text(request.deleted_relative_paths),
+            )
         if _withdrawal_is_pending(job_row):
             jobs_repo.update_job(connection, job_id, now, {"clip_withdrawn_at": to_db_time(now)})
             deleted = request.deleted_relative_paths
@@ -185,6 +252,50 @@ def confirm_clip_withdrawn(
                 reason=("deleted " + ", ".join(deleted)) if deleted else "no file was left",
             )
         return JobStateResponse(job_id=job_id, state=JobState(job_row["state"]))
+
+
+def _close_listed_version_withdrawals(
+    connection: sqlite3.Connection, job_id: str, now: datetime
+) -> list[int]:
+    """Mark withdrawn the removed versions the studio was told about; their numbers.
+
+    A version removed after the answer the studio is confirming (it was
+    never listed) stays pending, and is listed on the next beat.
+    """
+    closed = []
+    for version in clips_repo.list_versions_awaiting_withdrawal(connection, job_id):
+        if version["withdrawal_listed_at"] is None:
+            continue
+        clips_repo.update_version(
+            connection, job_id, version["version"], {"withdrawn_at": to_db_time(now)}
+        )
+        closed.append(version["version"])
+    return closed
+
+
+def _deleted_text(deleted: list[str]) -> str:
+    return ("deleted " + ", ".join(deleted)) if deleted else "no file was left"
+
+
+def version_withdrawal_of(
+    connection: sqlite3.Connection, version_row: sqlite3.Row
+) -> StudioWithdrawal | None:
+    """ClipVersion.studio_withdrawal: how far the withdrawal of a removed version got."""
+    requested_at = from_db_time(version_row["withdrawal_requested_at"])
+    if requested_at is None:
+        return None
+    withdrawn_at = from_db_time(version_row["withdrawn_at"])
+    if withdrawn_at is not None:
+        return StudioWithdrawal(
+            state=StudioWithdrawalState.WITHDRAWN,
+            requested_at=requested_at,
+            withdrawn_at=withdrawn_at,
+        )
+    return StudioWithdrawal(
+        state=StudioWithdrawalState.PENDING,
+        requested_at=requested_at,
+        studio_needs_update=_every_studio_is_too_old(connection),
+    )
 
 
 def _withdrawal_is_pending(job_row: sqlite3.Row) -> bool:

@@ -7,6 +7,7 @@ outbox/<job_id>.mp4    fallback clips until studio ACK  (Caddy :8080 /outbox/*)
 originals/<job_id>.<ext>  raws a reviewer asked for     (Caddy :443 /original-downloads/*)
 previews/<job_id>.<clip sha256>.mp4  480p clip previews (Caddy :443 /previews/*)
 requested_clips/<job_id>.mp4  clips a reviewer asked for (orchestrator /requested-clips/*)
+returning_clips/<job_id>.mp4  a kept clip version coming back to the outbox (LIVESTACK-92)
 db/bvp.sqlite3         the jobs DB
 """
 
@@ -67,6 +68,10 @@ class VpsLayout:
         # "Ver clipe" and "Baixar clipe" (LIVESTACK-52): temporary, never a source.
         self.previews_dir = data_dir / "previews"
         self.requested_clips_dir = data_dir / "requested_clips"
+        # A kept clip version on its way back to the outbox after a roll
+        # back (LIVESTACK-92): written here, moved into the outbox only
+        # when complete, checked and still wanted.
+        self.returning_clips_dir = data_dir / "returning_clips"
         self.public_base_url = public_base_url.rstrip("/")
         self.tailnet_base_url = tailnet_base_url.rstrip("/")
         # Tests replace this to simulate a full disk.
@@ -81,6 +86,7 @@ class VpsLayout:
             self.originals_dir,
             self.previews_dir,
             self.requested_clips_dir,
+            self.returning_clips_dir,
         )
         for folder in folders:
             folder.mkdir(parents=True, exist_ok=True)
@@ -118,6 +124,9 @@ class VpsLayout:
 
     def requested_clip_path(self, job_id: str) -> Path:
         return self.requested_clips_dir / f"{job_id}.mp4"
+
+    def returning_clip_path(self, job_id: str) -> Path:
+        return self.returning_clips_dir / f"{job_id}.mp4"
 
     # --- URLs ---
 

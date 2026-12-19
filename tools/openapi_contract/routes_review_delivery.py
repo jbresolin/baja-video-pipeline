@@ -66,6 +66,11 @@ def review_queue(
         description="Only jobs whose newest clip no longer matches the review "
         "(JobSummary.clip_outdated), e.g. ?outdated=true&state=done",
     ),
+    held: bool = Query(
+        False,
+        description="Only jobs whose clip is held for review and waits for "
+        '"Publicar" (JobSummary.held_for_review, LIVESTACK-92), e.g. ?held=true&state=uploaded',
+    ),
 ) -> ReviewQueueResponse:
     """Oldest recording first (`JobSummary.recorded_at`), ties by arrival
     (LIVESTACK-45): arrival order is not filming order."""

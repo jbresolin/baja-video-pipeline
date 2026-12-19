@@ -34,6 +34,7 @@ UPDATABLE_JOB_COLUMNS = frozenset(
         "general_video", "general_title", "general_second_line", "no_lower_third",
         "general_clip_path", "clip_withdrawal_requested_at", "clip_withdrawn_at",
         "music",
+        "hold_for_review", "claimed_review_json", "kept_copy_requested_at",
     }
 )  # fmt: skip
 
@@ -422,3 +423,11 @@ def set_clip_download_completed(
         (to_db_time(when), job_id),
     )
     return cursor.rowcount == 1
+
+
+def list_kept_copy_return_rows(connection: sqlite3.Connection) -> list[sqlite3.Row]:
+    """Jobs whose current clip must come back to the VPS from a kept copy (LIVESTACK-92)."""
+    return connection.execute(
+        "SELECT * FROM jobs WHERE kept_copy_requested_at IS NOT NULL"
+        " ORDER BY kept_copy_requested_at, id"
+    ).fetchall()

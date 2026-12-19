@@ -1,6 +1,7 @@
 """Filters for the queue page (GET /review/).
 
-The orchestrator filters by state and by "clip out of date" (LIVESTACK-43).
+The orchestrator filters by state, by "clip out of date" (LIVESTACK-43) and
+by "held for review, waiting for Publicar" (LIVESTACK-92).
 Prova, the sender ("Enviado por", LIVESTACK-51) and the "flagged" (low_res)
 filter are applied here, on the list it returned.
 """
@@ -23,6 +24,10 @@ OUTDATED_DEFAULT_STATES = [
     JobState.DELIVERED,
     JobState.DONE,
 ]
+
+# "Aguardando publicação" without a chosen state (LIVESTACK-92): a clip held
+# for review waits in the outbox, so its job is "uploaded".
+HELD_DEFAULT_STATES = [JobState.UPLOADED]
 
 # Every state, in the order of the pipeline, for the filter checkboxes.
 STATES_IN_PIPELINE_ORDER = [
@@ -50,6 +55,8 @@ class QueueFilter:
     flagged_only: bool = False
     # Only jobs whose clip no longer matches the review ("Clipes desatualizados").
     outdated_only: bool = False
+    # Only jobs whose clip is held for review and waits for "Publicar" (LIVESTACK-92).
+    held_only: bool = False
 
     def query_string(self) -> str:
         """The same filter as URL parameters, for links and the polling URL."""
@@ -62,6 +69,8 @@ class QueueFilter:
             params.append(("flagged", "1"))
         if self.outdated_only:
             params.append(("outdated", "1"))
+        if self.held_only:
+            params.append(("held", "1"))
         return urlencode(params)
 
 
@@ -74,6 +83,7 @@ def parse_queue_filter(
     flagged: str | None,
     outdated: str | None = None,
     sender: str | None = None,
+    held: str | None = None,
 ) -> QueueFilter:
     """Build a QueueFilter from query parameters, ignoring unknown state names.
 
@@ -85,13 +95,19 @@ def parse_queue_filter(
     # Keep pipeline order and drop duplicates, so the URL is stable.
     ordered = [state for state in STATES_IN_PIPELINE_ORDER if state in chosen]
     outdated_only = outdated in TRUE_VALUES
-    default_states = OUTDATED_DEFAULT_STATES if outdated_only else DEFAULT_QUEUE_STATES
+    held_only = held in TRUE_VALUES
+    default_states = DEFAULT_QUEUE_STATES
+    if outdated_only:
+        default_states = OUTDATED_DEFAULT_STATES
+    elif held_only:
+        default_states = HELD_DEFAULT_STATES
     return QueueFilter(
         states=ordered or list(default_states),
         prova=(prova or "").strip(),
         sender=(sender or "").strip(),
         flagged_only=flagged in TRUE_VALUES,
         outdated_only=outdated_only,
+        held_only=held_only,
     )
 
 

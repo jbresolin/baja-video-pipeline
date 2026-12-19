@@ -114,6 +114,17 @@ details.clip-preview { margin: 1rem 0; padding: 0.6rem 0.8rem; background: var(-
   border: 1px solid var(--line); border-radius: var(--radius); }
 details.clip-preview summary { cursor: pointer; font-weight: 600; }
 details.clip-preview video { margin-top: 0.6rem; }
+/* Versions (LIVESTACK-92): the held version's box and "Versões do clipe". The
+   video has a fixed aspect ratio, so the box keeps its size while it loads. */
+.held-version video { display: block; width: 100%; aspect-ratio: 16 / 9; margin: 0.6rem 0;
+  background: #000; }
+details.version-history { margin: 1rem 0; padding: 0.6rem 0.8rem; background: var(--surface);
+  border: 1px solid var(--line); border-radius: var(--radius); }
+details.version-history summary { cursor: pointer; font-weight: 600; }
+.version-list { margin: 0.6rem 0; padding-left: 1.2rem; }
+.version-row { margin: 0.3rem 0; }
+.version-row .hint { display: block; }
+.version-row.current { font-weight: 600; }
 dialog.clip-preview-dialog { width: min(56rem, 94vw); padding: 0.8rem 1rem; color: var(--ink);
   background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
 dialog.clip-preview-dialog::backdrop { background: rgb(0 0 0 / 0.55); }

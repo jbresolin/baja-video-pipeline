@@ -25,6 +25,7 @@ from orchestrator.api import (
     routes_metrics,
     routes_requested_clips,
     routes_review_delivery,
+    routes_versions,
     routes_worker_loop,
 )
 from orchestrator.api.error_handlers import install_error_handlers
@@ -144,6 +145,7 @@ def create_app(context: OrchestratorContext, *, run_background_tasks: bool = Tru
     app.include_router(routes_intake_enrollment.router)
     app.include_router(routes_worker_loop.router)
     app.include_router(routes_review_delivery.router)
+    app.include_router(routes_versions.router)
     app.include_router(routes_metrics.router)
     app.include_router(routes_auth.router)
     app.include_router(routes_requested_clips.router)

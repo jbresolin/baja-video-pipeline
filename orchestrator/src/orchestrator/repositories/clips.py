@@ -31,12 +31,15 @@ def insert_version(
     rendered_by: str | None,
     now: datetime,
     render_inputs_json: str | None = None,
+    review_json: str | None = None,
+    requested_by: str | None = None,
 ) -> int:
     """Add the next version of a job's clip and return its number."""
     version = next_version_number(connection, job_id)
     connection.execute(
         "INSERT INTO clip_versions (job_id, version, sha256, size_bytes, relative_path,"
-        " rendered_by, rendered_at, render_inputs_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        " rendered_by, rendered_at, render_inputs_json, review_json, requested_by)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         (
             job_id,
             version,
@@ -46,9 +49,73 @@ def insert_version(
             rendered_by,
             to_db_time(now),
             render_inputs_json,
+            review_json,
+            requested_by,
         ),
     )
     return version
+
+
+# Columns update_version may change (names go into the SQL text, values never).
+UPDATABLE_VERSION_COLUMNS = frozenset(
+    {
+        "held_at", "published_at", "published_by", "delivered_at", "studio_relative_path", "route",
+        "removed_at", "removed_by", "removal",
+        "withdrawal_requested_at", "withdrawal_listed_at", "withdrawn_at",
+    }
+)  # fmt: skip
+
+
+def update_version(
+    connection: sqlite3.Connection, job_id: str, version: int, changes: dict
+) -> None:
+    """Change some columns of one clip version (LIVESTACK-92: held, published, removed...)."""
+    unknown = set(changes) - UPDATABLE_VERSION_COLUMNS
+    if unknown:
+        raise ValueError(f"not updatable clip_versions columns: {sorted(unknown)}")
+    if not changes:
+        return
+    assignments = ", ".join(f"{name} = ?" for name in changes)
+    connection.execute(
+        f"UPDATE clip_versions SET {assignments} WHERE job_id = ? AND version = ?",
+        (*changes.values(), job_id, version),
+    )
+
+
+def list_versions_awaiting_withdrawal(
+    connection: sqlite3.Connection, job_id: str
+) -> list[sqlite3.Row]:
+    """A job's removed versions the studio has not confirmed withdrawn yet, oldest first."""
+    return connection.execute(
+        "SELECT * FROM clip_versions WHERE job_id = ?"
+        " AND withdrawal_requested_at IS NOT NULL AND withdrawn_at IS NULL ORDER BY version",
+        (job_id,),
+    ).fetchall()
+
+
+def list_job_ids_with_versions_awaiting_withdrawal(connection: sqlite3.Connection) -> list[str]:
+    """Jobs with at least one removed version still to be withdrawn, oldest request first."""
+    rows = connection.execute(
+        "SELECT job_id, MIN(withdrawal_requested_at) AS first_request FROM clip_versions"
+        " WHERE withdrawal_requested_at IS NOT NULL AND withdrawn_at IS NULL"
+        " GROUP BY job_id ORDER BY first_request, job_id"
+    ).fetchall()
+    return [row["job_id"] for row in rows]
+
+
+def is_sha_a_kept_version_elsewhere(
+    connection: sqlite3.Connection, job_id: str, sha256: str
+) -> bool:
+    """The same bytes are a version, not removed, of another job that is not discarded."""
+    row = connection.execute(
+        """
+        SELECT 1 FROM clip_versions other JOIN jobs ON jobs.id = other.job_id
+        WHERE other.sha256 = ? AND other.job_id != ? AND other.removed_at IS NULL
+          AND jobs.state != 'discarded'
+        """,
+        (sha256, job_id),
+    ).fetchone()
+    return row is not None
 
 
 def next_version_number(connection: sqlite3.Connection, job_id: str) -> int:

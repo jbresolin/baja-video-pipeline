@@ -28,6 +28,7 @@ from review_ui.render_options_view import render_options_box
 from review_ui.sender_messages_view import sender_messages_section
 from review_ui.settings import ReviewUiSettings
 from review_ui.templating import TEMPLATES_DIR, build_templates
+from review_ui.versions_view import held_box, hold_toggle_shown, roll_back_offer, version_rows
 from shared.models import CurrentUser, JobState, JobSummary, SenderMessagesResponse
 from tests.review_ui.sample_data import (
     T0,
@@ -48,6 +49,7 @@ from tests.review_ui.sample_data import (
 )
 from tests.review_ui.sample_events import make_events
 from tests.review_ui.test_media_panel import IPHONE_REPORT
+from tests.review_ui.versions_sample_data import held_second_version_job, two_delivered_versions_job
 
 SETTINGS = ReviewUiSettings(public_base_url="https://baja.example.org")
 NAMES = {"w-master-0001": "joao-desktop"}
@@ -85,6 +87,11 @@ def job_context(job) -> dict:
             job.pass_clock, T0, result_box_shown=job.pass_result is not None
         ),
         "preview": overlay_preview_data(job),
+        # Versions held for review and "Voltar" (LIVESTACK-92), as job_page adds them.
+        "hold_toggle_shown": hold_toggle_shown(job.state),
+        "held": held_box(job),
+        "versions": version_rows(job),
+        "roll_back": roll_back_offer(job),
     }
 
 
@@ -160,6 +167,9 @@ CASES = {
     "_job_events.html": lambda: job_context(delivered_job()),
     # "Ver clipe" (LIVESTACK-52): a delivered clip with its preview.
     "_clip_preview.html": lambda: job_context(previewed_job()),
+    # A version held for review, and the list of versions with "Voltar" (LIVESTACK-92).
+    "_held_version.html": lambda: job_context(held_second_version_job()),
+    "_version_history.html": lambda: job_context(two_delivered_versions_job()),
     "_media_info.html": lambda: job_context(make_job(media_info=IPHONE_REPORT)),
     # A phone video filmed upright, "Cortar" chosen: the whole box shows.
     "_render_options.html": lambda: job_context(

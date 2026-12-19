@@ -104,11 +104,11 @@ docker build -f orchestrator/Dockerfile -t baja-orchestrator .
 python:3.12-slim + uv, runs as uid/gid 10001, listens on 8000, has a
 `/health` healthcheck. It refuses to start, naming the missing variables,
 until every required setting is present (docs/api.md §10). It writes
-`inbox/ proxies/ thumbs/ outbox/ originals/ previews/ requested_clips/ db/`
+`inbox/ proxies/ thumbs/ outbox/ originals/ previews/ requested_clips/ returning_clips/ db/`
 under `BVP_DATA_DIR`, so on the VPS:
 
 ```sh
-sudo install -d -o 10001 -g 10001 /srv/pipeline/{inbox,proxies,thumbs,outbox,originals,previews,requested_clips,db}
+sudo install -d -o 10001 -g 10001 /srv/pipeline/{inbox,proxies,thumbs,outbox,originals,previews,requested_clips,returning_clips,db}
 ```
 
 `GET /requested-clips/<job_id>/<name>` ("Baixar clipe", LIVESTACK-52) is a

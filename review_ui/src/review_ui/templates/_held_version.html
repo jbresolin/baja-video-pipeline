@@ -1,0 +1,19 @@
+{# A version held for review (LIVESTACK-92): watch it, then "Publicar" or
+   "Descartar esta versão" (js/versions.js asks first, with the browser's own
+   confirm box). Drawn once with the page; it is not part of the polled strip,
+   so nothing here moves by itself. #}
+{% if held %}
+<section class="held-version banner warning" id="held-version" aria-label="{{ t('versions.held.title', version=held.version) }}">
+  <p><strong>{{ t("versions.held.title", version=held.version) }}</strong></p>
+  <p class="hint">{{ t("versions.held.hint") }}{% if held.previous_on_air %} {{ t("versions.held.hint_previous", previous=held.previous_on_air) }}{% endif %}</p>
+  {% if held.video_url %}
+  <div class="held-player"><video controls preload="none" playsinline src="{{ media_url(held.video_url) }}"></video></div>
+  {% else %}
+  <p class="hint">{{ t("versions.held.no_player") }}</p>
+  {% endif %}
+  <div class="actions">
+    <button type="button" class="action primary" data-version-action="publish-held-version" title="{{ t('versions.publish.title') }}">{{ t("versions.publish") }}</button>
+    <button type="button" class="action" data-version-action="drop-held-version" title="{{ t('versions.drop.title') }}">{{ t("versions.drop") }}</button>
+  </div>
+</section>
+{% endif %}

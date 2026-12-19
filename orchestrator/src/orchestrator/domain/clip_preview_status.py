@@ -22,8 +22,10 @@ PREVIEW_ARRIVES_WITHIN = timedelta(minutes=15)
 
 
 def newest_version_row(connection: sqlite3.Connection, job_id: str) -> sqlite3.Row | None:
+    """The newest version that was not removed (after a roll back, an older one: LIVESTACK-92)."""
     versions = clips_repo.list_versions(connection, job_id)
-    return versions[-1] if versions else None
+    live = [row for row in versions if row["removed_at"] is None]
+    return live[-1] if live else None
 
 
 def preview_status(

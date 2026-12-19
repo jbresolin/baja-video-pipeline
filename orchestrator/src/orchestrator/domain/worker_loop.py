@@ -16,6 +16,7 @@ from orchestrator.domain.render_features import store_render_features
 from orchestrator.domain.render_inputs import remember_claimed_inputs
 from orchestrator.domain.task_rules import evaluate_task
 from orchestrator.domain.transitions import move_job, new_lease
+from orchestrator.domain.version_history import review_data_json
 from orchestrator.errors import ApiError
 from orchestrator.repositories import events as events_repo
 from orchestrator.repositories import jobs as jobs_repo
@@ -109,7 +110,7 @@ def process_heartbeat(
         refreshed_row = workers_repo.get_worker_row(connection, worker_id)
         # Clips of discarded videos the studio must take out of its folder
         # (LIVESTACK-90); None, so left out, for everyone but such a studio.
-        clips_to_withdraw = clip_withdrawal.clips_to_withdraw_for(connection, refreshed_row)
+        clips_to_withdraw = clip_withdrawal.clips_to_withdraw_for(connection, refreshed_row, now)
 
     return HeartbeatResponse(
         lease_status=lease_status,
@@ -181,7 +182,12 @@ def _candidate_rows(connection: sqlite3.Connection, worker_row: sqlite3.Row, kin
     if kind == TaskKind.UPLOAD_ORIGINAL:
         return jobs_repo.list_original_request_rows(connection)
     if kind == TaskKind.UPLOAD_CLIP:
-        return jobs_repo.list_clip_download_rows(connection)
+        # Versions coming back after a roll back first (LIVESTACK-92), then
+        # "Baixar clipe" requests; a job in both lists is looked at once.
+        returning = jobs_repo.list_kept_copy_return_rows(connection)
+        returning_ids = {row["id"] for row in returning}
+        requested = jobs_repo.list_clip_download_rows(connection)
+        return returning + [row for row in requested if row["id"] not in returning_ids]
     return jobs_repo.list_outbox_deliver_candidates(connection)
 
 
@@ -277,6 +283,7 @@ def claim_task(
             if kind == TaskKind.PROCESS:
                 remember_claimed_inputs(connection, job_id, decision.task, now)
                 remember_promised_clip_path(connection, job_id, decision.task, now)
+                remember_claimed_review(connection, job_id, now)
             return ClaimResponse(
                 lease=renew_lease(connection, existing[0], now), task=decision.task
             )
@@ -298,6 +305,9 @@ def claim_task(
             leases_repo.add_assigned_holder(connection, job_id, worker_id, now)
         if kind == TaskKind.PROCESS:
             remember_claimed_inputs(connection, job_id, decision.task, now)
+            # The review data this render comes from (LIVESTACK-92), kept
+            # with its clip version so a roll back can put it back.
+            remember_claimed_review(connection, job_id, now)
             # A general video's studio name (LIVESTACK-74), so no other clip gets it.
             remember_promised_clip_path(connection, job_id, decision.task, now)
             # Whether this render will bring a preview (LIVESTACK-52).
@@ -314,6 +324,13 @@ def claim_task(
                 changes={"waiting_reason": None},
             )
     return ClaimResponse(lease=lease, task=decision.task)
+
+
+def remember_claimed_review(connection: sqlite3.Connection, job_id: str, now: datetime) -> None:
+    """Snapshot the job's review data at a render claim (jobs.claimed_review_json)."""
+    job_row = require_job_row(connection, job_id)
+    snapshot = review_data_json(job_row)
+    jobs_repo.update_job(connection, job_id, now, {"claimed_review_json": snapshot})
 
 
 def renew_one_lease(

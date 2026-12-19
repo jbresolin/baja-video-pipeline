@@ -15,6 +15,7 @@ from review_ui.delivery_view import delivery_notes
 from review_ui.event_log_view import worker_label
 from review_ui.formatting import clock_text, state_label
 from review_ui.music_removal_view import NO_HOLDER_HAS_MUSIC_PACK_REASON
+from review_ui.versions_view import version_notes
 from shared.models import Job, JobState, ReceivedAs, ReviewAction, TaskKind, utc_now
 from shared.state_machine import (
     DISCARDABLE_STATES,
@@ -250,7 +251,15 @@ def explain_status(
     job: Job, worker_names: dict[str, str], now: datetime | None = None
 ) -> list[StatusNote]:
     """The sentences of the status strip, most important first."""
-    notes = [StatusNote(_state_level(job.state), STATE_EXPLANATIONS[job.state])]
+    # A clip held for review (LIVESTACK-92) is "uploaded" but waits for a
+    # reviewer, not for the studio: its own sentence replaces the state's.
+    notes = (
+        []
+        if job.held_version is not None
+        else [StatusNote(_state_level(job.state), STATE_EXPLANATIONS[job.state])]
+    )
+    for version_note in version_notes(job):
+        notes.append(StatusNote(version_note.level, version_note.text))
     discarded = discard_note(job, now or utc_now())
     if discarded is not None:
         notes.append(discarded)

@@ -13,6 +13,7 @@ The models are split over several files only to keep each file short:
     tasks.py            the four task kinds handed out by /next
     api_worker_loop.py  heartbeat, holder-confirm, uploads, ACKs, peers
     clip_withdrawal.py  taking a discarded video's clip back from the studio
+    clip_versions.py    versions held for review, published, dropped, rolled back
     api_review.py       review queue and review update
     api_admin.py        intake, enrollment, fleet, manifest
     api_auth.py         sign-in, sessions and user accounts
@@ -106,6 +107,12 @@ from shared.models.api_worker_loop import (
     OutboxAckRequest,
     Peer,
     PeersResponse,
+)
+from shared.models.clip_versions import (
+    ClipVersionState,
+    KeptCopyReturn,
+    VersionActionRequest,
+    VersionRemoval,
 )
 from shared.models.clip_withdrawal import (
     ClipToWithdraw,
@@ -234,6 +241,10 @@ __all__ = [
     "ClipArchiveProgress",
     "ClipArchivedRequest",
     "ClipToWithdraw",
+    "ClipVersionState",
+    "KeptCopyReturn",
+    "VersionActionRequest",
+    "VersionRemoval",
     "ClipWithdrawnRequest",
     "ClipPreview",
     "ClipVersion",
