@@ -124,7 +124,8 @@ setupMarkOutsideCut({ form, duration: 10 });
 const untickedA = player.handleKey({ key: "a", shiftKey: false });
 const unticked = {
   aHandled: untickedA, field: fields.abort_mark_s.value, start: player.abortStart(),
-  formClass: form.classes.has("run-aborted"), noMarkShown: !form.paragraphs["#pass-abort-no-mark"].hidden,
+  formClass: form.classes.has("run-aborted"),
+  noMarkShown: !form.paragraphs["#pass-abort-no-mark"].hidden,
 };
 
 // --- Ticked: the class, the "mark it" hint, then the a key. ---
