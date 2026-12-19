@@ -119,6 +119,16 @@ function carVideoFields(form, action) {
     if (seconds === null) body.clear_result_mark = true;
     else body.result_mark_s = seconds;
   }
+  // "Não concluiu" (LIVESTACK-91): only in its block, for a prova in the
+  // pass-results configuration. Like the largada, an empty mark removes it.
+  const runAborted = form.elements.run_aborted;
+  if (runAborted) body.run_aborted = runAborted.checked;
+  const abortMark = form.elements.abort_mark_s;
+  if (abortMark) {
+    const seconds = numberOrNull(abortMark.value, parseFloat);
+    if (seconds === null) body.clear_abort_mark = true;
+    else body.abort_mark_s = seconds;
+  }
   // "Esperar o resultado oficial" (LIVESTACK-62): only with "Pronto" and
   // "Salvar e reprocessar", and only while the box is shown (js/result_wait.js
   // disables a hidden one). Left out, the clip is rendered at once.

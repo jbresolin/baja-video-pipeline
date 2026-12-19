@@ -8,6 +8,7 @@ The event log for these jobs and workers is in sample_events.py.
 from datetime import UTC, datetime, timedelta
 
 from shared.models import (
+    AbortPlace,
     ClipInfo,
     ClipInputsComparison,
     ClipPreview,
@@ -25,6 +26,7 @@ from shared.models import (
     ManifestEntry,
     ManifestResponse,
     NameStyle,
+    PassAbort,
     PassClock,
     PassResult,
     PassResultFetch,
@@ -32,6 +34,7 @@ from shared.models import (
     Prova,
     ReceivedAs,
     RecordedAtSource,
+    RenderAbort,
     RenderClock,
     RenderInputField,
     RenderInputs,
@@ -483,6 +486,31 @@ def pass_clock_job(job_id: str = "job-clock-1", **changes) -> Job:
     }
     fields.update(changes)
     return pass_result_job(job_id, **fields)
+
+
+def pass_abort(**changes) -> PassAbort:
+    """Job.pass_abort for car 26's Manobrabilidade run marked "Não concluiu" (LIVESTACK-91).
+
+    Ticked, the car broke down at 41.25 s raw, and the clip has a clock, so
+    "NÃO CONCLUIU" takes the clock's place. Keyword arguments override any field.
+    """
+    fields = {
+        "configured": True,
+        "aborted": True,
+        "abort_mark_s": 41.25,
+        "text": "NÃO CONCLUIU",
+        "place": AbortPlace.CLOCK,
+        "render": RenderAbort(mark_s=41.25, text="NÃO CONCLUIU"),
+    }
+    fields.update(changes)
+    return PassAbort(**fields)
+
+
+def aborted_run_job(job_id: str = "job-aborted-1", **changes) -> Job:
+    """pass_clock_job marked "Não concluiu" at 41.25 s (LIVESTACK-91)."""
+    fields = {"run_aborted": True, "abort_mark_s": 41.25, "pass_abort": pass_abort()}
+    fields.update(changes)
+    return pass_clock_job(job_id, **fields)
 
 
 def avf_pass_speed(**changes) -> PassSpeed:

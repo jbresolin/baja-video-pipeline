@@ -1,4 +1,5 @@
-// "A marca está depois do fim do corte" on the job page (LIVESTACK-75).
+// "A marca está depois do fim do corte" on the job page (LIVESTACK-75, and
+// the abort mark of LIVESTACK-91).
 //
 // The speed mark (LIVESTACK-67) and the result mark (LIVESTACK-75) say
 // from which frame a pill appears, up to the end of the clip. A mark at or
@@ -44,6 +45,15 @@ const MARKS = [
     field: "result_mark_s",
     [AFTER_THE_END]: "#pass-result-after-cut",
     [BEFORE_THE_START]: "#pass-result-before-cut",
+  },
+  // The abort mark (LIVESTACK-91): after the cut the clip goes out without
+  // the abort text; before it, the text is on from the first frame. Its
+  // warnings sit in the block's [data-abort-only] part, so they show only
+  // while "Não concluiu" is ticked.
+  {
+    field: "abort_mark_s",
+    [AFTER_THE_END]: "#pass-abort-after-cut",
+    [BEFORE_THE_START]: "#pass-abort-before-cut",
   },
 ];
 

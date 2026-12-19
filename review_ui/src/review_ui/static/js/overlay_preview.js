@@ -26,11 +26,17 @@
 //     (LIVESTACK-75: the "Resultado" mark, or N s before the form's
 //     cut-out) is drawn from there to the end (player.resultStart(),
 //     shownFromMarkAt), before a save; otherwise on the whole cut.
+//   * a run that was not completed (LIVESTACK-91, "Não concluiu" ticked):
+//     never the result line; with a clock, the clock runs from the largada
+//     and, from the "Abandono" mark on, the prova's abort text takes its
+//     place, as typed; without one, the text is in the result line's place
+//     from the mark (abortedRunNow, player.abortStart());
 //   * a general video (LIVESTACK-74, "Vídeo geral" ticked) shows its title
 //     where the team goes, with no car chip, over its second line (else
 //     the prova), all read live from the form; nothing with "Sem tarja",
 //     and never a result, a clock or a speed.
 // Laid out on a 1920×1080 stage like the clip, scaled to the player.
+import { abortedRunNow } from "./aborted_run.js";
 import { clockText, clockTextAt, resultShownAt, shownFromMarkAt } from "./pass_clock.js";
 
 const STAGE_WIDTH = 1920;
@@ -194,6 +200,9 @@ export function setupOverlayPreview({ video, form, player }) {
       result_text: event.detail.result_text,
       clock: event.detail.clock,
       speed: event.detail.speed,
+      // "Não concluiu" (LIVESTACK-91): the prova's text and the clock's format.
+      abort_text: event.detail.abort_text ?? null,
+      clock_format: event.detail.clock_format ?? null,
     };
     clockWidthSet = false;
     clockDigits.style.width = "";
@@ -212,8 +221,16 @@ export function setupOverlayPreview({ video, form, player }) {
   const speedNumber = element("span", "ovl-speed-number");
   const speedUnit = element("span", "ovl-speed-unit");
   speedPill.append(speedNumber, speedUnit);
-  resultRow.append(resultPill);
-  stage.append(lowerThird, resultRow, clockPill, speedPill);
+  // "Não concluiu" (LIVESTACK-91): the abort text in the clock's place, or
+  // in the result line's; its words exactly as configured.
+  const abortClockPill = element("div", "ovl-pill ovl-clock-pill");
+  const abortClockText = element("span", "ovl-words");
+  abortClockPill.append(abortClockText);
+  const abortResultPill = element("div", "ovl-pill ovl-result-pill");
+  const abortResultText = element("span", "ovl-words");
+  abortResultPill.append(abortResultText);
+  resultRow.append(resultPill, abortResultPill);
+  stage.append(lowerThird, resultRow, clockPill, abortClockPill, speedPill);
   box.append(stage);
 
   // The clock pill keeps the official time's width while it runs, like the clip's.
@@ -283,6 +300,8 @@ export function setupOverlayPreview({ video, form, player }) {
     resultPill.hidden = true;
     clockPill.hidden = true;
     speedPill.hidden = true;
+    abortClockPill.hidden = true;
+    abortResultPill.hidden = true;
   }
 
   // Back from a general video: the car's name pill as the server sent it.
@@ -303,6 +322,12 @@ export function setupOverlayPreview({ video, form, player }) {
       return;
     }
     updateRole();
+    if (data.abort_text && checked("run_aborted", false)) {
+      drawAbortedRun(now);
+      return;
+    }
+    abortClockPill.hidden = true;
+    abortResultPill.hidden = true;
     const largada = fieldNumber("largada_s");
     const clockOn = data.clock && largada !== null && checked("show_clock", false);
     let clock = null;
@@ -319,9 +344,13 @@ export function setupOverlayPreview({ video, form, player }) {
     resultPill.hidden = !(data.result_text && checked("show_pass_result", false) && resultNow);
     clockPill.hidden = clock === null;
     if (clock !== null) clockDigits.textContent = clock;
-    // The speed, only in a clip with a clock, from its start on (as the
-    // render lays it on: it may show before the clock's largada). The start
-    // is the speed mark, or N s before the form's cut-out (LIVESTACK-68).
+    drawSpeed(now, clockOn);
+  }
+
+  // The speed, only in a clip with a clock, from its start on (as the
+  // render lays it on: it may show before the clock's largada). The start
+  // is the speed mark, or N s before the form's cut-out (LIVESTACK-68).
+  function drawSpeed(now, clockOn) {
     const speedStart = player.speedStart();
     const speedOn = clockOn && data.speed && speedStart !== null && shownFromMarkAt(now, speedStart);
     speedPill.hidden = !speedOn;
@@ -330,6 +359,37 @@ export function setupOverlayPreview({ video, form, player }) {
       speedUnit.textContent = clockUnitText(data.speed.unit);
       speedUnit.hidden = speedUnit.textContent === "";
     }
+  }
+
+  // "Não concluiu" ticked (LIVESTACK-91): no result line, and the abort text
+  // in the clock's place (the clock stopping at the mark) or the result's.
+  function drawAbortedRun(now) {
+    const largada = fieldNumber("largada_s");
+    const format = data.clock_format;
+    const clockOn = Boolean(format) && largada !== null && checked("show_clock", false);
+    const shown = abortedRunNow({
+      now,
+      abortStart: player.abortStart(),
+      clockOn,
+      largada,
+      decimals: format?.decimals ?? 0,
+    });
+    resultPill.hidden = true;
+    // The digits keep no fixed width here: the clock stops at the mark,
+    // not at an official time the width could be measured from.
+    clockWidthSet = false;
+    clockDigits.style.width = "";
+    clockPill.hidden = shown.clockText === null;
+    if (shown.clockText !== null) {
+      clockDigits.textContent = shown.clockText;
+      clockUnit.textContent = clockUnitText(format.unit);
+      clockUnit.hidden = clockUnit.textContent === "";
+    }
+    abortClockText.textContent = data.abort_text;
+    abortClockPill.hidden = !shown.textInClockPlace;
+    abortResultText.textContent = data.abort_text;
+    abortResultPill.hidden = !shown.textInResultPlace;
+    drawSpeed(now, clockOn);
   }
 
   let frameRequest = null;

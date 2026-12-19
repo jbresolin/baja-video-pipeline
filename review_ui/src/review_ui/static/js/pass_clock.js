@@ -46,6 +46,16 @@ export function clockUnits(elapsedUs, officialUnits, decimals) {
   return Math.min(Math.floor((elapsedUs * perSecond) / MICROSECONDS_PER_SECOND), officialUnits);
 }
 
+// What a clock that never stops shows at `markSeconds`, in units; 0 for a
+// mark before the largada. An abandoned run (LIVESTACK-91) has no official
+// time: its clock stops at the abort mark, on this count (rounded down like
+// the running count), so frozen it shows what it would have shown running.
+// The same rule as shared/pass_clock.py's count_at_mark.
+export function countAtMark(markSeconds, largadaSeconds, decimals) {
+  const elapsedUs = Math.max(0, elapsedMicroseconds(markSeconds, largadaSeconds));
+  return Math.floor((elapsedUs * 10 ** decimals) / MICROSECONDS_PER_SECOND);
+}
+
 // 660 units with 1 decimal → "66,0"; 5 with 0 decimals → "5".
 export function clockText(units, decimals) {
   const perSecond = 10 ** decimals;

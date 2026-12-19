@@ -12,8 +12,8 @@ a newer document.
 Times (``marks``) are seconds of the source video, like the cuts; the
 engine turns them into the clip's own time with the whole-microsecond
 rule of shared.pass_clock. The marks have names and the engine assumes
-none of them: ``largada``, ``speed`` and ``result`` are today's, and any
-other name works as soon as a layout refers to it.
+none of them: ``largada``, ``speed``, ``result`` and ``abort`` are
+today's, and any other name works as soon as a layout refers to it.
 
 known_field() answers "is this a real field?" for the layout validation,
 so a binding to "team.nmae" is refused when the layout is read.
@@ -103,6 +103,16 @@ class SpeedData(DataModel):
     unit: str | None = None
 
 
+class AbortData(DataModel):
+    """A run that was not completed (LIVESTACK-91): the text that replaces its outcome."""
+
+    # As configured, upper or lower case kept ("NÃO CONCLUIU").
+    text: str
+    # Where it goes: "clock" (the clip has a clock, which stops at the
+    # abort mark) or "result_line" (no clock: the result line's place).
+    place: Literal["clock", "result_line"]
+
+
 class OverlayData(DataModel):
     """The whole data document of one clip."""
 
@@ -115,6 +125,7 @@ class OverlayData(DataModel):
     result: ResultData | None = None
     clock: ClockData | None = None
     speed: SpeedData | None = None
+    abort: AbortData | None = None
     # Named moments, in seconds of the source video.
     marks: dict[str, float] = {}
 

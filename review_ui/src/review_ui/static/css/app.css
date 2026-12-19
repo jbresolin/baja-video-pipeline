@@ -235,6 +235,13 @@ video { width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: var(
 .speed-mark { position: absolute; top: -4px; bottom: -4px; width: 3px; margin-left: -1px; background: var(--ok-ink); border-radius: 1px; }
 /* The result's start (LIVESTACK-75): the "Resultado" mark, or N s before the clip's end. */
 .result-mark { position: absolute; top: -4px; bottom: -4px; width: 3px; margin-left: -1px; background: var(--error-ink); border-radius: 1px; }
+/* The abort mark (LIVESTACK-91): where "NÃO CONCLUIU" takes the clock's (or the result's) place. */
+.abort-mark { position: absolute; top: -4px; bottom: -4px; width: 3px; margin-left: -1px; background: var(--info-ink); border-radius: 1px; }
+/* "Não concluiu" (js/aborted_run.js): its details only while ticked, and
+   then no part that needs an official time. */
+.review-form:not(.run-aborted) [data-abort-only] { display: none; }
+.review-form.run-aborted [data-official-only] { display: none; }
+.pass-abort { margin: 0.75rem 0; }
 .preview-toggle { margin-top: 0.5rem; }
 .pass-clock { margin: 0.75rem 0; }
 /* Where js/pass_blocks.js puts the result and clock blocks: no box of its own. */

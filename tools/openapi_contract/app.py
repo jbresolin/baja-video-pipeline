@@ -187,7 +187,21 @@ from tools.openapi_contract import (
 # first: an older orchestrator refuses a 0.13.0 worker's heartbeat that
 # carries `music_pack` (400); the worker sends the beat again without it
 # and leaves it out for 5 minutes, as for `render_features`.
-CONTRACT_VERSION = "2.22.0"
+# 2.23.0: a run that was not completed (LIVESTACK-91, design §54). "Não
+# concluiu": ReviewUpdate.run_aborted, abort_mark_s and clear_abort_mark
+# ("ready" and "reprocess" answer missing_review_fields naming
+# `abort_mark_s` when the box is ticked for a configured prova and no mark
+# is set); Job.run_aborted, abort_mark_s and pass_abort (PassAbort,
+# AbortPlace); PassPreview.pass_abort; PassResult.run_aborted and
+# PassClock.run_aborted (no result line, and the clock stops at the mark).
+# The configuration's prova may have `abort_text` (default "NÃO CONCLUIU").
+# ProcessTask.pass_abort (RenderAbort), only to workers that declared the
+# new render feature "aborted_run"; RenderInputs.pass_abort,
+# RenderInputsReport.pass_abort (ReportedAbort), RenderInputField "abort".
+# Deploy the VPS first: an older orchestrator refuses the new worker's
+# render-inputs report (it always carries the key); the worker logs it and
+# delivers anyway.
+CONTRACT_VERSION = "2.23.0"
 
 DESCRIPTION = """\
 Orchestrator API of the Baja video pipeline v2. Generated from

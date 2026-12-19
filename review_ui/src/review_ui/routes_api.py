@@ -20,6 +20,7 @@ from pydantic import ValidationError
 from review_ui.catalog import text
 from review_ui.errors import UiRequestError
 from review_ui.job_view import describe_waiting_reason, discard_message, save_message
+from review_ui.pass_abort_view import pass_abort_box
 from review_ui.pass_clock_view import (
     overlay_preview_data,
     overlay_preview_pass_data,
@@ -229,9 +230,10 @@ def pass_blocks(
     passagem: int | None = Query(None, ge=1, le=999),
 ) -> JSONResponse:
     """The blocks "Resultado da passagem" and "Cronômetro" (with the speed mark for
-    AVF, LIVESTACK-67) for what the form says now, saved or not (LIVESTACK-53).
-    `result_html` / `clock_html` are the blocks as the page draws them, or
-    null when the prova has none; `preview` is the overlay preview's result
+    AVF, LIVESTACK-67) for what the form says now, saved or not (LIVESTACK-53),
+    and "Não concluiu" (LIVESTACK-91).
+    `result_html` / `clock_html` / `abort_html` are the blocks as the page
+    draws them, or null when the prova has none; `preview` is the overlay preview's result
     line, official time and speed. The page keeps
     the fields the reviewer already set (js/pass_blocks.js)."""
     answer = orchestrator_for(request).pass_preview(
@@ -242,8 +244,15 @@ def pass_blocks(
     clock_box = pass_clock_box(
         answer.pass_clock, now, result_box_shown=result_box is not None, speed=answer.pass_speed
     )
+    abort_box = pass_abort_box(answer.pass_abort)
     return JSONResponse(
         {
+            # "Não concluiu" (LIVESTACK-91), or null when the prova does not offer it.
+            "abort_html": (
+                render_fragment(request, "_pass_abort.html", {"abort_box": abort_box})
+                if abort_box
+                else None
+            ),
             "result_html": (
                 render_fragment(request, "_pass_result.html", {"pass_box": result_box})
                 if result_box
@@ -255,7 +264,7 @@ def pass_blocks(
                 else None
             ),
             "preview": overlay_preview_pass_data(
-                answer.pass_result, answer.pass_clock, answer.pass_speed
+                answer.pass_result, answer.pass_clock, answer.pass_speed, answer.pass_abort
             ),
         }
     )

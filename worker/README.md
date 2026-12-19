@@ -215,7 +215,10 @@ from it. Partial raws nobody resumed for 24 h are deleted at start.
   `layout_engine_1`, LIVESTACK-80, installer 0.12.0, the layout engine
   version this worker runs: no task needs it yet; `music_removal`,
   LIVESTACK-87, installer 0.13.0, declared only while the optional music
-  pack is ready, see "The music pack" below). An orchestrator older than contract 2.6.0
+  pack is ready, see "The music pack" below; `aborted_run`, LIVESTACK-91,
+  the installer after 0.13.1: a run not completed, its abort text in the
+  clock's place from the abort mark, or in the result line's place,
+  drawn by the vendored layout from `ProcessTask.pass_abort`). An orchestrator older than contract 2.6.0
   refuses that field with 400: the beat is resent without it, and it is
   left out for 5 minutes. Acts on `lost` leases, `accepting_new_raws`,
   `deletable_job_ids` and `role`.

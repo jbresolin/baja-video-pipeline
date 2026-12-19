@@ -20,6 +20,7 @@ from review_ui.job_view import (
 )
 from review_ui.media_info_view import media_panel
 from review_ui.music_removal_view import listen_switch, music_box, music_wait_note
+from review_ui.pass_abort_view import pass_abort_box
 from review_ui.pass_clock_view import overlay_preview_data, pass_clock_box
 from review_ui.pass_result_view import pass_result_box
 from review_ui.passagem_help_view import passagem_help
@@ -31,6 +32,7 @@ from review_ui.templating import TEMPLATES_DIR, build_templates
 from shared.models import CurrentUser, JobState, JobSummary, SenderMessagesResponse
 from tests.review_ui.sample_data import (
     T0,
+    aborted_run_job,
     bruno_messages,
     car_7_video,
     delivered_job,
@@ -85,6 +87,8 @@ def job_context(job) -> dict:
             job.pass_clock, T0, result_box_shown=job.pass_result is not None
         ),
         "preview": overlay_preview_data(job),
+        # "Não concluiu" (LIVESTACK-91), as job_page adds it.
+        "abort_box": pass_abort_box(job.pass_abort),
     }
 
 
@@ -171,6 +175,8 @@ CASES = {
     ),
     # The running clock: largada marked, official time known (LIVESTACK-48).
     "_pass_clock.html": lambda: job_context(pass_clock_job()),
+    # "Não concluiu": ticked and marked, the text in the clock's place (LIVESTACK-91).
+    "_pass_abort.html": lambda: job_context(aborted_run_job()),
     "clips.html": clips_context,
     "fleet.html": fleet_context,
     "_fleet_body.html": fleet_context,

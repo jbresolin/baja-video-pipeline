@@ -14,9 +14,10 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from review_ui.catalog import text
+from review_ui.pass_abort_view import overlay_preview_abort_data
 from review_ui.pass_result_view import fetch_warning, problem_sentence
 from review_ui.pass_speed_view import PassSpeedBox, overlay_preview_speed_data, pass_speed_box
-from shared.models import Job, PassClock, PassResult, PassSpeed
+from shared.models import Job, PassAbort, PassClock, PassResult, PassSpeed
 from shared.pass_clock import with_unit
 
 
@@ -99,16 +100,31 @@ def overlay_preview_data(job: Job) -> dict:
         "team_name": job.clip_team_name,
         "school_name": job.clip_school_name,
         "prova": job.prova,
-        **overlay_preview_pass_data(job.pass_result, job.pass_clock, job.pass_speed),
+        **overlay_preview_pass_data(
+            job.pass_result, job.pass_clock, job.pass_speed, job.pass_abort
+        ),
     }
 
 
 def overlay_preview_pass_data(
-    result: PassResult | None, clock: PassClock | None, speed: PassSpeed | None = None
+    result: PassResult | None,
+    clock: PassClock | None,
+    speed: PassSpeed | None = None,
+    abort: PassAbort | None = None,
 ) -> dict:
     """The preview's result line, official time and speed; also sent while the
-    reviewer types prova, car or passagem (LIVESTACK-53, GET …/pass-blocks)."""
+    reviewer types prova, car or passagem (LIVESTACK-53, GET …/pass-blocks).
+
+    For "Não concluiu" (LIVESTACK-91): the prova's abort text, and the
+    clock's decimals and unit even without an official time (an abandoned
+    run's clock runs from the largada to the abort mark)."""
     return {
+        "abort_text": overlay_preview_abort_data(abort),
+        "clock_format": (
+            {"decimals": clock.decimals, "unit": clock.unit}
+            if clock is not None and clock.configured
+            else None
+        ),
         # The top speed under the clock (LIVESTACK-67): {text, unit} or None.
         "speed": overlay_preview_speed_data(speed),
         "result_text": result.text if result is not None and result.configured else None,

@@ -53,6 +53,10 @@ export function provaLabel(provaId, provas) {
     : t("script.configurator.prova_not_synced", { id: provaId });
 }
 
+// What a run that was not completed shows when the prova sets no
+// `abort_text` (LIVESTACK-91; shared.models.DEFAULT_ABORT_TEXT).
+export const DEFAULT_ABORT_TEXT = "NÃO CONCLUIU";
+
 // The provas "Adicionar prova" offers: synced, not configured yet.
 export function provasToAdd(document, provas) {
   const configured = new Set(configuredProvaIds(document));
@@ -127,6 +131,16 @@ function basicsSection(provaId, entry, context) {
         hint: t("script.configurator.show_by_default.hint"),
         value: entry.show_by_default !== false,
         segments: ["provas", provaId, "show_by_default"], write: { type: "bool", fallback: true },
+      },
+      // "Não concluiu" (LIVESTACK-91): written as typed, case kept; the
+      // default is not written unless the key was already there.
+      {
+        path: path(provaId, "abort_text"), control: "text",
+        label: t("script.configurator.abort_text"),
+        hint: t("script.configurator.abort_text.hint"),
+        value: textOf(entry.abort_text, DEFAULT_ABORT_TEXT),
+        segments: ["provas", provaId, "abort_text"],
+        write: { type: "text", fallback: DEFAULT_ABORT_TEXT },
       },
     ],
   };

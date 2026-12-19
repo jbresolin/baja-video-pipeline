@@ -17,7 +17,11 @@ turns them into structured data and applies the rules that are about
 * the result line becomes parts (worker.overlay_result_parts);
 * the marks are named: ``largada`` (the clock's start), ``speed`` and
   ``result`` (where that pill appears; with a clock the result follows
-  the clock instead, so no mark is given).
+  the clock instead, so no mark is given), and ``abort``;
+* a run that was not completed (LIVESTACK-91) has its abort text from
+  the ``abort`` mark on, in the clock's place when the clip has a clock
+  (the task's clock then stops at the mark), else in the result line's
+  place; it never has a result line.
 
 Everything about the look (capitals, "PASSAGEM 3", the separators, sizes
 and colours) is the layout's.
@@ -26,6 +30,7 @@ and colours) is the layout's.
 from dataclasses import dataclass
 
 from shared.layout_engine.data_document import (
+    AbortData,
     ClockData,
     OverlayData,
     PassagemData,
@@ -35,7 +40,7 @@ from shared.layout_engine.data_document import (
     TeamData,
     VideoData,
 )
-from shared.models import RenderClock, RenderSpeed
+from shared.models import RenderAbort, RenderClock, RenderSpeed
 from worker.overlay_result_parts import result_parts
 
 
@@ -59,6 +64,9 @@ class OverlayText:
     clock: RenderClock | None = None
     # The top speed under the clock (LIVESTACK-67); None = no speed pill.
     speed: RenderSpeed | None = None
+    # A run that was not completed (LIVESTACK-91): its abort text from its
+    # mark on. None = a run like any other.
+    abort: RenderAbort | None = None
     # A general video (LIVESTACK-74): its title in the name pill, with no
     # car chip, and its second line in the role pill (else the prova).
     general_video: bool = False
@@ -68,7 +76,12 @@ class OverlayText:
     lower_third: bool = True
 
     def result_line(self) -> str | None:
-        """The result pill's text as sent, or None when there is none to draw."""
+        """The result pill's text as sent, or None when there is none to draw.
+
+        None for an abandoned run (LIVESTACK-91), whatever was sent.
+        """
+        if self.abort is not None:
+            return None
         return stripped(self.pass_result)
 
 
@@ -104,6 +117,11 @@ def overlay_data(text: OverlayText) -> OverlayData:
         speed = SpeedData(text=text.speed.text, unit=stripped(text.speed.unit))
         marks["speed"] = text.speed.speed_mark_s
     line = text.result_line()
+    abort = None
+    if text.abort is not None:
+        place = "clock" if text.clock is not None else "result_line"
+        abort = AbortData(text=text.abort.text, place=place)
+        marks["abort"] = text.abort.mark_s
     if line is not None:
         result = ResultData(text=line, parts=result_parts(line))
         if text.result_start_s is not None and text.clock is None:
@@ -120,5 +138,6 @@ def overlay_data(text: OverlayText) -> OverlayData:
         result=result,
         clock=clock,
         speed=speed,
+        abort=abort,
         marks=marks,
     )

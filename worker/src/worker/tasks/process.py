@@ -48,6 +48,7 @@ from shared.models import (
     MusicChoice,
     ProcessTask,
     RenderInputsReport,
+    ReportedAbort,
     ReportedClock,
     ReportedSpeed,
 )
@@ -110,6 +111,8 @@ def render_inputs(task: ProcessTask) -> dict:
         "pass_clock",
         # The top speed under it (LIVESTACK-67), likewise.
         "pass_speed",
+        # The abort text of a run not completed (LIVESTACK-91), likewise.
+        "pass_abort",
         # A general video's lower third (LIVESTACK-74), likewise.
         "general_video", "general_title", "general_second_line", "no_lower_third",
     )  # fmt: skip
@@ -164,6 +167,12 @@ def render_inputs_report(task: ProcessTask, clip_sha256: str) -> RenderInputsRep
             if task.pass_speed is None or task.pass_clock is None
             else ReportedSpeed(**task.pass_speed.model_dump())
         ),
+        # The abort text as drawn (LIVESTACK-91): never on a general video.
+        pass_abort=(
+            None
+            if overlay.abort is None or task.general_video
+            else ReportedAbort(**overlay.abort.model_dump())
+        ),
         # A general video as drawn (LIVESTACK-74): the task's values.
         general_video=task.general_video,
         general_title=task.general_title,
@@ -201,6 +210,7 @@ def overlay_text_for(task: ProcessTask) -> OverlayText:
         result_start_s=drawn_result_start(task),
         clock=task.pass_clock,
         speed=task.pass_speed,
+        abort=task.pass_abort,
         general_video=task.general_video,
         general_title=task.general_title,
         general_second_line=task.general_second_line,

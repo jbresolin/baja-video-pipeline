@@ -29,7 +29,9 @@ The running clock (LIVESTACK-48) likewise: its largada, its official time
 A general video (LIVESTACK-74) adds four: the "Vídeo geral" box, its title
 and second line, and "Sem tarja". Where the result line starts in a prova
 without a clock (LIVESTACK-75) is one more: the mark moved, or the cut-out
-in the "N s before the end" mode.
+in the "N s before the end" mode. And the abort text of a run that was
+not completed (LIVESTACK-91): added or gone, its mark moved, its text
+changed in Settings.
 """
 
 import sqlite3
@@ -38,6 +40,7 @@ from datetime import datetime
 from orchestrator.domain.clip_names import NameStyles, clip_names_for_job, name_styles
 from orchestrator.domain.general_video import is_general_video
 from orchestrator.domain.music_removal import music_for_render, music_inputs, music_reduce_db
+from orchestrator.domain.pass_abort import abort_for_render
 from orchestrator.domain.pass_clock import clock_for_render
 from orchestrator.domain.pass_results import pass_result_for_job, render_start, render_text
 from orchestrator.domain.pass_speed import speed_for_render
@@ -50,6 +53,7 @@ from shared.models import (
     Framing,
     JobState,
     ProcessTask,
+    RenderAbort,
     RenderClock,
     RenderInputs,
     RenderInputsReport,
@@ -118,6 +122,7 @@ def inputs_from_task(task: ProcessTask, styles: NameStyles, job_row: sqlite3.Row
         pass_result_start_s=task.pass_result_start_s,
         pass_clock=task.pass_clock,
         pass_speed=task.pass_speed,
+        pass_abort=task.pass_abort,
         general_video=task.general_video,
         general_title=task.general_title,
         general_second_line=task.general_second_line,
@@ -177,6 +182,9 @@ def inputs_from_report(
         pass_speed=(
             None if report.pass_speed is None else RenderSpeed(**report.pass_speed.model_dump())
         ),
+        pass_abort=(
+            None if report.pass_abort is None else RenderAbort(**report.pass_abort.model_dump())
+        ),
         general_video=report.general_video,
         general_title=report.general_title,
         general_second_line=report.general_second_line,
@@ -235,6 +243,7 @@ def inputs_now(
         pass_result_start_s=render_start(pass_result),
         pass_clock=clock_for_render(connection, job_row),
         pass_speed=speed_for_render(connection, job_row),
+        pass_abort=abort_for_render(connection, job_row),
         **general_inputs_now(job_row),
     )
 

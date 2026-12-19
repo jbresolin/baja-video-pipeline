@@ -15,8 +15,8 @@ from PIL import Image, ImageChops
 from shared.layout_engine.arrange import Arrangement
 from shared.layout_engine.engine import draw_overlay
 from shared.layout_engine.still import compose_frame
-from shared.models import RenderClock, RenderSpeed
-from shared.pass_clock import freeze_elapsed_microseconds, microseconds
+from shared.models import RenderAbort, RenderClock, RenderSpeed
+from shared.pass_clock import count_at_mark, freeze_elapsed_microseconds, microseconds
 from worker.overlay_data import OverlayText
 from worker.overlay_look import arrange_clip_overlay
 
@@ -226,6 +226,49 @@ GENERAL_GOLDEN_CASES: dict[str, tuple[OverlayText, Path]] = {
 }
 
 
+# A run that was not completed (LIVESTACK-91): from the abort mark on, the
+# prova's text takes the clock's place (Manobrabilidade, car 26, its clock
+# stopped at the mark), or, in a clip without a clock, the result line's
+# place (Suspensão 1, car 14). The frames are at the abort mark itself.
+# The text is as an admin might type it in lowercase: Bebas Neue draws
+# capitals anyway, and the text is never re-cased on the way.
+ABORT_MARK_S = 40.0
+ABORT_CLOCK = RenderClock(
+    largada_s=12.345,
+    official_units=count_at_mark(ABORT_MARK_S, 12.345, 1),
+    decimals=1,
+    unit="s",
+)
+ABORT_GOLDEN_CASES: dict[str, tuple[OverlayText, Path]] = {
+    "in-clock-place": (
+        replace(
+            CAR_26_TEXT,
+            passagem=2,
+            clock=ABORT_CLOCK,
+            abort=RenderAbort(mark_s=ABORT_MARK_S, text="NÃO CONCLUIU"),
+        ),
+        GOLDEN_PATH.with_name("overlay-abort-clock-place-1080p.png"),
+    ),
+    "in-result-place": (
+        replace(
+            CAR_26_TEXT,
+            prova="Suspensão 1",
+            car_number=14,
+            team_name="Baja Rio Claro",
+            school_short="UFRC",
+            passagem=1,
+            abort=RenderAbort(mark_s=ABORT_MARK_S, text="Não concluiu"),
+        ),
+        GOLDEN_PATH.with_name("overlay-abort-result-place-1080p.png"),
+    ),
+}
+
+
+def render_abort_frame(text: OverlayText) -> Image.Image:
+    """The frame at the abort mark: the abort text has just taken its place."""
+    return frame_at(text, microseconds(text.abort.mark_s))
+
+
 # The golden frames are of a clip cut from the raw's start to well after
 # anything in them happens: the largadas are at 1.0 and 12.345 s, the
 # longest run 66 s.
@@ -325,6 +368,9 @@ if __name__ == "__main__":
         print(f"wrote {path}")
     for text, units, speed_shown, path in SPEED_GOLDEN_CASES.values():
         render_speed_frame(text, units, speed_shown).save(path, format="PNG")
+        print(f"wrote {path}")
+    for text, path in ABORT_GOLDEN_CASES.values():
+        render_abort_frame(text).save(path, format="PNG")
         print(f"wrote {path}")
     # A vertical video framed into the clip (LIVESTACK-53): needs ffmpeg.
     # Run as a script, so the repository root is put on the import path.

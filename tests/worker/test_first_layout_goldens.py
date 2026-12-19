@@ -33,6 +33,7 @@ from PIL import Image
 from shared.pass_clock import microseconds
 from tests.worker.framing_golden import FRAMING_GOLDEN_CASES
 from tests.worker.overlay_golden import (
+    ABORT_GOLDEN_CASES,
     CLOCK_GOLDEN_CASES,
     GENERAL_GOLDEN_CASES,
     GOLDEN_CASES,
@@ -60,6 +61,9 @@ CLOCK_GOLDENS = {
     **{path: (text, units, shown) for text, units, shown, path in SPEED_GOLDEN_CASES.values()},
 }
 FRAMED_GOLDENS = {path for _framing, path in FRAMING_GOLDEN_CASES.values()}
+# The frames of a run not completed (LIVESTACK-91), at the abort mark; their
+# own test is tests/worker/test_aborted_run_overlay.py.
+ABORT_GOLDENS = {path for _text, path in ABORT_GOLDEN_CASES.values()}
 
 
 def differing_pixels(drawn: Image.Image, golden: Image.Image) -> int:
@@ -113,8 +117,9 @@ def test_every_golden_image_in_the_folder_is_covered():
     in_the_folder = set(GOLDEN_PATH.parent.glob("*.png"))
 
     # Act: the files the tests above (and the framing test) compare.
-    covered = set(STILL_GOLDENS) | set(CLOCK_GOLDENS) | FRAMED_GOLDENS
+    covered = set(STILL_GOLDENS) | set(CLOCK_GOLDENS) | FRAMED_GOLDENS | ABORT_GOLDENS
 
-    # Assert: the same set: 13 stills, 7 clock frames, 2 framed frames.
+    # Assert: the same set: 13 stills, 7 clock frames, 2 framed frames, 2 aborted runs.
     assert covered == in_the_folder, "a golden image without a test, or a test without its image"
-    assert (len(STILL_GOLDENS), len(CLOCK_GOLDENS), len(FRAMED_GOLDENS)) == (13, 7, 2)
+    counts = (len(STILL_GOLDENS), len(CLOCK_GOLDENS), len(FRAMED_GOLDENS), len(ABORT_GOLDENS))
+    assert counts == (13, 7, 2, 2)

@@ -18,11 +18,13 @@ fetches it once, as "Testar" does: at most 3 s, not again within 30 s,
 and "ainda não buscado" when it fails (pass_results_fetch). A prova with a
 speed (LIVESTACK-67, "Aceleração e Velocidade") has a second table, the
 speed's, fetched the same way, so choosing it shows the clock block with
-both marks and the official speed without a save.
+both marks and the official speed without a save. "Não concluiu"
+(LIVESTACK-91) comes with them, so a configured prova offers it at once.
 """
 
 from orchestrator.context import OrchestratorContext
 from orchestrator.domain.job_view import require_job_row
+from orchestrator.domain.pass_abort import pass_abort_for_job
 from orchestrator.domain.pass_clock import pass_clock_for_job
 from orchestrator.domain.pass_results import (
     api_prova_id,
@@ -64,6 +66,7 @@ def pass_preview(
             pass_result=pass_result_for_job(connection, columns),
             pass_clock=clock,
             pass_speed=pass_speed_for_job(connection, columns, clock),
+            pass_abort=pass_abort_for_job(connection, columns, clock),
         )
 
 

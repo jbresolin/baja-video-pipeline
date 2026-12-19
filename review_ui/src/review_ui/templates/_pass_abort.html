@@ -1,0 +1,30 @@
+{# "Não concluiu" (LIVESTACK-91), for a prova in the pass-results
+   configuration. `abort_box` is a pass_abort_view.PassAbortBox. Ticked,
+   the run was abandoned: the reviewer marks the moment ("Abandono", set
+   like the largada: "Marcar", the a key, -/= nudge it, a line on the cut
+   bar, "Limpar"; js/player.js). js/review_form.js sends run_aborted and
+   abort_mark_s (or clear_abort_mark when the field is empty) only when
+   this block is on the page. js/aborted_run.js puts the class
+   "run-aborted" on the form while the box is ticked: the parts marked
+   [data-abort-only] show only then, and those that need an official time
+   ([data-official-only]: the result block, the clock's stop) are hidden.
+   It also shows #pass-abort-no-mark while the field is empty, and
+   js/mark_outside_cut.js the warnings for a mark outside the cut. #}
+<fieldset class="pass-abort" id="pass-abort" data-abort-text="{{ abort_box.text }}">
+  <legend>{{ t("pass_abort.legend") }}</legend>
+  <label class="check"><input type="checkbox" name="run_aborted" {% if abort_box.aborted %}checked{% endif %}>
+    {{ t("pass_abort.aborted") }}</label>
+  <div class="abort-details" data-abort-only>
+    <div class="cut" data-mark-box="abort">
+      <label for="abort_mark_s">{{ t("pass_abort.mark") }} <span class="unit">{{ t("job.seconds_unit") }}</span></label>
+      <input id="abort_mark_s" name="abort_mark_s" type="number" step="0.001" min="0" inputmode="decimal"
+             value="{{ abort_box.mark_value }}">
+      <button type="button" data-set-mark="abort" title="{{ t('pass_abort.set_mark.title') }}">{{ t("job.set_mark") }} <kbd>a</kbd></button>
+      <button type="button" class="subtle" data-clear-abort-mark title="{{ t('pass_abort.clear_mark.title') }}">{{ t("pass_abort.clear_mark") }}</button>
+    </div>
+    <p class="hint" id="pass-abort-where">{{ abort_box.where_line }}</p>
+    <p class="hint warning-text" id="pass-abort-no-mark"{% if abort_box.mark_value %} hidden{% endif %}>{{ t("pass_abort.no_mark") }}</p>
+    <p class="hint warning-text" id="pass-abort-after-cut" hidden>{{ t("pass_abort.mark_after_cut") }}</p>
+    <p class="hint warning-text" id="pass-abort-before-cut" hidden>{{ t("pass_abort.mark_before_cut") }}</p>
+  </div>
+</fieldset>

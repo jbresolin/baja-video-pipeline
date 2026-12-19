@@ -15,6 +15,7 @@ one stays in force. Shape (docs/design.md §32 has a commented example):
           "resultado": "MAN",             # → resultado "<event>_MAN"; default: the key
           "runs": "list_columns",         # or "rows" (one row per run)
           "show_by_default": true,        # the job page's toggle, until a reviewer sets it
+          "abort_text": "NÃO CONCLUIU",   # LIVESTACK-91, optional, below
           "result": {"column": "Tempo", "unit": "s", "decimals": 0,
                      "penalties": true, "corrected_column": "Tempo Corrigido",
                      "extra": [{"column": "Obstáculos",
@@ -70,6 +71,11 @@ has no value for the run (Tração: "Tempo", or else "Distância"), each
 with its own unit and decimals. Never with a verdict or a clock. The
 checks are in pass_results_config_alternatives.py.
 
+A run that was not completed (LIVESTACK-91, docs/design.md §54): any
+configured prova may say what the clip shows from the reviewer's abort
+mark on, `"abort_text"` (text, not empty, at most 60 characters, drawn
+exactly as typed, upper or lower case); left out, "NÃO CONCLUIU".
+
 Keys starting with "_" are ignored anywhere, so a "_comment" can say why
 something is set (JSON has no comments). Any other unknown key is an
 error: a typo such as "show_by_defalt" would otherwise be silently ignored.
@@ -111,6 +117,7 @@ from orchestrator.domain.pass_results_config_verdict import (
     checked_verdict,
     refuse_clock_with_verdict,
 )
+from shared.models import ABORT_TEXT_MAX_LENGTH, DEFAULT_ABORT_TEXT
 
 PROVA_ID = re.compile(r"^[A-Za-z0-9]{1,3}$")
 # Icon class names as the results API writes them (<img class='cone'>).
@@ -179,6 +186,9 @@ class ProvaPassConfig:
     result: ResultSpec | None = None
     clock: ClockSpec | None = None
     speed: SpeedSpec | None = None
+    # What the clip shows from the abort mark of a run that was not
+    # completed (LIVESTACK-91), exactly as typed.
+    abort_text: str = DEFAULT_ABORT_TEXT
 
 
 @dataclass(frozen=True)
@@ -240,7 +250,15 @@ def _prova(prova_id: str, value: Any, path: list[str]) -> ProvaPassConfig:
     entry = checked_object(
         value,
         path,
-        allowed={"resultado", "runs", "show_by_default", "result", "clock", "speed"},
+        allowed={
+            "resultado",
+            "runs",
+            "show_by_default",
+            "result",
+            "clock",
+            "speed",
+            "abort_text",
+        },
         required=set(),
     )
     resultado = checked_text(entry.get("resultado", prova_id), [*path, "resultado"], 3)
@@ -276,6 +294,11 @@ def _prova(prova_id: str, value: Any, path: list[str]) -> ProvaPassConfig:
         result=result,
         clock=clock,
         speed=speed,
+        abort_text=checked_text(
+            entry.get("abort_text", DEFAULT_ABORT_TEXT),
+            [*path, "abort_text"],
+            ABORT_TEXT_MAX_LENGTH,
+        ),
     )
 
 

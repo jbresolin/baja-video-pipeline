@@ -29,6 +29,7 @@ from shared.models.enums import (
     RecordedAtSource,
     TaskKind,
 )
+from shared.models.pass_abort import PassAbort
 from shared.models.pass_clock import PassClock
 from shared.models.pass_results import PassResult
 from shared.models.pass_speed import PassSpeed
@@ -319,6 +320,13 @@ class Job(ReadByClients):
     # seconds. Used only by a prova whose result has `from_mark`; None = not
     # marked, so the result is on the whole clip (`pass_result.result_start_s`).
     result_mark_s: Seconds | None = None
+    # "Não concluiu" (LIVESTACK-91): the run was abandoned, so it has no
+    # official time; `abort_mark_s` is where the reviewer marked the
+    # abandonment, in raw-video seconds (None = not marked yet). The clip
+    # then shows the prova's abort text from the mark on
+    # (`pass_abort.render`), and never the result line.
+    run_aborted: bool = False
+    abort_mark_s: Seconds | None = None
     # "Vídeo geral" (LIVESTACK-74): a video about no one car (an interview,
     # several cars on the track). Car and passagem are then None, the prova
     # is optional, results and the clock never apply, and the clip's lower
@@ -361,6 +369,10 @@ class Job(ReadByClients):
     # The top speed under the clock: the official speed, the mark and what a
     # render would draw now (LIVESTACK-67). None from an older orchestrator.
     pass_speed: PassSpeed | None = None
+    # "Não concluiu" (LIVESTACK-91): whether the prova offers it, the abort
+    # text, where it goes and what a render would draw now. None from an
+    # older orchestrator.
+    pass_abort: PassAbort | None = None
     # Set when a worker reported a failure; shown to the reviewer, who then
     # chooses retry or discard. Cleared by "retry".
     failure: JobFailure | None = None

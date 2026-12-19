@@ -197,6 +197,8 @@ def pass_result_for_job(connection: sqlite3.Connection, job_row: Any) -> PassRes
         "from_mark": start_spec.from_mark,
         "result_mark_s": job_row["result_mark_s"],
         "result_start_s": result_start_for_job(job_row, start_spec),
+        # "Não concluiu" (LIVESTACK-91): no line is drawn for an abandoned run.
+        "run_aborted": bool(job_row["run_aborted"]),
     }
     event = event_id(connection)
     if not event:
@@ -237,8 +239,12 @@ def _text_for(
 
 
 def render_text(result: PassResult) -> str | None:
-    """What a render burns in: the text when the toggle shows it, else nothing."""
-    return result.text if result.show else None
+    """What a render burns in: the text when the toggle shows it, else nothing.
+
+    Nothing for an abandoned run (LIVESTACK-91): its abort text goes in the
+    line's place instead (domain/pass_abort.py).
+    """
+    return result.text if result.show and not result.run_aborted else None
 
 
 def render_start(result: PassResult) -> float | None:

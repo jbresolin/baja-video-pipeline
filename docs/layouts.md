@@ -397,7 +397,7 @@ clip's end). Each is a **moment**: a name, or `{"at": <name>, "offset": <seconds
 
 * `clip.start`, `clip.end` — the clip's first frame and its end.
 * `marks.<name>` — a named moment of the data document: `marks.largada`,
-  `marks.speed`, `marks.result`, or any other name the data carries.
+  `marks.speed`, `marks.result`, `marks.abort`, or any other name the data carries.
 * `<clock id>.start`, `<clock id>.freeze` — when the clock element with that id
   starts, and when it reaches its stop.
 
@@ -518,6 +518,7 @@ worker, from the process task: `worker/overlay_data.py`). Version 1:
   },
   "clock": {"official_units": 660, "decimals": 1, "unit": "s"},
   "speed": {"text": "37,2", "unit": "km/h"},
+  "abort": null,
   "marks": {"largada": 12.345, "speed": 20.5}
 }
 ```
@@ -528,6 +529,14 @@ worker, from the process task: `worker/overlay_data.py`). Version 1:
 * `marks` are named moments in **seconds of the source video** (like the cuts).
   The names are free: a layout may use any name the data carries.
 * `event.logo` and `team.logo` name image assets; shown only when present.
+* `abort` (LIVESTACK-91) is set for a run that was not completed:
+  `{"text": "NÃO CONCLUIU", "place": "clock"}`, with the mark `marks.abort`.
+  `text` is as configured (draw it with `"case": "as-is"`); `place` is
+  `clock` when the clip has a clock (which then stops at the mark) or
+  `result_line`. Such a run never has `result`. The first layout ends the
+  clock box's window at `{"at": ["marks.abort", "clip.end"]}` and has two
+  boxes from `marks.abort`, one in the clock's place and style, one in the
+  result line's, each shown by an `equals` on `abort.place`.
 * The document is versioned and **new fields are additive**: a field this
   engine does not know is ignored.
 
