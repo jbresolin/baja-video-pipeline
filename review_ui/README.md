@@ -206,6 +206,21 @@ blocks. "Testar" adds "(aparece 3 s antes do fim do clipe)" or "(aparece
 na marca de resultado)"; a clip whose result now starts elsewhere says "O
 resultado (…) aparece em outro momento: …" (`catalog/result_from_time.py`).
 
+**"Não concluiu"** (LIVESTACK-91, design §54). For a prova in the
+pass-results configuration (`Job.pass_abort.configured`) a third block,
+`_pass_abort.html` in `#pass-abort-slot` above the other two: the box "A
+passagem não foi concluída (abandono)" and, while it is ticked, the
+**Abandono** mark (set like the largada: "Marcar" or the <kbd>a</kbd> key,
+<kbd>-</kbd>/<kbd>=</kbd>, `#abort-mark` on the cut bar, "Limpar"), the
+line saying where the text goes, and the warnings for no mark and for a
+mark outside the cut (`js/aborted_run.js`, `js/mark_outside_cut.js`).
+Ticked, the form has the class `run-aborted`: `[data-abort-only]` shows,
+`[data-official-only]` (the result block, the clock's stop) hides
+(`css/app.css`). The overlay preview draws the clock until the mark and
+the text in its place (or in the result line's), `abortedRunNow`. The
+Settings form has "Texto de “Não concluiu”" per prova
+(`catalog/aborted_run.py`).
+
 **The blocks follow the form** (LIVESTACK-53). The result and clock
 blocks sit in two slots (`#pass-result-slot`, `#pass-clock-slot`);
 `js/pass_blocks.js` asks `GET /review/api/jobs/{id}/pass-blocks` (which

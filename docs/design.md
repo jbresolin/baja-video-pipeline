@@ -3267,3 +3267,109 @@ installer 0.13.0.
     quiet clip, so the model's faint leftovers may be audible;
   * "Ouvir: original" in a real browser (the script was run in Node on
     stand-ins).
+
+## 54. A run that was not completed: the clock ends on "NÃO CONCLUIU" (LIVESTACK-91, 2026-12-19)
+
+Reviewing videos, João found runs that were abandoned (the car broke
+down, got stuck, left the track): they never get an official time, so the
+clock had nothing to stop on (brief "31 — Aborted run"). Now the clock
+starts at the largada as usual and, from the moment the reviewer marks
+the abandonment, a text, "NÃO CONCLUIU" unless the prova says otherwise,
+takes its place. Contract 2.23.0, migration 0026, render feature
+`aborted_run`, **a worker change** (the vendored layout and the data
+document only; no new drawing code). The installer number is set when
+the release is tagged; the texts that name it say 0.14.0.
+
+* **The text, per prova** (`abort_text` at the top of a prova's entry in
+  the pass-results configuration, next to `show_by_default`: it applies
+  whether the prova has a clock or only a result line, so it belongs to
+  neither block). Text, trimmed, not empty, at most 60 characters (one
+  pill, like a general video's title); the existing problems `empty_text`,
+  `too_long`, `wrong_type` and their pt-BR sentences. **Drawn exactly as
+  typed**: the layout's box has `"case": "as-is"`, and §47's rules (units
+  only) never touch it. Left out: "NÃO CONCLUIU". The Settings form has
+  "Texto de “Não concluiu”" in the prova's first section; like every
+  field, re-typing the default adds no key.
+* **Offered** for any prova in the configuration (it has a result line or
+  a clock: a prova whose runs get an official outcome), never for a
+  general video. `Job.pass_abort.configured` says so.
+* **The job page.** A "Não concluiu" block, above the result and clock
+  blocks so the box never moves when they go: "A passagem não foi
+  concluída (abandono)" and, while ticked, the **Abandono** mark (set like
+  the largada: "Marcar", the **a** key, `-`/`=`, a line on the cut bar in
+  the theme's info ink, "Limpar"), a line saying where the text goes, and
+  warnings: no mark yet; the mark at or after the end of the cut (the clip
+  goes out without the text); the mark before the cut (the text from the
+  first frame) — `js/mark_outside_cut.js`, never blocking. Ticked, the
+  form gets the class `run-aborted`, which hides what needs an official
+  time (`[data-official-only]`: the whole result block, the clock's
+  status, its "ends before the freeze" warning and fetch line). The mark
+  and the box are review fields like any other: saved, kept when left out,
+  restored, reprocessed, in the live blocks (`PassPreview.pass_abort`).
+* **"Pronto" and "Salvar e reprocessar" need the mark** while the box is
+  ticked (422 `missing_review_fields`, `abort_mark_s`): without it the
+  clip would have neither the official result nor the text.
+* **Where the text goes** (`domain/pass_abort.py`). In the clock's place
+  when the clip has a clock (the prova's clock block, "Mostrar
+  cronômetro" on, the largada marked); otherwise in the result line's
+  place. **For a prova without a clock this is the brief's conservative
+  default, a decision left to João**: the text appears where the result
+  would, under the lower third, from the mark. The same rule covers a
+  clock prova whose clock is off or has no largada.
+* **The clock of an abandoned run stops at the abort mark.** Its
+  `RenderClock.official_units` is the count the running clock shows at
+  the mark, rounded down (`shared.pass_clock.count_at_mark`; 0 before the
+  largada). So no contract field changed shape: an abandoned run's clock
+  is a clock that stops at the mark. Rounded down like the running count,
+  the frozen clock shows, frame for frame, what the running one would until
+  the mark (tested), and at the mark the text replaces it. Without a mark
+  no clock is drawn. The official time, when the table has one, is still
+  shown on the page for reference, and the result line still read, but
+  `PassResult.run_aborted` / `PassClock.run_aborted` say they are not
+  drawn, and the hold (§38) waits for neither.
+* **On the clip, by the layout engine** (§49). The data document gains
+  `abort` (`text`, `place`) and the mark `marks.abort`, built by the
+  worker from `ProcessTask.pass_abort` (`worker/overlay_data.py`); a
+  result line is never drawn next to it. The vendored layout:
+  * the clock box's window now ends at `{"at": ["marks.abort",
+    "clip.end"]}`; without an abort that is the clip's end, which the
+    engine already treats as "no end test", so every other clip gets
+    **the same pictures and ffmpeg steps as before** (a test compares the
+    layout with and without this change, layer bytes and filter steps);
+  * two boxes from `marks.abort`: `abort-in-clock-place` (the clock box's
+    place, background, radius, height, padding and 80 px Bebas Neue) and
+    `abort-in-result-place` (the result pill's), each with
+    `"show": {"field": "abort.place", "equals": …}` and `overflow:
+    shrink`.
+  No engine version changed: nothing new in the format.
+* **Render feature `aborted_run`.** The layout lives in the worker, so an
+  older worker would draw the clock frozen at the mark as an official
+  time and no text: a task with `pass_abort` is offered only to workers
+  that declared it, and the job says "Esperando um PC … (Baja Worker
+  0.14.0 ou mais novo)" meanwhile (`NEWER_FEATURE_REASONS`).
+* **Render inputs** (§25): `pass_abort` (`RenderAbort`, `ReportedAbort`),
+  compared exactly on the text and within 0.5 ms on the mark
+  (`RenderInputField.ABORT`, "O texto de abandono mudou: …"). The worker's
+  sidecar has it, so a moved mark renders again.
+* **Golden images**: every existing one unchanged (byte for byte, §49's
+  test); two new frames at the mark, `overlay-abort-clock-place-1080p.png`
+  (car 26, the clock's place) and `overlay-abort-result-place-1080p.png`
+  (car 14, Suspensão 1, the text typed "Não concluiu": Bebas Neue draws
+  capitals). A real-ffmpeg test reads every frame's corner: nothing, the
+  clock from the largada, the text alone from the first frame at the mark
+  (never over the clock), for a mark between frames and on one.
+* **Deployment: the VPS first, then the new installer on the PCs.** The
+  orchestrator and the review UI go together (the page sends the new
+  fields, which an older orchestrator refuses). An orchestrator before
+  2.23.0 refuses the new worker's render-inputs report (it always carries
+  `pass_abort`); the worker logs it and delivers. Until a holder runs the
+  new worker, an abandoned run waits ready and says so; other runs are
+  unaffected. A clip left in a PC's clips folder by the old worker is
+  rendered again after the update (its sidecar has no `pass_abort`), as
+  with every earlier sidecar field.
+* **Out of scope** (brief): reading an abort from the results API, and
+  statistics.
+* **Not checked**: the page in a real browser (the scripts are tested in
+  Node on stand-ins, the page's HTML and stylesheet as text): the parts
+  hiding and showing, the a key, the preview's text over the proxy; the
+  new worker on a Windows PC (CI draws on Linux with Pillow and ffmpeg 9.0).

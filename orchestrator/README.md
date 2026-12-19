@@ -196,6 +196,15 @@ Every state change goes through `domain/transitions.move_job`, which asks
   carries it as `ProcessTask.pass_result_start_s` next to the line, only
   to workers that declare `result_from_time` (installer 0.10.0), and it is
   a render input (`result_start`).
+* **"Não concluiu": a run that was not completed** (LIVESTACK-91, design
+  §54): `jobs.run_aborted` and `jobs.abort_mark_s` (migration 0026), the
+  prova's `abort_text` (default "NÃO CONCLUIU"). `domain/pass_abort.py`
+  builds `Job.pass_abort` (offered, the text, the place: the clock's or
+  the result line's) and `ProcessTask.pass_abort`, only to workers that
+  declare `aborted_run`; the clock of such a run stops at the mark
+  (`pass_clock.clock_stopped_at_the_abort_mark`), no result line is drawn
+  (`pass_results.render_text`), nothing is held for the result, "Pronto"
+  asks for the mark, and it is a render input (`abort`).
 * **The result from whichever column has a value** (LIVESTACK-89, design
   §50): a number result may list up to 3 other columns under `or`
   (Tração: `"column": "Tempo"`, or else "Distância"), each with its own
