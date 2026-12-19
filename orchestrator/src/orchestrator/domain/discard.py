@@ -68,6 +68,7 @@ def discard_job(
     job_id = job_row["id"]
     revoke_job_leases(connection, job_id, now, actor=actor, reason="job discarded")
     delete_file_and_partials(context.layout.outbox_path(job_id))
+    delete_file_and_partials(context.layout.returning_clip_path(job_id))
     move_job(
         connection,
         job_row,
@@ -79,6 +80,8 @@ def discard_job(
             **changes,
             "proxy_requested": 0,
             "waiting_reason": None,
+            # Nothing of it goes to the studio any more (LIVESTACK-92).
+            "kept_copy_requested_at": None,
             "discarded_from": job_row["state"],
             "discard_grace_ends_at": to_db_time(now + context.admin_settings.discard_grace),
             # A clip that reached the studio is asked back (LIVESTACK-90).

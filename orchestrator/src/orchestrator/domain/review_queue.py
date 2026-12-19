@@ -28,19 +28,31 @@ NO_HOLDER_ONLINE = "waiting for a holder of the raw to come back online (or be r
 
 
 def review_queue(
-    context: OrchestratorContext, states: list[JobState], limit: int, *, outdated_only=False
+    context: OrchestratorContext,
+    states: list[JobState],
+    limit: int,
+    *,
+    outdated_only=False,
+    held_only=False,
 ):
     """Jobs in `states` in filming order, oldest recording first (LIVESTACK-45);
     with `outdated_only`, only those whose newest clip no longer matches the
-    review (LIVESTACK-43, "Clipes desatualizados"), filtered before the limit
-    so none is cut off."""
+    review (LIVESTACK-43, "Clipes desatualizados"); with `held_only`, only
+    those whose clip waits for "Publicar" (LIVESTACK-92). Both are filtered
+    before the limit, so none is cut off."""
     with context.database.transaction() as connection:
-        if outdated_only:
+        if outdated_only or held_only:
             rows = jobs_repo.list_review_queue_rows(connection, states)
             jobs = [
                 job_from_row(connection, row, context.layout, context.clock.now()) for row in rows
             ]
-            jobs = [job for job in jobs if job.clip_inputs and job.clip_inputs.changed][:limit]
+            if outdated_only:
+                jobs = [job for job in jobs if job.clip_inputs and job.clip_inputs.changed]
+            if held_only:
+                jobs = [job for job in jobs if job.held_version is not None]
+            jobs = jobs[:limit]
+            kept_ids = {job.id for job in jobs}
+            rows = [row for row in rows if row["id"] in kept_ids]
         else:
             rows = jobs_repo.list_review_queue_rows(connection, states, limit)
             jobs = [

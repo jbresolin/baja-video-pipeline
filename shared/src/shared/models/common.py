@@ -111,6 +111,10 @@ class ErrorCode(StrEnum):
     CONFLICT = "conflict"
     # restore after the discard grace period, and no copy of the raw is left.
     RAW_UNAVAILABLE = "raw_unavailable"
+    # "Publicar" or "Voltar para a versão anterior" (LIVESTACK-92): the clip
+    # version to deliver is kept nowhere any more (not in the VPS outbox, not
+    # recorded in the master's archive or on a worker). Nothing was changed.
+    KEPT_COPY_MISSING = "kept_copy_missing"
     # 413 / 507
     INBOX_FULL = "inbox_full"
     # 429 (POST /enroll, per source IP)

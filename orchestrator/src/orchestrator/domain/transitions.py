@@ -32,6 +32,9 @@ CLEARED_CLIP_COLUMNS = {
     "clip_route": None,
     "clip_rendered_by": None,
     "clip_delivered_at": None,
+    # A kept copy on its way back after a roll back (LIVESTACK-92) is no
+    # longer wanted either.
+    "kept_copy_requested_at": None,
 }
 
 

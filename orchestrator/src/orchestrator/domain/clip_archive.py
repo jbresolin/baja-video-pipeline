@@ -16,13 +16,14 @@ import sqlite3
 from datetime import datetime
 
 from orchestrator.context import OrchestratorContext
-from orchestrator.db.database import from_db_time
+from orchestrator.db.database import from_db_time, to_db_time
 from orchestrator.domain import provas_catalog
 from orchestrator.domain.general_video import general_clip_path_for, is_general_video
 from orchestrator.domain.job_view import require_job_row
 from orchestrator.domain.leases import require_active_lease, sweep_expired_leases
 from orchestrator.domain.render_inputs import inputs_json_for_clip
 from orchestrator.domain.transitions import end_lease
+from orchestrator.domain.version_history import requested_by_in
 from orchestrator.errors import forbidden, hash_mismatch
 from orchestrator.repositories import clips as clips_repo
 from orchestrator.repositories import events as events_repo
@@ -36,6 +37,7 @@ from shared.layout import (
 from shared.models import (
     ClipArchivedRequest,
     ClipArchiveProgress,
+    DeliveryRoute,
     HeldClip,
     JobState,
     JobStateResponse,
@@ -71,6 +73,9 @@ def record_clip_version(
         if existing["render_inputs_json"] is None and inputs_json is not None:
             clips_repo.set_render_inputs(connection, job_id, sha256, inputs_json)
         return existing["version"]
+    # The review data the render was claimed with, and who asked for it
+    # (LIVESTACK-92): "Voltar para a versão anterior" puts it back.
+    claimed_review = job_row["claimed_review_json"] if job_row is not None else None
     return clips_repo.insert_version(
         connection,
         job_id,
@@ -80,6 +85,58 @@ def record_clip_version(
         rendered_by,
         now,
         inputs_json,
+        review_json=claimed_review,
+        requested_by=requested_by_in(claimed_review),
+    )
+
+
+def record_version_delivered(
+    connection: sqlite3.Connection,
+    job_id: str,
+    sha256: str,
+    relative_path: str,
+    now: datetime,
+    route: DeliveryRoute,
+) -> None:
+    """The studio acknowledged this version: when, and under which name (LIVESTACK-92).
+
+    Kept per version, because after a roll back an older version becomes
+    current again and the job's own clip columns describe only that one.
+    """
+    version_row = clips_repo.get_version_by_sha(connection, job_id, sha256)
+    if version_row is None:
+        return
+    clips_repo.update_version(
+        connection,
+        job_id,
+        version_row["version"],
+        {
+            "delivered_at": to_db_time(now),
+            "studio_relative_path": relative_path,
+            "route": str(route),
+        },
+    )
+
+
+def hold_new_version_if_wanted(
+    connection: sqlite3.Connection, job_row: sqlite3.Row, sha256: str, now: datetime, actor: str
+) -> None:
+    """A clip that just reached the outbox: mark its version held when the job asks for it."""
+    if not job_row["hold_for_review"]:
+        return
+    version_row = clips_repo.get_version_by_sha(connection, job_row["id"], sha256)
+    if version_row is None or version_row["held_at"] is not None:
+        return
+    clips_repo.update_version(
+        connection, job_row["id"], version_row["version"], {"held_at": to_db_time(now)}
+    )
+    events_repo.record_event(
+        connection,
+        now,
+        actor=actor,
+        kind="version_held",
+        job_id=job_row["id"],
+        reason=f"version {version_row['version']} kept for review, not sent to the studio",
     )
 
 

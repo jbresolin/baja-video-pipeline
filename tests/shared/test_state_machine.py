@@ -72,6 +72,15 @@ LEGAL_TRANSITIONS = [
     # reviewer can restore it like any discard (LIVESTACK-51 item 3).
     (JobState.RECEIVED, JobState.DISCARDED),
     (JobState.DISCARDED, JobState.RECEIVED),
+    # "Descartar esta versão" on a clip held for review (LIVESTACK-92): back
+    # to the version before it, which is still on air (done), or back to
+    # the review queue when the held one was the first rendering.
+    (JobState.UPLOADED, JobState.DONE),
+    (JobState.UPLOADED, JobState.AWAITING_REVIEW),
+    # "Voltar para a versão anterior" (LIVESTACK-92): the previous version
+    # waits in the outbox to be delivered to the studio again.
+    (JobState.DELIVERED, JobState.UPLOADED),
+    (JobState.DONE, JobState.UPLOADED),
 ]
 
 

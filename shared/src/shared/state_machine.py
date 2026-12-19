@@ -85,10 +85,18 @@ ALLOWED_TRANSITIONS: dict[JobState, frozenset[JobState]] = {
             JobState.READY,
             # A reviewer dropped it while it waited for the studio (LIVESTACK-90).
             JobState.DISCARDED,
+            # "Descartar esta versão" on a version held for review (LIVESTACK-92):
+            # back to the version before it, which stays on air untouched ...
+            JobState.DONE,
+            # ... or, when it was the first rendering, back to the review queue.
+            JobState.AWAITING_REVIEW,
         }
     ),
     JobState.DELIVERED: frozenset(
         {
+            # "Voltar para a versão anterior" (LIVESTACK-92): the previous
+            # version waits in the outbox to be delivered again.
+            JobState.UPLOADED,
             # Cleanup finished (outbox copy deleted).
             JobState.DONE,
             # Reprocessing requested after delivery; the new clip replaces the old.
@@ -100,6 +108,8 @@ ALLOWED_TRANSITIONS: dict[JobState, frozenset[JobState]] = {
     ),
     JobState.DONE: frozenset(
         {
+            # "Voltar para a versão anterior" (LIVESTACK-92), as from delivered.
+            JobState.UPLOADED,
             # Reprocessing requested on a finished job.
             JobState.READY,
             # A reviewer dropped a finished video; its clip is withdrawn from

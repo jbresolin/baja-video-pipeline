@@ -12,7 +12,11 @@ from datetime import UTC, datetime
 
 from orchestrator.context import OrchestratorContext
 from orchestrator.db.database import from_db_time, to_db_time
-from orchestrator.domain.clip_archive import outbox_copy_still_needed, record_clip_version
+from orchestrator.domain.clip_archive import (
+    outbox_copy_still_needed,
+    record_clip_version,
+    record_version_delivered,
+)
 from orchestrator.domain.clip_names import clip_names_for_job, name_styles
 from orchestrator.domain.clip_preview_status import preview_status
 from orchestrator.domain.clip_withdrawal import withdraw_clip_that_arrived_after_discard
@@ -168,6 +172,9 @@ def acknowledge_direct_push(
             reason="studio acknowledged a direct push",
             changes={**clip_columns, "clip_delivered_at": to_db_time(now)},
         )
+        record_version_delivered(
+            connection, job_id, request.sha256, request.relative_path, now, DeliveryRoute.DIRECT
+        )
         finish_delivery(context, connection, job_id, now, actor)
         final_state = JobState(require_job_row(connection, job_id)["state"])
     return JobStateResponse(job_id=job_id, state=final_state)
@@ -223,6 +230,9 @@ def acknowledge_outbox_pull(
                     "clip_delivered_at": to_db_time(now),
                     "clip_relative_path": request.relative_path,
                 },
+            )
+            record_version_delivered(
+                connection, job_id, request.sha256, request.relative_path, now, DeliveryRoute.DIRECT
             )
             finish_delivery(context, connection, job_id, now, actor)
             final_state = JobState(require_job_row(connection, job_id)["state"])

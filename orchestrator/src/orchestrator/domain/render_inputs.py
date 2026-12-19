@@ -266,10 +266,12 @@ def compare_newest_clip(
     """
     if job_row["state"] == JobState.DISCARDED:
         return None
+    # A removed version (LIVESTACK-92) is no longer what the studio shows.
     versions = clips_repo.list_versions(connection, job_row["id"])
-    if not versions:
+    live = [row for row in versions if row["removed_at"] is None]
+    if not live:
         return None
-    newest = versions[-1]
+    newest = live[-1]
     clip = _load_inputs(newest["render_inputs_json"])
     if clip is None:
         return None

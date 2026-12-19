@@ -39,6 +39,7 @@ from orchestrator.domain.uploads import (
     parse_upload_headers,
     receive_chunk,
 )
+from orchestrator.domain.version_history import held_version_row
 from orchestrator.errors import ApiError
 from orchestrator.repositories import clips as clips_repo
 from orchestrator.repositories import events as events_repo
@@ -178,13 +179,18 @@ def _can_upload_clips(worker_row: sqlite3.Row) -> bool:
 
 def _studio_is_delivering(connection: sqlite3.Connection, studio_id: str) -> bool:
     """A deliver lease (outbox pull), or any clip on its way to the studio
-    (a job `uploaded`: pushed and waiting for the ACK, or in the outbox)."""
+    (a job `uploaded`: pushed and waiting for the ACK, or in the outbox,
+    unless it is held for review)."""
     if any(
         lease.task_kind == TaskKind.DELIVER
         for lease in leases_repo.list_leases_for_worker(connection, studio_id)
     ):
         return True
-    return bool(jobs_repo.list_job_rows_in_states(connection, [JobState.UPLOADED]))
+    # A clip held for review (LIVESTACK-92) waits in the outbox for nobody.
+    return any(
+        held_version_row(connection, row) is None
+        for row in jobs_repo.list_job_rows_in_states(connection, [JobState.UPLOADED])
+    )
 
 
 def upload_sources(

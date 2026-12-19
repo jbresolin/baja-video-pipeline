@@ -27,6 +27,7 @@ from orchestrator.domain.fleet_snapshot import (
     peer_raw_url,
 )
 from orchestrator.domain.general_video import is_general_video
+from orchestrator.domain.kept_copy_return import evaluate_kept_copy_upload
 from orchestrator.domain.music_removal import music_for_render, music_reduce_db
 from orchestrator.domain.originals import evaluate_upload_original
 from orchestrator.domain.pass_clock import clock_for_render
@@ -34,6 +35,7 @@ from orchestrator.domain.pass_results import pass_result_for_job, render_start, 
 from orchestrator.domain.pass_speed import speed_for_render
 from orchestrator.domain.render_features import can_render, required_render_features
 from orchestrator.domain.task_decision import TaskDecision, refuse
+from orchestrator.domain.version_history import held_version_row
 from orchestrator.repositories import app_settings as settings_repo
 from orchestrator.repositories import leases as leases_repo
 from orchestrator.storage import VpsLayout
@@ -79,6 +81,11 @@ def evaluate_task(
             return refuse(ErrorCode.NOT_CLAIMABLE, "only the studio delivers")
         return _evaluate_deliver(connection, layout, job_row, worker_row)
     if kind == TaskKind.UPLOAD_CLIP:
+        # A version brought back after a roll back comes first (LIVESTACK-92):
+        # the studio waits for it. Never the studio's task.
+        returning = evaluate_kept_copy_upload(connection, layout, job_row, worker_row, snapshot.now)
+        if returning is not None:
+            return returning
         # "Baixar clipe" (LIVESTACK-52): the studio too, as a last resort.
         return evaluate_upload_clip(connection, layout, snapshot, job_row, worker_row)
     if is_studio:
@@ -134,7 +141,11 @@ def _evaluate_make_proxy(layout: VpsLayout, job_row: sqlite3.Row) -> TaskDecisio
 
 
 def delivery_plan(
-    snapshot: FleetSnapshot, job_id: str, worker_row: sqlite3.Row | None = None
+    snapshot: FleetSnapshot,
+    job_id: str,
+    worker_row: sqlite3.Row | None = None,
+    *,
+    hold_for_review: bool = False,
 ) -> DeliveryPlan:
     """Direct push when a studio is online (heartbeat within 45 s), else the outbox.
 
@@ -144,7 +155,14 @@ def delivery_plan(
     worker asks the studio's /health first (3 s) and uses the outbox when
     it does not answer (item 13), so an unreachable studio costs seconds,
     not the 60 s ACK wait. `worker_row` is kept for that reason's record.
+
+    A render held for review ("Marcar para revisão antes de publicar",
+    LIVESTACK-92) always goes to the outbox: the VPS keeps it there, out of
+    the studio's reach, until "Publicar". Every worker version already
+    follows this field, so none needs an update for it.
     """
+    if hold_for_review:
+        return DeliveryPlan(mode=DeliveryRoute.OUTBOX, studio_url=None)
     studio_url = snapshot.studio_receive_url(job_id)
     if studio_url is None:
         return DeliveryPlan(mode=DeliveryRoute.OUTBOX, studio_url=None)
@@ -226,7 +244,9 @@ def _evaluate_process(
             show_pass=bool(job_row["show_pass"]),
             clip_relative_path=next_clip_relative_path(connection, job_row),
             outbox_upload_url=layout.api_url(f"/jobs/{job_id}/clip"),
-            delivery=delivery_plan(snapshot, job_id, worker_row),
+            delivery=delivery_plan(
+                snapshot, job_id, worker_row, hold_for_review=bool(job_row["hold_for_review"])
+            ),
             rotation=job_row["rotation"],
             framing=Framing(job_row["framing"]),
             crop_position=job_row["crop_position"],
@@ -258,6 +278,12 @@ def _evaluate_deliver(
     job_id = job_row["id"]
     if job_row["state"] != JobState.UPLOADED or job_row["clip_route"] != "outbox":
         return refuse(ErrorCode.NOT_CLAIMABLE, "no outbox clip waiting for this job")
+    if held_version_row(connection, job_row) is not None:
+        # Kept for review (LIVESTACK-92): the studio gets it after "Publicar".
+        return refuse(ErrorCode.NOT_CLAIMABLE, "the clip is held for review")
+    if job_row["kept_copy_requested_at"] is not None:
+        # After a roll back, the outbox gets the version from a kept copy first.
+        return refuse(ErrorCode.NOT_CLAIMABLE, "the clip is coming back from a kept copy")
     if not layout.outbox_path(job_id).exists():
         return refuse(ErrorCode.NOT_CLAIMABLE, "the outbox file is missing")
     blocking = _lease_held_by_someone_else(connection, job_id, worker_row["id"], TaskKind.DELIVER)

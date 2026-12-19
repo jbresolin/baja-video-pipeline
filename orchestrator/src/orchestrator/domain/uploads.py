@@ -12,7 +12,7 @@ from pathlib import Path
 
 from orchestrator.context import OrchestratorContext
 from orchestrator.domain import provas_catalog
-from orchestrator.domain.clip_archive import record_clip_version
+from orchestrator.domain.clip_archive import hold_new_version_if_wanted, record_clip_version
 from orchestrator.domain.general_video import general_clip_path_for, is_general_video
 from orchestrator.domain.job_view import require_job_row
 from orchestrator.domain.leases import require_active_lease, sweep_expired_leases
@@ -241,6 +241,12 @@ def accept_clip_chunk(
             rendered_by=worker_row["id"],
             now=context.clock.now(),
         )
+        # "Marcar para revisão antes de publicar" (LIVESTACK-92): kept here,
+        # and not offered to the studio until "Publicar".
+        hold_new_version_if_wanted(
+            connection, job_row, upload.sha256, context.clock.now(),
+            events_repo.worker_actor(worker_row["id"]),
+        )  # fmt: skip
         # The studio stores it under its version's name (LIVESTACK-43):
         # a reprocess never writes over the clip on air.
         relative_path = clip_version_relative_path(first_name, version)

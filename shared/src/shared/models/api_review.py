@@ -180,6 +180,12 @@ class ReviewUpdate(ReceivedByServer):
     # undone. The job page sends it after the reviewer confirmed the notice;
     # a script cannot discard a delivered clip by accident.
     acknowledge_delivered_clip: bool | None = None
+    # "Marcar para revisão antes de publicar" (LIVESTACK-92). Read with
+    # `ready` and `reprocess` only, and stored on the job (Job.hold_for_review),
+    # so a later reprocess keeps the choice unless this changes it. True:
+    # the rendering is kept for review and not sent to the studio until
+    # "Publicar". Left out = keep what is saved (off for every job before).
+    hold_for_review: bool | None = None
 
     @model_validator(mode="after")
     def _cuts_in_order(self) -> "ReviewUpdate":

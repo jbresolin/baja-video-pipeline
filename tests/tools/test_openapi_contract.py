@@ -37,6 +37,8 @@ REQUIRED_ENDPOINTS = {
     ("post", "/jobs/{job_id}/delivered"),
     ("post", "/jobs/{job_id}/clip-archived"),
     ("post", "/jobs/{job_id}/clip-withdrawn"),
+    # A kept clip version coming back to the outbox after a roll back (LIVESTACK-92).
+    ("post", "/jobs/{job_id}/kept-clip-upload"),
     # "Baixar original" (LIVESTACK-41 item 15).
     ("get", "/jobs/{job_id}/original"),
     ("post", "/jobs/{job_id}/original"),
@@ -48,6 +50,10 @@ REQUIRED_ENDPOINTS = {
     ("get", "/jobs/{job_id}/clip-download"),
     ("post", "/jobs/{job_id}/clip-download"),
     ("post", "/jobs/{job_id}/clip-download-upload"),
+    # "Publicar", "Descartar esta versão", "Voltar para a versão anterior" (LIVESTACK-92).
+    ("post", "/jobs/{job_id}/publish-held-version"),
+    ("post", "/jobs/{job_id}/drop-held-version"),
+    ("post", "/jobs/{job_id}/roll-back-version"),
     ("get", "/requested-clips/{job_id}/{file_name}"),
     ("head", "/requested-clips/{job_id}/{file_name}"),
     # What a clip was rendered from (LIVESTACK-43).
