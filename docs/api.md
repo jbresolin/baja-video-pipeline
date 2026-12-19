@@ -141,6 +141,7 @@ Branch on `error.code`, never on `message`.
 | 409 | `lease_lost` | Lease expired or revoked; stop the task |
 | 409 | `version_conflict` | `expected_version` is stale (`details.current_version`) |
 | 409 | `raw_unavailable` | `restore` after the discard grace period, and no worker or inbox still has the raw |
+| 409 | `kept_copy_missing` | "Publicar" or "Voltar para a versão anterior" (contract 2.24.0): the version to deliver is kept nowhere any more (not in the outbox, not recorded in the master's archive or on a worker); nothing was changed |
 | 409 | `upload_offset_mismatch` | Chunk at the wrong offset (`details.expected_offset`) |
 | 409 | `already_exists` | Admin pages: that username, phone, prova name or clip folder is taken |
 | 409 | `conflict` | Admin pages: not possible now (last enabled admin, revoking a used token, renaming a synced prova) |
@@ -173,6 +174,9 @@ proxy_ready → awaiting_review is automatic.
 back to ready also from: claimed (lease expired/revoked), and claimed | uploaded |
 delivered | done (review action=reprocess).
 direct push: the studio ACK moves claimed → uploaded → delivered in one call.
+versions (contract 2.24.0, design §55): uploaded → done | awaiting_review
+("Descartar esta versão" on a held version); delivered | done → uploaded
+("Voltar para a versão anterior").
 ```
 
 | Move | Triggered by |
@@ -192,6 +196,9 @@ direct push: the studio ACK moves claimed → uploaded → delivered in one call
 | received / proxy_ready / claimed → failed | `POST /jobs/{id}/failed` (records `failed_from`) |
 | failed → received / proxy_ready / ready | review `action: retry` (back to `failed_from`; claimed → ready) |
 | failed → discarded | review `action: discard` |
+| uploaded → done | `POST …/drop-held-version` with an earlier version (it stays on air) (contract 2.24.0) |
+| uploaded → awaiting_review | `POST …/drop-held-version` of a first rendering |
+| delivered / done → uploaded | `POST …/roll-back-version`: the previous version waits to be delivered again |
 
 * **`discarded`** can be undone (`restore`, back to `Job.discarded_from`).
   The orchestrator revokes any lease at once, but deletes nothing for the
@@ -280,6 +287,17 @@ when free:   POST /workers/{id}/next        {accept_kinds: [...]}
   `deletable_job_ids` lists held raws of jobs discarded longer ago than the
   discard grace period (§4); delete them. Within the grace period they are
   not listed, because a reviewer may still restore the job.
+* **Held for review and rolled back** (contract 2.24.0, LIVESTACK-92,
+  design §55). Nothing changes for workers. A render of a job with
+  `Job.hold_for_review` is offered with `delivery: {"mode": "outbox"}`
+  even with the studio online, so its clip only ever reaches the outbox;
+  its version is held (`ClipVersion.state: "held"`, `Job.held_version`)
+  and the studio is not offered `deliver` until a reviewer publishes it.
+  After "Voltar para a versão anterior" the version that comes back is
+  fetched with an `upload_clip` task (row below) whose `upload_url` is
+  `POST /jobs/{id}/kept-clip-upload`; the removed version is listed in
+  `clips_to_withdraw` (next item) like a discarded job's clip, with only
+  its own hash.
 * **Withdrawing a clip** (contract 2.20.0, LIVESTACK-90, design §51;
   studio only). A studio that declares the render feature `withdraw_clip`
   (installer 0.12.0) gets `clips_to_withdraw` in every heartbeat answer:
@@ -298,6 +316,13 @@ when free:   POST /workers/{id}/next        {accept_kinds: [...]}
   is listed on every beat, so the studio keeps no state. A studio `POST
   …/delivered` or `POST /outbox/{id}/ack` for a discarded job is refused
   with 409 as before, and the clip it names is listed for withdrawal.
+  Since contract 2.24.0 the list also carries, for a job that is **not**
+  discarded, the versions removed by a roll back: their names and only
+  their hashes (never the version coming back, never a hash that is a
+  live version of another job not discarded). The same `POST
+  …/clip-withdrawn` confirms them; it closes the versions that were listed
+  in the answer before it, so a version removed in between is listed on
+  the next beat (`ClipVersion.studio_withdrawal`).
   While a withdrawal is pending and no studio declares the feature,
   `Job.studio_withdrawal.studio_needs_update` is true.
 * **Pause.** `paused: true` in the heartbeat means the volunteer paused
@@ -423,7 +448,7 @@ when free:   POST /workers/{id}/next        {accept_kinds: [...]}
 | `process` | a confirmed holder that declared the task's `required_render_features` | Render the clip (`build_final_render_command`, the overlay by the layout engine from the worker's vendored layout, `shared.layout_engine` and design §49, `tone_map_hdr`; `rotation`, `framing`, `crop_position` and `no_audio` through `shared.framing.plan_frame`, below; `pass_result_text`, when set, as a third pill under the other two; `pass_clock`, when set, as the running clock top right: its pill from the largada on, the digits by `drawtext` from the frame time, `shared.layout_engine.ffmpeg_clock`; `pass_speed`, when set, as the top speed's pill under the clock from the speed mark on; `pass_result_start_s`, when set (never with a clock), the result pill as an image of its own laid on from that raw time to the end instead of in the still PNG; a general video, `general_video` true, has the title's lower third instead of a car's (no car chip; the small pill is `general_second_line`, else `prova`, else none) and, with `no_lower_third`, no overlay PNG at all). Report what it was rendered from (`PUT …/render-inputs`, below). Deliver as the offer's `delivery` says: `direct` → push to `delivery.studio_url` (§7.2), and on failure fall back to the outbox; `outbox` → chunked `POST …/clip` | studio ACK (direct) or completing chunk of `…/clip` (outbox) |
 | `deliver` | studio only | GET `download_url` (Caddy outbox) with your bearer, verify SHA-256, store at `clip_relative_path`, rewrite `latest.m3u` | `POST /outbox/{id}/ack` |
 | `upload_original` | a confirmed holder that is online, the master first (LIVESTACK-41 item 15) | A reviewer asked for the original: chunked upload of the held raw to `upload_url` (`POST /jobs/{id}/original-upload`, `Lease-Id`, `Upload-SHA256` = the job's sha256). Offered right after proxies. A failure report never fails the job; that holder is just not asked again for it | completing chunk of `…/original-upload` |
-| `upload_clip` | a PC that has the requested clip and declared `upload_clip` (LIVESTACK-52): the master when it archived (or keeps) that version, else the worker that rendered it (or another keeping it), else the studio, only when it holds no deliver lease and no job is `uploaded` | A reviewer asked for the clip ("Baixar clipe"): find it by `sha256` (kept clips, the archive at `archive_relative_path`, the studio folder under `studio_relative_path` or another version name of that passagem) and upload it, chunked, to `upload_url` (`POST /jobs/{id}/clip-download-upload`, `Lease-Id`, `Upload-SHA256` = `sha256`). Offered right after originals. Not found → `failed` with scope `worker`: the next PC is asked; the job never fails | completing chunk of `…/clip-download-upload` |
+| `upload_clip` | **A version coming back after a roll back** (contract 2.24.0, first): the master that archived or keeps it, else a worker keeping it, never the studio; `upload_url` is `POST /jobs/{id}/kept-clip-upload`, `sha256` the job's current clip. **Otherwise** a PC that has the requested clip and declared `upload_clip` (LIVESTACK-52): the master when it archived (or keeps) that version, else the worker that rendered it (or another keeping it), else the studio, only when it holds no deliver lease and no job is `uploaded` | A reviewer asked for the clip ("Baixar clipe"): find it by `sha256` (kept clips, the archive at `archive_relative_path`, the studio folder under `studio_relative_path` or another version name of that passagem) and upload it, chunked, to `upload_url` (`POST /jobs/{id}/clip-download-upload`, `Lease-Id`, `Upload-SHA256` = `sha256`). Offered right after originals. Not found → `failed` with scope `worker`: the next PC is asked; the job never fails | completing chunk of `…/clip-download-upload` |
 | `archive_clip` | master only, lowest priority (after backfill) | Keep one clip version in the archive at `archive_relative_path`: move your own kept copy, else GET the first working `download_urls` entry (peers' `:8710/clip/{job_id}?sha256=…` without token, the Caddy outbox with it), verify SHA-256 | `POST /jobs/{id}/clip-archived` |
 
 **Failures.** `POST /jobs/{id}/failed {lease_id, message, exit_code, scope}`
@@ -715,13 +740,17 @@ Request/response models are in `shared.models`; the YAML has every field.
 | `POST /jobs/{job_id}/original-upload` | chunk → `ChunkAccepted` | `upload_original` lease; Upload-SHA256 must be the job's (422); ends the lease; state unchanged |
 | `POST /jobs/{job_id}/clip-preview` | chunk + `Clip-SHA256` → `ChunkAccepted` | no lease; only the worker that rendered that clip version (403), only while it is the newest (409 `conflict`); the preview of a delivered clip (below, "Clip previews") |
 | `POST /jobs/{job_id}/clip-download-upload` | chunk → `ChunkAccepted` | `upload_clip` lease; Upload-SHA256 must be the requested clip's (422); ends the lease; state unchanged |
+| `POST /jobs/{job_id}/kept-clip-upload` | chunk → `ChunkAccepted` | `upload_clip` lease (contract 2.24.0); Upload-SHA256 must be the job's current clip while `Job.kept_copy_return` is set (409 `conflict` otherwise, also for a copy no longer wanted); the completing chunk moves it into the outbox and ends the lease; the studio may then pull it |
+| `POST /jobs/{job_id}/publish-held-version` | `VersionActionRequest` → `Job` | reviewer session (contract 2.24.0, design §55); "Publicar": the held version (`Job.held_version`) is offered to the studio from now on; without its outbox copy, the kept copy comes back first; 409 `conflict` when nothing is held, 409 `kept_copy_missing` when it is kept nowhere (nothing changes), 409 `version_conflict` |
+| `POST /jobs/{job_id}/drop-held-version` | `VersionActionRequest` → `Job` | "Descartar esta versão": the held version is removed (`removal: dropped`) and its outbox copy deleted; the job goes back to the earlier version (`done`, untouched on air, its review data restored) or, for a first rendering, to `awaiting_review`; 409 `conflict` when nothing is held |
+| `POST /jobs/{job_id}/roll-back-version` | `VersionActionRequest` → `Job` | "Voltar para a versão anterior", only when `Job.roll_back_to_version` is set (409 `conflict`); needs `acknowledge_delivered_clip: true` (422 `validation_error` naming it); the current version is removed (`removal: rolled_back`) and withdrawn from the studio by hash (§5); the review data goes back to that version's (when kept: `ClipVersion.review_data_kept`); the earlier version becomes the clip (`uploaded`, under the name it has now) and comes back from a kept copy (`Job.kept_copy_return`); 409 `kept_copy_missing` when kept nowhere (nothing changes) |
 | `PUT /jobs/{job_id}/render-inputs` | `RenderInputsReport` JSON, `Lease-Id` → 204 | process lease, before the upload or push; what the clip was rendered from (§5 "Render inputs"); state unchanged |
 | `GET /jobs/{job_id}/original` | → `OriginalDownload` | where "Baixar original" stands; no side effects |
 | `POST /jobs/{job_id}/original` | → `OriginalDownload` | "Baixar original"; see below |
 | `GET /jobs/{job_id}/clip-download` | → `ClipDownload` | where "Baixar clipe" stands; no side effects |
 | `POST /jobs/{job_id}/clip-download` | → `ClipDownload` | "Baixar clipe" (the newest clip version; 409 `conflict` without a clip); see below |
 | `GET/HEAD /requested-clips/{job_id}/{name}` | → the clip (`video/mp4`, 200 or 206) | sessionCookie; the download itself, sent by the orchestrator (below); one `Range`; 416 past the end |
-| `GET /review/queue?state=…&limit=…&outdated=…` | → `ReviewQueueResponse` | default `awaiting_review`; in filming order, oldest `recorded_at` first, ties by arrival (below, "Recording time"); `outdated=true`: only jobs whose clip no longer matches the review (§5 "Render inputs"); each item carries `received_at` and `sender_message_count`, and (LIVESTACK-51) `sender_phone` / `sender_display_name` (the contact's key and name, for "Enviado por"), `reviewing` (who has the job page open) and `duplicate_of` |
+| `GET /review/queue?state=…&limit=…&outdated=…&held=…` | → `ReviewQueueResponse` | default `awaiting_review`; in filming order, oldest `recorded_at` first, ties by arrival (below, "Recording time"); `outdated=true`: only jobs whose clip no longer matches the review (§5 "Render inputs"); `held=true` (contract 2.24.0): only jobs whose clip waits for "Publicar" (`JobSummary.held_for_review`); each item carries `received_at` and `sender_message_count`, and (LIVESTACK-51) `sender_phone` / `sender_display_name` (the contact's key and name, for "Enviado por"), `reviewing` (who has the job page open) and `duplicate_of` |
 | `GET /review/car-videos?prova=…&car_number=…` | → `CarVideosResponse` | one car's jobs in one prova, discarded left out, filming order; the job page's passagem panel (below) |
 | `GET /jobs/{job_id}` | → `Job` | |
 | `PUT /jobs/{job_id}/presence` | → `JobPresenceResponse` | reviewer session; "this job page is open", on opening and every ~20 s; answers the *other* reviewers on the job (`others`, first arrived first, `since` = their first ping). In memory; 45 s without a ping = gone. Never a lock (LIVESTACK-51); 404 unknown job |
@@ -1324,8 +1353,8 @@ actions (§4), the conflict means another reviewer changed the job.
 | `action` | From states | Effect |
 | --- | --- | --- |
 | `save` | any except `discarded` | store fields/cuts only |
-| `ready` | `awaiting_review` | → `ready`; needs all fields; with `wait_for_result: true`, the render may wait for the official result (§7.1 "Waiting for the official result") |
-| `reprocess` | `claimed`, `uploaded`, `delivered`, `done` | stores the fields sent with it and → `ready` in one request (the review UI's "Salvar e reprocessar"); revokes any process lease; needs all fields; accepted with no holder online (`waiting_reason` then says so at once); `wait_for_result` as for `ready`. The next rendering is the next clip version, delivered under its `-vN` name (§8.1) |
+| `ready` | `awaiting_review` | → `ready`; needs all fields; with `wait_for_result: true`, the render may wait for the official result (§7.1 "Waiting for the official result"); `hold_for_review` (contract 2.24.0) is stored (`Job.hold_for_review`): the rendering is then kept for review, not sent to the studio |
+| `reprocess` | `claimed`, `uploaded`, `delivered`, `done` | stores the fields sent with it and → `ready` in one request (the review UI's "Salvar e reprocessar"); revokes any process lease; needs all fields; accepted with no holder online (`waiting_reason` then says so at once); `wait_for_result` as for `ready`. The next rendering is the next clip version, delivered under its `-vN` name (§8.1). `hold_for_review` as for `ready` (left out = keep); a version still held is dropped (`removal: dropped`) |
 | `discard` | `awaiting_review`, `ready`, `failed`, `claimed`, `uploaded`, `delivered`, `done` | → `discarded`, records `discarded_from`; leases revoked, outbox file removed; raws kept during the grace period (§4); fields not needed. With a clip version (`Job.clip_may_be_in_studio`): needs `acknowledge_delivered_clip: true`, else 422 `validation_error` (`details.field`); the studio is asked to withdraw the clip (§4 "Discard after processing") |
 | `restore` | `discarded` | → `discarded_from`, or → `ready` when that is `claimed`, `uploaded`, `delivered` or `done` (rendered and delivered again); 409 `raw_unavailable` after the grace period when no copy of the raw is left; fields not needed |
 | `retry` | `failed` | → `failed_from` (`claimed` → `ready`); clears `failure`; needs all fields only when the target is `ready` (may be corrected in the same call) |
@@ -1495,7 +1524,10 @@ previews/<job_id>.<clip sha256>.mp4  480p preview of the newest clip (LIVESTACK-
                           /previews/* (forward_auth → /auth/media); evicted like proxies
 requested_clips/<job_id>.mp4  clips a reviewer asked for (LIVESTACK-52), temporary; sent by the
                           orchestrator at :443 /requested-clips/<job_id>/<clip name>
-outbox/<job_id>.mp4       fallback clips; deleted after studio ACK + master archive (or 72 h
+returning_clips/<job_id>.mp4  a kept clip version on its way back to the outbox after a roll
+                          back (LIVESTACK-92); moved into outbox/ when complete and still wanted
+outbox/<job_id>.mp4       fallback clips, and clips held for review (kept while the job is
+                          uploaded); deleted after studio ACK + master archive (or 72 h
                           after the ACK); Caddy :8080 /outbox/* (studio, archiving master)
                           and :443 /clip-downloads/* (signed-in users: the Download button;
                           forward_auth → /auth/media)

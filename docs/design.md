@@ -3267,3 +3267,122 @@ installer 0.13.0.
     quiet clip, so the model's faint leftovers may be audible;
   * "Ouvir: original" in a real browser (the script was run in Node on
     stand-ins).
+
+
+## 55. Hold a version for review, and roll back to the previous one (LIVESTACK-92, 2026-12-19)
+
+Section 54 is left free for LIVESTACK-91, built at the same time.
+
+Two things João asked for while reviewing videos (brief "32 — Versions:
+hold for review, roll back"): a way to process a video normally without
+sending it to the studio until someone has watched it, and a way to
+remove a version and go back to the one before, even after it was
+delivered. Contract 2.24.0, migration 0026 (renumbered at merge if
+needed). **No worker changed**: VPS only, any installer.
+
+* **The toggle.** "Marcar para revisão antes de publicar", next to
+  "Pronto" and "Salvar e reprocessar", off by default. It is stored on the
+  job (`jobs.hold_for_review`) with those two actions only, so every later
+  rendering of the video (a reprocess, a restore, a retry) keeps the
+  choice until a reviewer unticks it. A plain "Salvar" never changes it.
+* **Held = always through the outbox.** A held job's process offer says
+  `delivery: outbox` even with the studio online. Every worker version
+  already follows that field, so none needed an update. The clip reaches
+  the outbox, is recorded as a version as always, and the version is
+  marked held (`clip_versions.held_at`). The job is `uploaded`; the
+  studio is not offered `deliver` for it (`task_rules._evaluate_deliver`).
+  No new job state: the job page and the queue say "aguardando revisão
+  para publicar" from `Job.held_version`.
+* **Where a held version is kept**: the VPS outbox (an `uploaded` job's
+  outbox copy is never cleaned up), the master's archive (it archives
+  every version, held or not), and the rendering worker's kept clip until
+  the master has it. So the rendering PC may go away. The job page plays
+  the outbox copy through Caddy's reviewer path (`/clip-downloads/…`, the
+  same as "Baixar"), full quality; "Ver clipe" (the 480p preview) works
+  too when the renderer makes previews.
+* **"Publicar"** marks the version published; the studio pulls it like
+  any outbox clip, under its usual name (`…-v2.mp4` for a second version).
+  If the outbox copy is gone (never expected while held), the copy the
+  master archived is brought back first (below). If it is recorded
+  nowhere either, the answer is 409 `kept_copy_missing`, the page says so
+  in pt-BR, and nothing changes.
+* **"Descartar esta versão"** removes the held version (`removal:
+  dropped`, who, when) and deletes its outbox copy (the archive keeps its
+  own). The job goes back to the version before it, which never stopped
+  being on air: state `done`, its clip columns, and the review data that
+  made it. A first rendering goes back to `awaiting_review`. A reprocess
+  or a discard of a job whose current version is held drops it the same
+  way, so no version waits for a "Publicar" that can never come.
+* **Review data per version.** At every render claim the job's review
+  fields (the form's fields and the team names looked up for the car) are
+  snapshot (`jobs.claimed_review_json`), and the version made from that
+  claim keeps them (`clip_versions.review_json`) with the reviewer who
+  asked for it (`requested_by`). Versions from before this change have
+  none: going back to one restores the file, not the review, and the job
+  page says so next to the button and in the list.
+* **"Voltar para a versão anterior"** is offered when the current version
+  is published and finished with (`uploaded`, `delivered` or `done`) and
+  an earlier version was not removed. Not for a held version (that is
+  "Descartar esta versão"), not with one version left (that is
+  "Descartar"), not while a render runs. It needs the same kind of
+  acknowledgement as a discard after delivery (the browser's confirm box
+  with the notice; `acknowledge_delivered_clip: true`). In one transaction:
+  the current version is removed (`removal: rolled_back`, who, when) and
+  its withdrawal is requested; the review data goes back; the earlier
+  version becomes the job's clip, under the name it should have now (the
+  usual naming from the restored review, with its own version number:
+  v1 comes back as `enduro-042-p3.mp4`, v2 as `…-v2.mp4`); the job is
+  `uploaded`; and that version's bytes are asked back from a kept copy.
+  The studio drops the earlier version's file when a newer one arrives
+  (§24), so it really has to be delivered again; when it still has it,
+  its deliver task finds the same content and just ACKs.
+* **Bringing a kept copy back.** `jobs.kept_copy_requested_at` marks the
+  job. `upload_clip` (the "Baixar clipe" task, installer 0.7.0) is offered
+  for it first, to the master when it archived or keeps that version,
+  else to a worker that keeps it; never the studio. Its `upload_url` is
+  `POST /jobs/{id}/kept-clip-upload`. The chunks go to
+  `returning_clips/<job>.mp4`; when complete, with the right SHA-256, and
+  still the version the job wants, the file moves into the outbox and the
+  studio's deliver task follows. A copy that arrives for a version no
+  longer wanted (another roll back came meanwhile) is refused and never
+  reaches the outbox. While no PC keeping it is online, the job page says
+  it waits for one (normally the master). It is never rendered again.
+* **The studio withdraws the removed version with §51's mechanism**,
+  unchanged on the studio: the heartbeat answer's `clips_to_withdraw` now
+  also lists, for a job that is not discarded, its removed versions: the
+  places to look (first name, `-vN` name, the studio's own name) and only
+  their hashes. The version coming back has another hash, so it can never
+  be deleted; a hash that is a live version of another job is never
+  listed. The studio's `POST …/clip-withdrawn` names no versions, so the
+  orchestrator stamps what each answer listed (`withdrawal_listed_at`)
+  and a confirmation closes only those: a version removed between the
+  answer and the confirmation is listed on the next beat. An older studio
+  (no `withdraw_clip`) gets no list, still gets the earlier version
+  delivered (which, as a newer clip of the same passagem, also takes the
+  removed one off its playlist), and the page says the studio PC needs
+  the update to delete the file.
+* **History.** "Versões do clipe" on the job page, newest first: number,
+  when rendered, by whom, held / publicada / entregue / removida (by
+  whom, and whether the studio deleted it), which is current. Version
+  numbers only grow: after v3 is removed the next rendering is v4.
+  Nothing is ever deleted from the master's archive.
+* **The queue**: "Aguardando publicação" (`GET /review/queue?held=true`,
+  `JobSummary.held_for_review`) and a badge on the row.
+* **Decisions taken** (the brief flags them for João; the conservative
+  option each time): "Voltar" is **not** offered for a held version, only
+  "Descartar esta versão" (they would do the same thing, and two buttons
+  for one action invite mistakes). A held job **is not done**: it keeps
+  its passagem (it is a live video of that car, like one being
+  rendered), and nothing is sent to the WhatsApp sender for it; in fact
+  the pipeline sends the sender nothing on delivery today, so there was
+  nothing to hold back.
+* **Not handled**: a version that was never delivered (a reprocess came
+  before its delivery) becoming current again after "Descartar esta
+  versão" is delivered from its kept copy, or, when none is recorded,
+  left as current without a delivery. A version's kept copy recorded in
+  the archive but missing from the master's disk makes the upload fail
+  and the next PC is asked; with none left, the job waits and says so.
+* **Not checked**: a real browser (the scripts' two functions run in Node,
+  the pages are checked in their HTML), a real Windows studio PC with the
+  removed version open in OBS (the §51 behaviour, unchanged), and the
+  timing with a real master that archives late.
