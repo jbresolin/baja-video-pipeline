@@ -20,7 +20,7 @@
 // The keys the form shows, per block. Anything else is "only in the JSON".
 export const KNOWN_KEYS = {
   top: ["penalties", "provas"],
-  prova: ["resultado", "runs", "show_by_default", "result", "clock", "speed"],
+  prova: ["resultado", "runs", "show_by_default", "result", "clock", "speed", "abort_text"],
   result: [
     "column", "unit", "decimals", "penalties", "corrected_column", "extra",
     "verdict", "count", "seconds_before_end", "from_mark", "or",

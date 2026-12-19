@@ -85,6 +85,7 @@
           <span class="largada-mark" id="largada-mark" hidden></span>
           <span class="speed-mark" id="speed-mark" hidden></span>
           <span class="result-mark" id="result-mark" hidden></span>
+          <span class="abort-mark" id="abort-mark" hidden></span>
           <span class="playhead" id="playhead"></span>
         </div>
         <span class="timecode total" id="total-time">{{ (job.duration_s or 0)|timecode }}</span>
@@ -116,6 +117,8 @@
         {% if clock_box and clock_box.speed and not clock_box.speed.before_end_line %}<dt><kbd>v</kbd></dt><dd>{{ t("shortcuts.speed_mark") }}</dd>{% endif %}
         {# The "Resultado" mark (LIVESTACK-75), for a prova whose result appears from it. #}
         {% if pass_box and pass_box.from_mark %}<dt><kbd>r</kbd></dt><dd>{{ t("shortcuts.result_mark") }}</dd>{% endif %}
+        {# The "Abandono" mark (LIVESTACK-91), for a prova that offers "Não concluiu". #}
+        {% if abort_box %}<dt><kbd>a</kbd></dt><dd>{{ t("shortcuts.abort_mark") }}</dd>{% endif %}
         <dt><kbd>-</kbd> / <kbd>=</kbd></dt><dd>{{ t("shortcuts.nudge") }}</dd>
         <dt><kbd>p</kbd></dt><dd>{{ t("shortcuts.play_cut") }}</dd>
         {% if job.proxy_available %}<dt><kbd>f</kbd></dt><dd>{{ t("shortcuts.fullscreen") }}</dd>{% endif %}
@@ -211,6 +214,11 @@
          prova, and the running clock (LIVESTACK-48), for a prova with a clock.
          js/pass_blocks.js puts them in, swaps and takes them out of these
          slots while prova, car or passagem change, saved or not (LIVESTACK-53). #}
+      {# "Não concluiu" (LIVESTACK-91), first: ticking it hides parts of the two
+         blocks under it (js/aborted_run.js), so the box itself never moves. #}
+      <div class="slot" id="pass-abort-slot">
+        {%- if abort_box %}{% include "_pass_abort.html" %}{% endif -%}
+      </div>
       <div class="slot" id="pass-result-slot" data-url="/review/api/jobs/{{ job.id }}/pass-blocks">
         {%- if pass_box %}{% include "_pass_result.html" %}{% endif -%}
       </div>

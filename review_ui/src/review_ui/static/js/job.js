@@ -2,6 +2,7 @@
 // auto-refreshing status strip / event log together.
 import { errorMessage, isTyping, localizeTimes, sendJson, showFlash } from "./common.js";
 import { setupClipDownloads } from "./clip_review.js";
+import { setupAbortedRun } from "./aborted_run.js";
 import { setupClockLate } from "./clock_late.js";
 import { isGeneralVideo, setupGeneralVideo } from "./general_video.js";
 import { setupOverlayPreview } from "./overlay_preview.js";
@@ -21,7 +22,8 @@ import { setupClipListen } from "./clip_listen.js";
 
 // Player keys that change the form (cut marks, the largada, the speed mark
 // and the result mark, and their nudges).
-const MARK_KEYS = new Set(["i", "o", "l", "v", "r", "-", "_", "=", "+"]);
+// The a key marks the abandonment of a run not completed (LIVESTACK-91).
+const MARK_KEYS = new Set(["i", "o", "l", "v", "r", "a", "-", "_", "=", "+"]);
 
 const jobElement = document.getElementById("job");
 const form = document.getElementById("review-form");
@@ -42,11 +44,14 @@ setupGeneralVideo({ form });
 setupRenderOptions({ form, video });
 // "Resultado da passagem" and "Cronômetro" follow prova, car and passagem (LIVESTACK-53).
 setupPassBlocks({ form });
+// "Não concluiu" (LIVESTACK-91): its mark, and no official time while ticked.
+setupAbortedRun({ form });
 // With a clock the result appears when it stops: warn when the cut ends first (LIVESTACK-53).
 setupClockLate({ form });
 // The speed mark before the largada is probably a slip: say so, never block (LIVESTACK-67).
 setupSpeedOrder({ form });
-// A speed or result mark the clip never reaches (or a result mark before the cut): say so (LIVESTACK-75).
+// A speed, result or abort mark the clip never reaches (or a result or abort
+// mark before the cut): say so (LIVESTACK-75, -91).
 const rawDuration = parseFloat(jobElement?.dataset.duration ?? "");
 setupMarkOutsideCut({ form, duration: Number.isFinite(rawDuration) ? rawDuration : null });
 // "Esperar o resultado oficial" next to "Pronto", while the result or the clock is on (LIVESTACK-62).

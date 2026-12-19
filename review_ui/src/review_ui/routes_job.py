@@ -18,6 +18,7 @@ from review_ui.orchestrator_client import (
     OrchestratorError,
     OrchestratorUnavailableError,
 )
+from review_ui.pass_abort_view import pass_abort_box
 from review_ui.pass_clock_view import overlay_preview_data, pass_clock_box
 from review_ui.pass_result_view import pass_result_box
 from review_ui.passagem_help_view import PassagemHelp, passagem_help
@@ -121,6 +122,9 @@ def job_page(request: Request, job_id: str) -> HTMLResponse:
         clock_box=pass_clock_box(
             job.pass_clock, now, result_box_shown=pass_box is not None, speed=job.pass_speed
         ),
+        # "Não concluiu": the box and the "Abandono" mark (LIVESTACK-91), or
+        # None when the job's prova does not offer it.
+        abort_box=pass_abort_box(job.pass_abort),
         # What "Pré-visualizar overlay" draws over the player (LIVESTACK-48).
         preview=overlay_preview_data(job),
         actions=action_buttons(job.state),

@@ -34,6 +34,11 @@
 // result starts, null for the whole clip, for the overlay preview. A general
 // video (LIVESTACK-74) has no result: no line, and r marks nothing.
 //
+// A run that was not completed (LIVESTACK-91): the "Não concluiu" block has
+// the "Abandono" mark ("Marcar" or the a key, -/=, a line on the cut bar in
+// its own colour, "Limpar"). The a key and the line work only while its box
+// is ticked; abortStart() is the mark then, null otherwise, for the preview.
+//
 // The page has its own control bar under the picture (play, frame step,
 // time, the cut bar as scrubber), outside the stage that "Girar" turns, so
 // it works at every rotation (LIVESTACK-51 item 4).
@@ -70,10 +75,12 @@ const MARK_FIELDS = {
   largada: "largada_s",
   speed: "speed_mark_s",
   result: "result_mark_s",
+  // "Abandono" (LIVESTACK-91), in the "Não concluiu" block.
+  abort: "abort_mark_s",
 };
 // Marks written rounded down to the millisecond, so the marked frame is at
 // or after them (largadaFieldValue): what the overlay starts drawing from.
-const MARKS_ROUNDED_DOWN = new Set(["largada", "speed", "result"]);
+const MARKS_ROUNDED_DOWN = new Set(["largada", "speed", "result", "abort"]);
 
 export function setupPlayer({ video, form, jobElement }) {
   // The field of a mark, or undefined when it is not in the form now.
@@ -81,6 +88,7 @@ export function setupPlayer({ video, form, jobElement }) {
   const largadaMark = document.getElementById("largada-mark");
   const speedMark = document.getElementById("speed-mark");
   const resultMark = document.getElementById("result-mark");
+  const abortMark = document.getElementById("abort-mark");
   const timecode = document.getElementById("current-time");
   const cutBar = document.getElementById("cut-bar");
   const cutRange = document.getElementById("cut-range");
@@ -120,6 +128,11 @@ export function setupPlayer({ video, form, jobElement }) {
   // null when the speed comes from its mark.
   function secondsBeforeEnd() {
     return secondsBeforeEndOn("data-speed-seconds-before-end", "speedSecondsBeforeEnd");
+  }
+
+  // "Não concluiu" ticked (LIVESTACK-91): only then does the abort mark count.
+  function isAbortedRun() {
+    return Boolean(form.elements.run_aborted?.checked) && !isGeneralVideo();
   }
 
   // "Vídeo geral" ticked (LIVESTACK-74): no result, so no result line.
@@ -210,6 +223,12 @@ export function setupPlayer({ video, form, jobElement }) {
       const result = resultStart();
       resultMark.hidden = result === null;
       if (result !== null) resultMark.style.left = `${(100 * result) / total}%`;
+      // The abort mark (LIVESTACK-91), while "Não concluiu" is ticked.
+      const abort = isAbortedRun() ? readMark("abort") : null;
+      if (abortMark) {
+        abortMark.hidden = abort === null;
+        if (abort !== null) abortMark.style.left = `${(100 * abort) / total}%`;
+      }
     }
     // "Sem marca de resultado…" only while the mark field is empty.
     const noResultMark = document.getElementById("pass-result-no-mark");
@@ -305,6 +324,9 @@ export function setupPlayer({ video, form, jobElement }) {
     else if (key === "r" && markInput("result") && !isGeneralVideo()) {
       writeMark("result", video ? video.currentTime : 0);
     }
+    else if (key === "a" && markInput("abort") && isAbortedRun()) {
+      writeMark("abort", video ? video.currentTime : 0);
+    }
     else if (key === "I") seek(readMark("in") ?? 0);
     else if (key === "O") seek(readMark("out") ?? duration());
     else if (key === "ArrowLeft") event.shiftKey ? seekBy(-1) : stepFrames(-1);
@@ -326,6 +348,8 @@ export function setupPlayer({ video, form, jobElement }) {
     if (event.target.closest("[data-clear-speed-mark]")) clearMark("speed");
     // No result mark: the result is on the whole clip (LIVESTACK-75).
     if (event.target.closest("[data-clear-result-mark]")) clearMark("result");
+    // No abort mark: "Pronto" asks for one while "Não concluiu" is ticked (LIVESTACK-91).
+    if (event.target.closest("[data-clear-abort-mark]")) clearMark("abort");
   });
   function clearMark(name) {
     const input = markInput(name);
@@ -340,6 +364,10 @@ export function setupPlayer({ video, form, jobElement }) {
   });
   form.addEventListener("input", (event) => {
     if (Object.values(MARK_FIELDS).includes(event.target.name)) render();
+  });
+  // "Não concluiu" ticked or unticked: the abort line comes or goes.
+  form.addEventListener("change", (event) => {
+    if (event.target.name === "run_aborted") render();
   });
   // The largada block came or went (js/pass_blocks.js): its line on the
   // cut bar follows, and a mark that is gone can no longer be nudged.
@@ -365,5 +393,11 @@ export function setupPlayer({ video, form, jobElement }) {
   }
   setActive("in");
   render();
-  return { handleKey, readMark, speedStart, resultStart };
+  // Where the abort text starts (LIVESTACK-91): the mark while "Não
+  // concluiu" is ticked; null otherwise.
+  function abortStart() {
+    return isAbortedRun() ? readMark("abort") : null;
+  }
+
+  return { handleKey, readMark, speedStart, resultStart, abortStart };
 }

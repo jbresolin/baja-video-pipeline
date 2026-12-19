@@ -21,6 +21,7 @@ are one catalog, and a key may be defined only once (checked at import).
 from markupsafe import Markup
 
 from review_ui.catalog import (
+    aborted_run,
     admin_pages,
     admin_settings,
     clip_review,
@@ -73,6 +74,7 @@ CATALOG: dict[str, str] = _merge(
     pass_verdict.TEXT,
     result_from_time.TEXT,
     result_alternatives.TEXT,
+    aborted_run.TEXT,
     messages.TEXT,
     clips_and_fleet.TEXT,
     clip_review.TEXT,

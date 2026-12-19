@@ -21,6 +21,7 @@ from shared.models import (
     Framing,
     JobState,
     NameStyle,
+    RenderAbort,
     RenderClock,
     RenderInputField,
     RenderInputs,
@@ -151,6 +152,25 @@ def _speed_sentence(clip: RenderSpeed | None, now: RenderSpeed | None) -> str:
     return text("outdated.speed.changed", clip=_speed_text(clip), now=_speed_text(now))
 
 
+def _abort_text(abort: RenderAbort) -> str:
+    """ "“NÃO CONCLUIU” a partir de 0:41,250" """
+    return text("outdated.abort.describe", text=abort.text, mark=format_timecode(abort.mark_s))
+
+
+def _abort_sentence(clip: RenderAbort | None, now: RenderAbort | None) -> str:
+    """The abort text of a run not completed changed (LIVESTACK-91): added, gone, or moved.
+
+    "Added": "Não concluiu" ticked and marked since the clip was made; "gone":
+    unticked, or the prova's configuration removed; "changed": the mark
+    moved or the prova's text was edited in Settings.
+    """
+    if clip is None:
+        return text("outdated.abort.added", now=_abort_text(now))
+    if now is None:
+        return text("outdated.abort.removed", clip=_abort_text(clip))
+    return text("outdated.abort.changed", clip=_abort_text(clip), now=_abort_text(now))
+
+
 def _result_moment(inputs: RenderInputs) -> str:
     """ "a partir de 0:06,200", or "no clipe todo" when the line is on from the first frame."""
     shown_from = inputs.result_shown_from()
@@ -245,6 +265,8 @@ def difference_sentence(field: RenderInputField, clip: RenderInputs, now: Render
         return _clock_sentence(clip.pass_clock, now.pass_clock)
     if field == RenderInputField.SPEED:
         return _speed_sentence(clip.pass_speed, now.pass_speed)
+    if field == RenderInputField.ABORT:
+        return _abort_sentence(clip.pass_abort, now.pass_abort)
     if field in GENERAL_VIDEO_FIELDS:
         return _general_video_sentence(field, clip, now)
     if field in (RenderInputField.TEAM_NAME, RenderInputField.SCHOOL_NAME):

@@ -1,4 +1,5 @@
-// "Resultado da passagem" and "Cronômetro" follow the form (LIVESTACK-53).
+// "Resultado da passagem", "Cronômetro" and "Não concluiu" (LIVESTACK-91)
+// follow the form (LIVESTACK-53).
 //
 // The page used to build both blocks from the saved job, so on a new
 // video they only appeared after a save and a reload, and the largada
@@ -26,6 +27,9 @@ const REFRESH_DELAY_MILLISECONDS = 300;
 // the clock block of "Aceleração e Velocidade", LIVESTACK-67; the
 // "Resultado" mark in the result block, LIVESTACK-75).
 export const BLOCK_FIELDS = [
+  // "Não concluiu" (LIVESTACK-91), its own block.
+  "run_aborted",
+  "abort_mark_s",
   "show_pass_result",
   "result_mark_s",
   "largada_s",
@@ -92,10 +96,13 @@ function blockFromHtml(html) {
 export function setupPassBlocks({ form }) {
   const resultSlot = document.getElementById("pass-result-slot");
   const clockSlot = document.getElementById("pass-clock-slot");
+  const abortSlot = document.getElementById("pass-abort-slot");
   if (!resultSlot || !clockSlot) return;
   const url = resultSlot.dataset.url;
   const result = slotKeeper(resultSlot, blockFromHtml);
   const clock = slotKeeper(clockSlot, blockFromHtml);
+  // "Não concluiu" (LIVESTACK-91); a page from before it has no slot.
+  const abort = abortSlot ? slotKeeper(abortSlot, blockFromHtml) : null;
   // The block fields the reviewer changed since the page loaded or saved.
   const touched = new Set();
   let timer = null;
@@ -114,6 +121,7 @@ export function setupPassBlocks({ form }) {
     if (request !== latestRequest || !answer.ok) return;
     result.update(answer.data.result_html, touched);
     clock.update(answer.data.clock_html, touched);
+    abort?.update(answer.data.abort_html ?? null, touched);
     form.dispatchEvent(new CustomEvent("pass-blocks-changed", { detail: answer.data.preview }));
   }
 
