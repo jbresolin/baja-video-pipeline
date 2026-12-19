@@ -10,6 +10,7 @@ nothing else changed.
 from shared.models import (
     Framing,
     MusicChoice,
+    RenderAbort,
     RenderClock,
     RenderInputField,
     RenderInputs,
@@ -74,6 +75,10 @@ def changed_inputs(clip: RenderInputs, now: RenderInputs) -> list[RenderInputFie
     # The top speed under it (LIVESTACK-67); None on both sides = no speed pill.
     if not _same_speed(clip.pass_speed, now.pass_speed):
         changed.append(RenderInputField.SPEED)
+    # The abort text of a run not completed (LIVESTACK-91); None on both
+    # sides = a run like any other either way.
+    if not _same_abort(clip.pass_abort, now.pass_abort):
+        changed.append(RenderInputField.ABORT)
     changed.extend(_changed_general_inputs(clip, now))
     if not _same_music(clip, now):
         changed.append(RenderInputField.MUSIC)
@@ -124,6 +129,17 @@ def _changed_general_inputs(clip: RenderInputs, now: RenderInputs) -> list[Rende
     if bool(clip.no_lower_third) != bool(now.no_lower_third):
         changed.append(RenderInputField.NO_LOWER_THIRD)
     return changed
+
+
+def _same_abort(clip: RenderAbort | None, now: RenderAbort | None) -> bool:
+    """The same abort text from (nearly) the same moment, or none on both sides.
+
+    The text is compared exactly: "NÃO CONCLUIU" and "Não concluiu" are
+    drawn differently, since the text keeps its case (LIVESTACK-91).
+    """
+    if clip is None or now is None:
+        return clip is now
+    return clip.text == now.text and _same_cut(clip.mark_s, now.mark_s)
 
 
 def _same_result_start(clip: RenderInputs, now: RenderInputs) -> bool:

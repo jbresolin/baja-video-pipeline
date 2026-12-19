@@ -143,7 +143,7 @@
       "type": "box",
       "id": "clock",
       "place": {"anchor": "top-right", "to": "title-safe.top-right"},
-      "windows": [{"start": "marks.largada"}],
+      "windows": [{"start": "marks.largada", "end": {"at": ["marks.abort", "clip.end"]}}],
       "background": "token:panel-base",
       "radius": "token:clip-clock-radius",
       "height": "token:clip-clock-height",
@@ -270,6 +270,57 @@
               "gap_before": "token:thin-space"
             }
           ]
+        }
+      ]
+    },
+    {
+      "type": "box",
+      "id": "abort-in-clock-place",
+      "show": {"field": "abort.place", "equals": "clock"},
+      "place": {"anchor": "top-right", "to": "title-safe.top-right"},
+      "windows": [{"start": "marks.abort"}],
+      "background": "token:panel-base",
+      "radius": "token:clip-clock-radius",
+      "height": "token:clip-clock-height",
+      "padding": {"left": "token:clip-clock-padding", "right": "token:clip-clock-padding"},
+      "align": "center",
+      "font_size": "token:clip-clock-size",
+      "children": [
+        {
+          "type": "text",
+          "id": "abort-text-in-clock-place",
+          "font": "display",
+          "color": "token:text",
+          "letter_spacing": "token:tracking-row",
+          "case": "as-is",
+          "overflow": {"mode": "shrink"},
+          "runs": [{"text": {"bind": "abort.text"}}]
+        }
+      ]
+    },
+    {
+      "type": "box",
+      "id": "abort-in-result-place",
+      "show": {"field": "abort.place", "equals": "result_line"},
+      "place": {"anchor": "top-left", "to": "title-safe.bottom-left", "y": "token:row-gap"},
+      "windows": [{"start": "marks.abort"}],
+      "background": "token:panel-base",
+      "radius": "token:radius",
+      "height": "token:board-row-height",
+      "max_width": "token:lower-third-max-width",
+      "padding": {"left": "token:space-4", "right": "token:space-4"},
+      "align": "center",
+      "children": [
+        {
+          "type": "text",
+          "id": "abort-text-in-result-place",
+          "font": "display",
+          "font_size": "token:size-board",
+          "color": "token:text",
+          "letter_spacing": "token:tracking-row",
+          "case": "as-is",
+          "overflow": {"mode": "shrink"},
+          "runs": [{"text": {"bind": "abort.text"}}]
         }
       ]
     }

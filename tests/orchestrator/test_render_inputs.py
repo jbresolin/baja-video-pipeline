@@ -171,6 +171,8 @@ def test_the_workers_report_becomes_the_versions_inputs(harness, fleet):
         "pass_clock": None,
         # No speed under a clock either (LIVESTACK-67).
         "pass_speed": None,
+        # A run like any other, not abandoned (LIVESTACK-91): no abort text.
+        "pass_abort": None,
         # Nothing about general videos (LIVESTACK-74): this report, like a
         # 0.8.0 worker's, leaves them out, which means a car's clip.
         "general_video": None,

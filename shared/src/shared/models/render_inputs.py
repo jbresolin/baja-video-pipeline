@@ -38,6 +38,7 @@ from shared.models.common import (
     Sha256Hex,
 )
 from shared.models.enums import Framing, MusicChoice, NameStyle
+from shared.models.pass_abort import RenderAbort, ReportedAbort
 from shared.models.pass_clock import RenderClock, ReportedClock
 from shared.models.pass_speed import RenderSpeed, ReportedSpeed
 
@@ -95,6 +96,9 @@ class RenderInputField(StrEnum):
     # "Música" (LIVESTACK-87): kept, reduced or removed, or reduced by
     # another amount since the clip was made.
     MUSIC = "music"
+    # "Não concluiu" (LIVESTACK-91): the abort text added or gone, its mark
+    # moved, or the prova's text changed since the clip was made.
+    ABORT = "abort"
 
 
 class RenderInputs(ReadByClients):
@@ -155,6 +159,10 @@ class RenderInputs(ReadByClients):
     # None = no speed pill, which is also what inputs recorded before
     # LIVESTACK-67 mean.
     pass_speed: RenderSpeed | None = None
+    # The abort text of a run that was not completed (ProcessTask.pass_abort,
+    # LIVESTACK-91). None = none, which is also what inputs recorded before
+    # LIVESTACK-91 mean.
+    pass_abort: RenderAbort | None = None
     # A general video (LIVESTACK-74, "Vídeo geral"): no car or passagem;
     # the title and second line drawn, or no lower third ("Sem tarja").
     # None for inputs recorded before LIVESTACK-74, which the comparison
@@ -236,6 +244,9 @@ class RenderInputsReport(ReceivedByServer):
     # The speed as drawn (ProcessTask.pass_speed; LIVESTACK-67). Left out by
     # workers before 0.8.0, which never get a task carrying one.
     pass_speed: ReportedSpeed | None = None
+    # The abort text as drawn (ProcessTask.pass_abort; LIVESTACK-91). Left out
+    # by older workers, which never get a task carrying one.
+    pass_abort: ReportedAbort | None = None
     # A general video as drawn (ProcessTask.general_*; LIVESTACK-74). Left
     # out by workers before 0.9.0, which never get a general video.
     general_video: bool | None = None

@@ -4760,6 +4760,13 @@ paths:
                 $ref: '#/components/schemas/HTTPValidationError'
 components:
   schemas:
+    AbortPlace:
+      type: string
+      enum:
+      - clock
+      - result_line
+      title: AbortPlace
+      description: Where the abort text goes in the clip.
     AdminArea:
       type: string
       enum:
@@ -7048,6 +7055,16 @@ components:
             minimum: 0.0
           - type: 'null'
           title: Result Mark S
+        run_aborted:
+          type: boolean
+          title: Run Aborted
+          default: false
+        abort_mark_s:
+          anyOf:
+          - type: number
+            minimum: 0.0
+          - type: 'null'
+          title: Abort Mark S
         general_video:
           type: boolean
           title: General Video
@@ -7117,6 +7134,10 @@ components:
         pass_speed:
           anyOf:
           - $ref: '#/components/schemas/PassSpeed'
+          - type: 'null'
+        pass_abort:
+          anyOf:
+          - $ref: '#/components/schemas/PassAbort'
           - type: 'null'
         failure:
           anyOf:
@@ -8013,6 +8034,43 @@ components:
 
 
         Received by the orchestrator: unknown fields are refused.'
+    PassAbort:
+      properties:
+        configured:
+          type: boolean
+          title: Configured
+          default: false
+        aborted:
+          type: boolean
+          title: Aborted
+          default: false
+        abort_mark_s:
+          anyOf:
+          - type: number
+            minimum: 0.0
+          - type: 'null'
+          title: Abort Mark S
+        text:
+          anyOf:
+          - type: string
+            maxLength: 60
+            minLength: 1
+          - type: 'null'
+          title: Text
+        place:
+          anyOf:
+          - $ref: '#/components/schemas/AbortPlace'
+          - type: 'null'
+        render:
+          anyOf:
+          - $ref: '#/components/schemas/RenderAbort'
+          - type: 'null'
+      type: object
+      title: PassAbort
+      description: 'Job.pass_abort: the job page''s "Não concluiu" block.
+
+
+        Read by clients: unknown fields are ignored.'
     PassClock:
       properties:
         configured:
@@ -8065,6 +8123,10 @@ components:
           anyOf:
           - $ref: '#/components/schemas/PassResultFetch'
           - type: 'null'
+        run_aborted:
+          type: boolean
+          title: Run Aborted
+          default: false
         render:
           anyOf:
           - $ref: '#/components/schemas/RenderClock'
@@ -8084,6 +8146,10 @@ components:
         pass_speed:
           anyOf:
           - $ref: '#/components/schemas/PassSpeed'
+          - type: 'null'
+        pass_abort:
+          anyOf:
+          - $ref: '#/components/schemas/PassAbort'
           - type: 'null'
       type: object
       required:
@@ -8154,6 +8220,10 @@ components:
             minimum: 0.0
           - type: 'null'
           title: Result Start S
+        run_aborted:
+          type: boolean
+          title: Run Aborted
+          default: false
       type: object
       title: PassResult
       description: 'The official result of a job''s passagem, as it would be burned in now.
@@ -8844,6 +8914,10 @@ components:
           anyOf:
           - $ref: '#/components/schemas/RenderSpeed'
           - type: 'null'
+        pass_abort:
+          anyOf:
+          - $ref: '#/components/schemas/RenderAbort'
+          - type: 'null'
         required_render_features:
           items:
             type: string
@@ -8976,6 +9050,30 @@ components:
       - queued
       title: RegenerateProxyResponse
       description: 'Read by clients: unknown fields are ignored.'
+    RenderAbort:
+      properties:
+        mark_s:
+          type: number
+          minimum: 0.0
+          title: Mark S
+        text:
+          type: string
+          maxLength: 60
+          minLength: 1
+          title: Text
+      type: object
+      required:
+      - mark_s
+      - text
+      title: RenderAbort
+      description: 'The abort text a render draws (ProcessTask.pass_abort, RenderInputs.pass_abort).
+
+
+        Where it goes is not sent: in the clock''s place when the task also
+
+        carries a clock (which then stops at the mark), else in the result
+
+        line''s place. Read by clients: unknown fields are ignored.'
     RenderClock:
       properties:
         largada_s:
@@ -9031,6 +9129,7 @@ components:
       - general_second_line
       - no_lower_third
       - music
+      - abort
       title: RenderInputField
       description: One input that changes a clip's picture, as listed in a comparison.
     RenderInputs:
@@ -9156,6 +9255,10 @@ components:
         pass_speed:
           anyOf:
           - $ref: '#/components/schemas/RenderSpeed'
+          - type: 'null'
+        pass_abort:
+          anyOf:
+          - $ref: '#/components/schemas/RenderAbort'
           - type: 'null'
         general_video:
           anyOf:
@@ -9306,6 +9409,10 @@ components:
           anyOf:
           - $ref: '#/components/schemas/ReportedSpeed'
           - type: 'null'
+        pass_abort:
+          anyOf:
+          - $ref: '#/components/schemas/ReportedAbort'
+          - type: 'null'
         general_video:
           anyOf:
           - type: boolean
@@ -9390,6 +9497,27 @@ components:
       - prova_ids
       title: ReorderProvasRequest
       description: 'Received by the orchestrator: unknown fields are refused.'
+    ReportedAbort:
+      properties:
+        mark_s:
+          type: number
+          minimum: 0.0
+          title: Mark S
+        text:
+          type: string
+          maxLength: 60
+          minLength: 1
+          title: Text
+      additionalProperties: false
+      type: object
+      required:
+      - mark_s
+      - text
+      title: ReportedAbort
+      description: 'The abort text as a worker drew it, in RenderInputsReport.pass_abort.
+
+
+        Received by the orchestrator: unknown fields are refused.'
     ReportedClock:
       properties:
         largada_s:
@@ -9778,6 +9906,22 @@ components:
           - type: boolean
           - type: 'null'
           title: Clear Result Mark
+        run_aborted:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Run Aborted
+        abort_mark_s:
+          anyOf:
+          - type: number
+            minimum: 0.0
+          - type: 'null'
+          title: Abort Mark S
+        clear_abort_mark:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Clear Abort Mark
         wait_for_result:
           anyOf:
           - type: boolean

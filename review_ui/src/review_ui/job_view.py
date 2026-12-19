@@ -89,6 +89,11 @@ NO_HOLDER_CAN_RENDER_RESULT_FROM_TIME_REASON = (
     "waiting for a holder of the raw that can draw the result from a moment of the clip"
     " (a worker updated to 0.10.0 or later)"
 )
+# The same, when the job is a run that was not completed (LIVESTACK-91).
+NO_HOLDER_CAN_RENDER_ABORTED_RUN_REASON = (
+    "waiting for a holder of the raw that can draw the text of a run that was not completed"
+    " (a worker updated to 0.14.0 or later)"
+)
 # The job's render waits for the official result (orchestrator
 # domain/result_hold.py, LIVESTACK-62); the status strip's banner says until when.
 WAITING_FOR_OFFICIAL_RESULT_REASON = (
@@ -137,6 +142,8 @@ def describe_waiting_reason(reason: str) -> WaitingReason:
         return WaitingReason(text("waiting.no_holder_can_render_general_video"), None)
     if reason == NO_HOLDER_CAN_RENDER_RESULT_FROM_TIME_REASON:
         return WaitingReason(text("waiting.no_holder_can_render_result_from_time"), None)
+    if reason == NO_HOLDER_CAN_RENDER_ABORTED_RUN_REASON:
+        return WaitingReason(text("waiting.no_holder_can_render_aborted_run"), None)
     if reason == NO_HOLDER_HAS_MUSIC_PACK_REASON:
         return WaitingReason(text("waiting.no_holder_has_music_pack"), None)
     if reason == WAITING_FOR_OFFICIAL_RESULT_REASON:

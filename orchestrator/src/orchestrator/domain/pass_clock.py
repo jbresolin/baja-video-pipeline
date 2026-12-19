@@ -13,6 +13,12 @@ through here, so they see the same clock.
 The official time is the run's raw time, never the corrected one (that
 is what the clock column names); it is rounded down to the clock's
 decimals once, here, into whole clock units (shared.pass_clock).
+
+A run that was not completed (LIVESTACK-91, "Não concluiu") has no
+official time: its clock stops at the reviewer's abort mark instead
+(shared.pass_clock.count_at_mark), where the abort text takes its place
+in the clip (domain/pass_abort.py). The official time, if the table has
+one, is still shown on the job page for reference.
 """
 
 import sqlite3
@@ -32,7 +38,7 @@ from orchestrator.domain.pass_text import run_value
 from orchestrator.domain.results_table import ResultsTable
 from orchestrator.repositories import pass_results as pass_results_repo
 from shared.models import PassClock, PassResultProblem, RenderClock
-from shared.pass_clock import clock_text, official_units
+from shared.pass_clock import clock_text, count_at_mark, official_units
 
 
 @dataclass(frozen=True)
@@ -70,8 +76,35 @@ def pass_clock_for_job(connection: sqlite3.Connection, job_row: Any) -> PassCloc
 
     `job_row` is a jobs row, or a dict of its columns (a reprocess checks
     the fields it is about to save before they are stored). A general
-    video (LIVESTACK-74) never has a clock: "not configured" for it.
+    video (LIVESTACK-74) never has a clock: "not configured" for it. An
+    abandoned run (LIVESTACK-91) stops at its abort mark, not at an
+    official time.
     """
+    clock = _clock_up_to_the_official_time(connection, job_row)
+    if not clock.configured or not job_row["run_aborted"]:
+        return clock
+    return clock_stopped_at_the_abort_mark(clock, job_row["abort_mark_s"])
+
+
+def clock_stopped_at_the_abort_mark(clock: PassClock, abort_mark_s: float | None) -> PassClock:
+    """The clock of an abandoned run: drawn up to the abort mark, whatever the results say.
+
+    Without a mark there is nowhere to stop, so no clock is drawn (and
+    "Pronto" asks for the mark, domain/review.py).
+    """
+    render = None
+    if clock.show and clock.largada_s is not None and abort_mark_s is not None:
+        render = RenderClock(
+            largada_s=clock.largada_s,
+            official_units=count_at_mark(abort_mark_s, clock.largada_s, clock.decimals),
+            decimals=clock.decimals,
+            unit=clock.unit,
+        )
+    return clock.model_copy(update={"run_aborted": True, "render": render})
+
+
+def _clock_up_to_the_official_time(connection: sqlite3.Connection, job_row: Any) -> PassClock:
+    """The clock of a run like any other: from the largada to the official time."""
     if job_row["general_video"]:
         return PassClock(problem=PassResultProblem.NOT_CONFIGURED)
     config = current_config(connection)

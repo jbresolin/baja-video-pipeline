@@ -29,6 +29,7 @@ from orchestrator.domain.fleet_snapshot import (
 from orchestrator.domain.general_video import is_general_video
 from orchestrator.domain.music_removal import music_for_render, music_reduce_db
 from orchestrator.domain.originals import evaluate_upload_original
+from orchestrator.domain.pass_abort import abort_for_render
 from orchestrator.domain.pass_clock import clock_for_render
 from orchestrator.domain.pass_results import pass_result_for_job, render_start, render_text
 from orchestrator.domain.pass_speed import speed_for_render
@@ -192,11 +193,14 @@ def _evaluate_process(
     # The top speed under that clock (LIVESTACK-67); None without a speed
     # mark, an official speed, or a clock.
     pass_speed = speed_for_render(connection, job_row)
+    # "Não concluiu" (LIVESTACK-91): the abort text from the abort mark on;
+    # None for a run like any other.
+    pass_abort = abort_for_render(connection, job_row)
     # Render features (LIVESTACK-50): a worker version that cannot render
     # the job's options (or draw the result pill, the clock or the speed)
     # would ignore them and make the old clip.
     required = required_render_features(
-        job_row, pass_result_text, pass_clock, pass_speed, pass_result_start_s
+        job_row, pass_result_text, pass_clock, pass_speed, pass_result_start_s, pass_abort
     )
     if not can_render(worker_row, required):
         return refuse(
@@ -238,6 +242,7 @@ def _evaluate_process(
             pass_result_start_s=pass_result_start_s,
             pass_clock=pass_clock,
             pass_speed=pass_speed,
+            pass_abort=pass_abort,
             required_render_features=required,
             # "Vídeo geral" (LIVESTACK-74): the title instead of car and team.
             general_video=general,

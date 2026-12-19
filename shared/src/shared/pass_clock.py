@@ -47,6 +47,10 @@ seconds of the clip, instead of on the whole clip. Both use the speed's
 two rules unchanged: the start is the mark or start_before_clip_end, and
 the pill is on from shown_from_mark_at. They were named for the speed
 (speed_shown_at, speed_start_before_end) until the result shared them.
+
+An abandoned run (LIVESTACK-91) has no official time. Its clock stops at
+the reviewer's abort mark (count_at_mark), and from that very moment the
+abort text takes the clock's place (shown_from_mark_at, the same rule).
 """
 
 import math
@@ -91,6 +95,19 @@ def clock_units(elapsed_us: int, official: int, decimals: int) -> int | None:
     if elapsed_us < 0:
         return None
     return min(elapsed_us * units_per_second(decimals) // MICROSECONDS_PER_SECOND, official)
+
+
+def count_at_mark(mark_s: float, largada_s: float, decimals: int) -> int:
+    """What a clock that never stops shows at `mark_s`, in units; 0 for a mark before the largada.
+
+    An abandoned run (LIVESTACK-91) has no official time: its clock stops
+    where the reviewer marked the abandonment, so this count is what it
+    stops on. Rounded down like the running count, so the clock frozen
+    from here shows exactly what it would have shown running, frame for
+    frame, until the abort text takes its place at the mark.
+    """
+    elapsed_us = max(0, elapsed_microseconds(mark_s, largada_s))
+    return elapsed_us * units_per_second(decimals) // MICROSECONDS_PER_SECOND
 
 
 def clock_text(units: int, decimals: int) -> str:

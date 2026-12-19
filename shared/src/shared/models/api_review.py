@@ -154,6 +154,13 @@ class ReviewUpdate(ReceivedByServer):
     # keep; `clear_result_mark: true` removes it (the result on the whole clip).
     result_mark_s: Seconds | None = None
     clear_result_mark: bool | None = None
+    # "Não concluiu" (LIVESTACK-91): the run was abandoned. Left out = keep.
+    # With it, "Pronto" and "Salvar e reprocessar" need `abort_mark_s` (the
+    # moment of the abandonment, raw-video seconds) for a prova that offers
+    # it (Job.pass_abort.configured); `clear_abort_mark: true` removes it.
+    run_aborted: bool | None = None
+    abort_mark_s: Seconds | None = None
+    clear_abort_mark: bool | None = None
     # "Esperar o resultado oficial (até N min)" next to "Pronto" (LIVESTACK-62).
     # Read with `ready` and `reprocess` only. True: the job becomes ready as
     # usual but its render waits for the passagem's official result (and

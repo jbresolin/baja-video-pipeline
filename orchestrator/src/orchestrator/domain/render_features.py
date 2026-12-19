@@ -11,7 +11,8 @@ the old narrow clip with its sound, ignoring task fields it does not know.
 To add a feature (LIVESTACK-47 did, for pass results in the overlay,
 LIVESTACK-48 for the running clock, LIVESTACK-53 for its new look,
 LIVESTACK-67 for the top speed under the clock, LIVESTACK-74 for general
-videos, LIVESTACK-75 for the result line from a moment of the clip):
+videos, LIVESTACK-75 for the result line from a moment of the clip,
+LIVESTACK-91 for the abort text of a run that was not completed):
 
 1. add it to RenderFeature and to the list the worker declares
    (worker/render_features.py);
@@ -28,13 +29,14 @@ from datetime import datetime
 
 from orchestrator.domain.fleet_snapshot import FleetSnapshot
 from orchestrator.domain.music_removal import NO_HOLDER_HAS_MUSIC_PACK, needs_music_pack
+from orchestrator.domain.pass_abort import abort_for_render
 from orchestrator.domain.pass_clock import clock_for_render
 from orchestrator.domain.pass_results import pass_result_for_job, render_start, render_text
 from orchestrator.domain.pass_speed import speed_for_render
 from orchestrator.domain.review_queue import NO_HOLDER_ONLINE
 from orchestrator.repositories import leases as leases_repo
 from shared.framing import needs_framing
-from shared.models import HolderStatus, RenderClock, RenderFeature, RenderSpeed
+from shared.models import HolderStatus, RenderAbort, RenderClock, RenderFeature, RenderSpeed
 
 # Job.waiting_reason when holders are online but none runs a version that
 # can render the job's options. The review UI shows it in pt-BR.
@@ -76,12 +78,20 @@ NO_HOLDER_CAN_RENDER_RESULT_FROM_TIME = (
     "waiting for a holder of the raw that can draw the result from a moment of the clip"
     " (a worker updated to 0.10.0 or later)"
 )
+# The same when the job is an abandoned run (LIVESTACK-91): 0.14.0 draws
+# its abort text (the installer number is set when the release is tagged;
+# keep this sentence and the review UI's copy in step with it).
+NO_HOLDER_CAN_RENDER_ABORTED_RUN = (
+    "waiting for a holder of the raw that can draw the text of a run that was not completed"
+    " (a worker updated to 0.14.0 or later)"
+)
 # The features newer than LIVESTACK-50's, newest first, with the sentence
 # that says a worker is missing exactly that one (process_waiting_reason).
 NEWER_FEATURE_REASONS = [
     # Not a version but an optional pack (LIVESTACK-87): first in the list,
     # so a job whose only obstacle is the missing pack says exactly that.
     (RenderFeature.MUSIC_REMOVAL, NO_HOLDER_HAS_MUSIC_PACK),
+    (RenderFeature.ABORTED_RUN, NO_HOLDER_CAN_RENDER_ABORTED_RUN),
     (RenderFeature.RESULT_FROM_TIME, NO_HOLDER_CAN_RENDER_RESULT_FROM_TIME),
     (RenderFeature.GENERAL_VIDEO, NO_HOLDER_CAN_RENDER_GENERAL_VIDEO),
     (RenderFeature.SPEED, NO_HOLDER_CAN_RENDER_SPEED),
@@ -97,6 +107,7 @@ def required_render_features(
     pass_clock: RenderClock | None = None,
     pass_speed: RenderSpeed | None = None,
     pass_result_start_s: float | None = None,
+    pass_abort: RenderAbort | None = None,
 ) -> list[str]:
     """The features a render of this job needs now, in a fixed order.
 
@@ -128,6 +139,10 @@ def required_render_features(
     music_removal: "Música" is "reduzir" or "remover" on a clip that has
                  sound (LIVESTACK-87, domain/music_removal.py). Only a
                  worker with the optional music pack declares it.
+    aborted_run: the render carries the abort text of a run that was not
+                 completed (ProcessTask.pass_abort, LIVESTACK-91; pass it
+                 here). An older worker would draw the clock frozen at the
+                 abort mark, as if it were the official time, and no text.
     """
     needed = []
     if needs_framing(job_row["display_width"], job_row["display_height"], job_row["rotation"]):
@@ -148,6 +163,8 @@ def required_render_features(
         needed.append(RenderFeature.RESULT_FROM_TIME.value)
     if needs_music_pack(job_row):
         needed.append(RenderFeature.MUSIC_REMOVAL.value)
+    if pass_abort is not None:
+        needed.append(RenderFeature.ABORTED_RUN.value)
     return needed
 
 
@@ -211,6 +228,7 @@ def process_waiting_reason(connection: sqlite3.Connection, job_row, now: datetim
         clock_for_render(connection, job_row),
         speed_for_render(connection, job_row),
         render_start(pass_result),
+        abort_for_render(connection, job_row),
     )
     if any(can_render(worker_row, required) for worker_row in available):
         return None

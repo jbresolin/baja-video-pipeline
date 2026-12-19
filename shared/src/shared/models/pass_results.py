@@ -93,6 +93,10 @@ class PassResult(ReadByClients):
     # down to the millisecond, never before the cut-in. None = the whole
     # clip (neither mode, the mark mode without a mark, or no end known).
     result_start_s: Seconds | None = None
+    # "Não concluiu" (LIVESTACK-91): the job is marked as an abandoned run, so
+    # no result line is drawn whatever the toggle says (the text above is
+    # kept for reference) and none is waited for.
+    run_aborted: bool = False
 
 
 class PassResultsProvaStatus(ReadByClients):

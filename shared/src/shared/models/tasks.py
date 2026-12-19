@@ -28,6 +28,7 @@ from shared.models.common import (
 )
 from shared.models.enums import DeliveryRoute, Framing, MusicChoice, TaskKind
 from shared.models.job import Lease
+from shared.models.pass_abort import RenderAbort
 from shared.models.pass_clock import RenderClock
 from shared.models.pass_speed import RenderSpeed
 
@@ -165,6 +166,13 @@ class ProcessTask(ReadByClients):
     # clip. Only with a clock (pass_clock is then set too). None = no speed
     # pill. Only sent to workers that declared RenderFeature.SPEED.
     pass_speed: RenderSpeed | None = None
+    # A run that was not completed (LIVESTACK-91): from `mark_s` on, the
+    # abort text ("NÃO CONCLUIU") in the clock's place when `pass_clock` is
+    # set (the clock then stops at the mark: its official_units is the
+    # count there), else in the result line's place. Never with a result
+    # line. None = a run like any other. Only sent to workers that declared
+    # RenderFeature.ABORTED_RUN.
+    pass_abort: RenderAbort | None = None
     # The render features (RenderFeature) this task needs. The orchestrator
     # offers it only to a worker that declared every one of them; empty =
     # any worker. For the record: a worker does not need to check it.

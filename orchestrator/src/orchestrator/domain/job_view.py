@@ -10,6 +10,7 @@ from orchestrator.domain.clip_names import clip_names_for_job, name_styles
 from orchestrator.domain.clip_preview_status import preview_status
 from orchestrator.domain.clip_withdrawal import studio_withdrawal_of
 from orchestrator.domain.duplicates import duplicates_of
+from orchestrator.domain.pass_abort import pass_abort_for_job
 from orchestrator.domain.pass_clock import pass_clock_for_job
 from orchestrator.domain.pass_results import pass_result_for_job
 from orchestrator.domain.pass_speed import pass_speed_for_job
@@ -207,6 +208,9 @@ def job_from_row(
         show_clock=_optional_bool(row["show_clock"]),
         speed_mark_s=row["speed_mark_s"],
         result_mark_s=row["result_mark_s"],
+        # "Não concluiu" (LIVESTACK-91).
+        run_aborted=bool(row["run_aborted"]),
+        abort_mark_s=row["abort_mark_s"],
         # "Vídeo geral" (LIVESTACK-74).
         general_video=bool(row["general_video"]),
         general_title=row["general_title"],
@@ -228,6 +232,8 @@ def job_from_row(
         pass_clock=clock,
         # The top speed under that clock (LIVESTACK-67).
         pass_speed=pass_speed_for_job(connection, row, clock),
+        # "Não concluiu": the abort text and where it goes (LIVESTACK-91).
+        pass_abort=pass_abort_for_job(connection, row, clock),
         failure=failure,
         failed_from=JobState(row["failed_from"]) if row["failed_from"] else None,
         discarded_from=JobState(row["discarded_from"]) if row["discarded_from"] else None,

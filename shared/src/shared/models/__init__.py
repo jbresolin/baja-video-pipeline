@@ -9,6 +9,7 @@ The models are split over several files only to keep each file short:
     pass_results_configurator.py  the Settings form for that configuration
     pass_clock.py       the running clock in the overlay
     pass_speed.py       the top speed under the clock (Aceleração e Velocidade)
+    pass_abort.py       a run that was not completed: the abort text
     worker.py           Worker, WorkerCapabilities, EnrollmentToken
     tasks.py            the four task kinds handed out by /next
     api_worker_loop.py  heartbeat, holder-confirm, uploads, ACKs, peers
@@ -173,6 +174,14 @@ from shared.models.music_pack import (
     MusicPackCommand,
     MusicPackReport,
     MusicPackStatus,
+)
+from shared.models.pass_abort import (
+    ABORT_TEXT_MAX_LENGTH,
+    DEFAULT_ABORT_TEXT,
+    AbortPlace,
+    PassAbort,
+    RenderAbort,
+    ReportedAbort,
 )
 from shared.models.pass_clock import PassClock, PassPreview, RenderClock, ReportedClock
 from shared.models.pass_results import (
@@ -339,6 +348,12 @@ __all__ = [
     "PassSpeed",
     "RenderSpeed",
     "ReportedSpeed",
+    "ABORT_TEXT_MAX_LENGTH",
+    "DEFAULT_ABORT_TEXT",
+    "AbortPlace",
+    "PassAbort",
+    "RenderAbort",
+    "ReportedAbort",
     "PassResult",
     "PassResultCell",
     "PassResultFetch",

@@ -16,8 +16,10 @@ of these:
                         arrives later;
     "Renderizar agora"  a reviewer does not want to wait (render_now);
     nothing to wait for the review changed (result toggle and clock off,
-                        no largada) or the prova lost its configuration:
-                        the hold is dropped.
+                        no largada; or "Não concluiu" ticked, LIVESTACK-91:
+                        an abandoned run has no official result to wait
+                        for) or the prova lost its configuration: the hold
+                        is dropped.
 
 release_held_jobs() runs right after each successful results fetch
 (pass_results_fetch.fetch_table), so a result releases its job within one
@@ -98,9 +100,13 @@ def wait_status(connection: sqlite3.Connection, job_row) -> WaitStatus:
     result = pass_result_for_job(connection, job_row)
     clock = pass_clock_for_job(connection, job_row)
     speed = pass_speed_for_job(connection, job_row, clock)
-    waits_for_clock = clock.configured and clock.show and clock.largada_s is not None
+    # An abandoned run (LIVESTACK-91) draws neither the result line nor a
+    # clock stopped on an official time, so it waits for neither.
+    waits_for_clock = (
+        clock.configured and clock.show and clock.largada_s is not None and not clock.run_aborted
+    )
     return WaitStatus(
-        waits_for_result=result.configured and result.show,
+        waits_for_result=result.configured and result.show and not result.run_aborted,
         waits_for_clock=waits_for_clock,
         result_is_in=result.text is not None,
         clock_is_in=clock.official_units is not None,

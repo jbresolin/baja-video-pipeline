@@ -16,6 +16,7 @@ from orchestrator.domain.general_video import (
     tidy_general_fields,
 )
 from orchestrator.domain.job_view import load_job, require_job_row
+from orchestrator.domain.pass_abort import needs_abort_mark
 from orchestrator.domain.render_features import process_waiting_reason
 from orchestrator.domain.result_hold import (
     apply_result_wait_choice,
@@ -59,6 +60,8 @@ EDITABLE_FIELDS = (
     "speed_mark_s",
     # The result line from a moment (LIVESTACK-75): the "Resultado" mark.
     "result_mark_s",
+    # "Não concluiu" (LIVESTACK-91): the run was abandoned, and where.
+    "run_aborted", "abort_mark_s",
     # "Vídeo geral", its title and second line, "Sem tarja" (LIVESTACK-74).
     *GENERAL_REVIEW_FIELDS,
 )  # fmt: skip
@@ -119,6 +122,7 @@ def _merged_fields(job_row: sqlite3.Row, update: ReviewUpdate) -> dict[str, Any]
     merged["no_audio"] = int(bool(merged["no_audio"]))
     merged["framing"] = str(merged["framing"])
     merged["music"] = str(merged["music"])
+    merged["run_aborted"] = int(bool(merged["run_aborted"]))
     if merged["show_pass_result"] is not None:
         merged["show_pass_result"] = int(bool(merged["show_pass_result"]))
     if merged["show_clock"] is not None:
@@ -130,6 +134,8 @@ def _merged_fields(job_row: sqlite3.Row, update: ReviewUpdate) -> dict[str, Any]
         merged["speed_mark_s"] = None
     if update.clear_result_mark:
         merged["result_mark_s"] = None
+    if update.clear_abort_mark:
+        merged["abort_mark_s"] = None
     # A general video (LIVESTACK-74): blank texts stored as NULL, and no car
     # or passagem, even ones typed before the box was ticked.
     tidy_general_fields(merged)
@@ -147,7 +153,7 @@ def _merged_fields(job_row: sqlite3.Row, update: ReviewUpdate) -> dict[str, Any]
 END_OF_VIDEO_TOLERANCE_S = 0.1
 
 # The fields that are a time in the video and must not be past its end.
-TIMES_IN_THE_VIDEO = ("cut_out_s", "largada_s", "speed_mark_s", "result_mark_s")
+TIMES_IN_THE_VIDEO = ("cut_out_s", "largada_s", "speed_mark_s", "result_mark_s", "abort_mark_s")
 
 
 def _snap_times_just_past_the_end(job_row: sqlite3.Row, merged: dict[str, Any]) -> None:
@@ -180,10 +186,11 @@ def _check_cuts(job_row: sqlite3.Row, merged: dict[str, Any]) -> None:
             f"cut_out_s is past the end of the video ({duration} s)",
             {"duration_s": duration},
         )
-    # The marks of the clock, of the speed and of the result (LIVESTACK-48,
-    # -67, -75). A speed mark before the largada is allowed: the job page
-    # warns, never blocks.
-    for mark in ("largada_s", "speed_mark_s", "result_mark_s"):
+    # The marks of the clock, of the speed, of the result and of an
+    # abandoned run (LIVESTACK-48, -67, -75, -91). A speed mark before the
+    # largada, or a mark outside the cut, is allowed: the job page warns,
+    # never blocks.
+    for mark in ("largada_s", "speed_mark_s", "result_mark_s", "abort_mark_s"):
         value = merged[mark]
         if duration is not None and value is not None and value > duration:
             raise ApiError(
@@ -216,6 +223,9 @@ def _check_ready_to_render(connection: sqlite3.Connection, merged: dict[str, Any
     and the cuts; its prova is optional, but one that is set must be known.
     """
     missing = missing_fields_to_render(merged, REQUIRED_REVIEW_FIELDS)
+    # "Não concluiu" (LIVESTACK-91) needs the moment of the abandonment.
+    if not merged["general_video"] and needs_abort_mark(connection, merged):
+        missing.append("abort_mark_s")
     if missing:
         raise ApiError(
             422,

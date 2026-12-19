@@ -443,6 +443,13 @@ class RenderFeature(StrEnum):
     # the others it is not tied to a worker version alone. A render whose
     # "Música" is "reduzir" or "remover" needs it. Installer 0.13.0.
     MUSIC_REMOVAL = "music_removal"
+    # A run that was not completed (LIVESTACK-91): the clock stops at the
+    # reviewer's abort mark and the prova's abort text ("NÃO CONCLUIU") takes
+    # its place, or, without a clock, the text in the result line's place
+    # (ProcessTask.pass_abort). Drawn by the layout engine from the vendored
+    # layout, which only workers from this version carry: an older one would
+    # draw the clock frozen at the mark, as if it were an official time.
+    ABORTED_RUN = "aborted_run"
 
 
 class PassResultProblem(StrEnum):

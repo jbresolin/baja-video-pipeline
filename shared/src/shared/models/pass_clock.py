@@ -13,6 +13,7 @@ from pydantic import Field
 
 from shared.models.common import ReadByClients, ReceivedByServer, Seconds
 from shared.models.enums import PassResultProblem
+from shared.models.pass_abort import PassAbort
 from shared.models.pass_results import PassResult, PassResultFetch
 from shared.models.pass_speed import PassSpeed
 
@@ -83,8 +84,15 @@ class PassClock(ReadByClients):
     # The fetch status of the table the official time comes from (the same
     # table as Job.pass_result's); None before the table could be named.
     fetch: PassResultFetch | None = None
+    # "Não concluiu" (LIVESTACK-91): the job is marked as an abandoned run.
+    # The clock then needs no official time: it stops at the abort mark,
+    # where the abort text takes its place (`render.official_units` is the
+    # count at the mark), and the official time above is only shown for
+    # reference.
+    run_aborted: bool = False
     # What a render would draw now: set when configured, shown, the largada
-    # is marked and the official time is known; None = no clock in the clip.
+    # is marked and the official time is known (for an abandoned run: the
+    # abort mark instead); None = no clock in the clip.
     render: RenderClock | None = None
 
 
@@ -104,3 +112,6 @@ class PassPreview(ReadByClients):
     # The speed under the clock (LIVESTACK-67), so choosing "Aceleração e
     # Velocidade" shows its mark too. None from an orchestrator before 2.13.0.
     pass_speed: PassSpeed | None = None
+    # "Não concluiu" (LIVESTACK-91), so choosing a configured prova offers
+    # it at once. None from an orchestrator before 2.23.0.
+    pass_abort: PassAbort | None = None
