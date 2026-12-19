@@ -114,11 +114,14 @@ class System:
     # Another browser, signed in as the admin (the admin pages).
     admin_ui: httpx.Client | None = None
 
-    def start_worker(self, role: WorkerRole, host: str) -> Daemon:
+    def start_worker(
+        self, role: WorkerRole, host: str, media: FakeMediaTools | None = None
+    ) -> Daemon:
         """Enroll a worker of `role` through the real /enroll and start its daemon.
 
         `host` is its tailnet address on the fake network; its peer file
         server (or studio receiver) is mounted there at the contract port.
+        `media`: the stub ffmpeg, CopyingMediaTools unless a test needs another.
         """
         token = self.harness.client.post(
             "/admin/enrollment-tokens",
@@ -149,7 +152,7 @@ class System:
             config_path,
             StatusBoard(),
             threading.Event(),
-            media=CopyingMediaTools(),
+            media=media or CopyingMediaTools(),
             transport=self.network,
             start_servers=False,
             timings=FAST_TIMINGS,
