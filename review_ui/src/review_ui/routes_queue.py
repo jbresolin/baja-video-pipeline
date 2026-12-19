@@ -20,7 +20,7 @@ router = APIRouter()
 
 def _queue_context(request: Request, queue_filter: QueueFilter) -> dict:
     all_items = orchestrator_for(request).review_queue(
-        queue_filter.states, outdated=queue_filter.outdated_only
+        queue_filter.states, outdated=queue_filter.outdated_only, held=queue_filter.held_only
     )
     user = current_user(request)
     me = user.username if user else None
@@ -57,8 +57,9 @@ def queue_page(
     flagged: str | None = None,
     outdated: str | None = None,
     sender: str | None = None,
+    held: str | None = None,
 ) -> HTMLResponse:
-    queue_filter = parse_queue_filter(state, prova, flagged, outdated, sender)
+    queue_filter = parse_queue_filter(state, prova, flagged, outdated, sender, held)
     context = _queue_context(request, queue_filter)
     context.update(
         active_nav="queue",
@@ -76,7 +77,8 @@ def queue_rows_partial(
     flagged: str | None = None,
     outdated: str | None = None,
     sender: str | None = None,
+    held: str | None = None,
 ) -> HTMLResponse:
     """Only the rows, for the page's auto-refresh (same filters as the page)."""
-    queue_filter = parse_queue_filter(state, prova, flagged, outdated, sender)
+    queue_filter = parse_queue_filter(state, prova, flagged, outdated, sender, held)
     return render_page(request, "_queue_rows.html", _queue_context(request, queue_filter))

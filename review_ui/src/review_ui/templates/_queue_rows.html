@@ -36,6 +36,7 @@
         {% if item.vertical %}<span class="badge" title="{{ t('badge.vertical.title') }}">{{ t("badge.vertical") }}</span>{% endif %}
         {% if not item.proxy_available %}<span class="badge muted">{{ t("badge.no_proxy") }}</span>{% endif %}
         {% if item.duplicate_of %}<span class="badge muted" title="{{ t('badge.duplicate.title') }}">{{ t("badge.duplicate") }}</span>{% endif %}
+        {% if item.held_for_review %}<span class="badge flag" title="{{ t('badge.held.title') }}">{{ t("badge.held") }}</span>{% endif %}
         {% if item.clip_outdated %}<span class="badge flag" title="{{ t('badge.outdated.title') }}">{{ t("badge.outdated") }}</span>{% endif %}
       </span>
     </a>

@@ -38,10 +38,14 @@ from shared.models import (
     ReviewUpdate,
     SenderMessagesResponse,
     Team,
+    VersionActionRequest,
 )
 
 # The orchestrator's maximum for GET /review/queue?limit=…
 QUEUE_LIMIT = 500
+
+# The job page's version buttons (LIVESTACK-92), as the orchestrator's route names.
+VERSION_ACTIONS = ("publish-held-version", "drop-held-version", "roll-back-version")
 
 
 class OrchestratorError(Exception):
@@ -131,12 +135,17 @@ class OrchestratorClient:
         """Every prova in display order, inactive ones included (flagged)."""
         return self._parse(ProvasResponse, self._request("GET", "/provas")).provas
 
-    def review_queue(self, states: list[JobState], *, outdated: bool = False) -> list[JobSummary]:
-        """`outdated`: only jobs whose clip no longer matches the review (LIVESTACK-43)."""
+    def review_queue(
+        self, states: list[JobState], *, outdated: bool = False, held: bool = False
+    ) -> list[JobSummary]:
+        """`outdated`: only jobs whose clip no longer matches the review (LIVESTACK-43).
+        `held`: only jobs whose clip waits for "Publicar" (LIVESTACK-92)."""
         # A list of tuples repeats the parameter: ?state=a&state=b.
         params = [("state", state.value) for state in states] + [("limit", QUEUE_LIMIT)]
         if outdated:
             params.append(("outdated", "true"))
+        if held:
+            params.append(("held", "true"))
         response = self._request("GET", "/review/queue", params=params)
         return self._parse(ReviewQueueResponse, response).items
 
@@ -186,6 +195,15 @@ class OrchestratorClient:
     def regenerate_proxy(self, job_id: str) -> RegenerateProxyResponse:
         response = self._request("POST", f"/jobs/{_path_segment(job_id)}/regenerate-proxy")
         return self._parse(RegenerateProxyResponse, response)
+
+    def version_action(self, job_id: str, action: str, request: VersionActionRequest) -> Job:
+        """POST /jobs/{id}/<action>: "publish-held-version", "drop-held-version" or
+        "roll-back-version" (LIVESTACK-92)."""
+        if action not in VERSION_ACTIONS:
+            raise ValueError(f"unknown version action {action!r}")
+        path = f"/jobs/{_path_segment(job_id)}/{action}"
+        response = self._request("POST", path, json=request.model_dump(mode="json"))
+        return self._parse(Job, response)
 
     def render_now(self, job_id: str) -> Job:
         """ "Renderizar agora": end the wait for the official result (LIVESTACK-62)."""

@@ -132,6 +132,8 @@
     {# "Mensagens de <remetente>" (LIVESTACK-49): what the filmmaker wrote around this video. #}
     {% include "_sender_messages.html" %}
 
+    {% include "_held_version.html" %}
+
     <form id="review-form" class="review-form" autocomplete="off"{% if presence %} inert{% endif %}>
       <div class="cuts">
         <div class="cut" data-mark-box="in">
@@ -246,6 +248,13 @@
         {{ wait_box.label }}</label>
       {% endif %}
       </div>
+      {# "Marcar para revisão antes de publicar" (LIVESTACK-92): sent with "Pronto"
+         and "Salvar e reprocessar" only (js/review_form.js), and kept by later renders. #}
+      {% if hold_toggle_shown %}
+      <label class="check hold-for-review" id="hold-for-review" title="{{ t('versions.hold_toggle.title') }}">
+        <input type="checkbox" name="hold_for_review"{% if job.hold_for_review %} checked{% endif %}>
+        {{ t("versions.hold_toggle") }}</label>
+      {% endif %}
       <div class="actions">
         {# Primary first ("Salvar e reprocessar" once a clip exists, LIVESTACK-43). #}
         {% for button in actions %}
@@ -268,6 +277,8 @@
     </form>
 
     {% include "_clip_preview.html" %}
+
+    {% include "_version_history.html" %}
 
     {% include "_job_events.html" %}
   </section>

@@ -20,6 +20,7 @@ from pydantic import ValidationError
 from review_ui.catalog import text
 from review_ui.errors import UiRequestError
 from review_ui.job_view import describe_waiting_reason, discard_message, save_message
+from review_ui.orchestrator_client import VERSION_ACTIONS
 from review_ui.pass_clock_view import (
     overlay_preview_data,
     overlay_preview_pass_data,
@@ -30,7 +31,14 @@ from review_ui.presence_view import presence_sentence
 from review_ui.request_context import orchestrator_for, render_fragment
 from review_ui.routes_job import build_passagem_help
 from review_ui.templating import media_url
-from shared.models import Job, MusicChoice, ReviewAction, ReviewUpdate, utc_now
+from shared.models import (
+    Job,
+    MusicChoice,
+    ReviewAction,
+    ReviewUpdate,
+    VersionActionRequest,
+    utc_now,
+)
 
 router = APIRouter(prefix="/review/api")
 
@@ -79,6 +87,36 @@ async def update_review(request: Request, job_id: str) -> JSONResponse:
             # about the clip on air (LIVESTACK-43) appears at once.
             "refresh_page": update.action == ReviewAction.SAVE and job.clip_inputs is not None,
         }
+    )
+
+
+# What the page says after each version action (LIVESTACK-92).
+VERSION_ACTION_MESSAGES = {
+    "publish-held-version": "action_done.publish_held",
+    "drop-held-version": "action_done.drop_held",
+    "roll-back-version": "action_done.roll_back",
+}
+
+
+@router.post("/jobs/{job_id}/versions/{action}")
+async def version_action(request: Request, job_id: str, action: str) -> JSONResponse:
+    """ "Publicar", "Descartar esta versão", "Voltar para a versão anterior" (js/versions.js)."""
+    if action not in VERSION_ACTIONS:
+        raise UiRequestError(404, "not_found", text("error.not_found"))
+    body = await read_json_body(request)
+    try:
+        version_request = VersionActionRequest.model_validate(body)
+    except ValidationError as error:
+        messages = "; ".join(item["msg"] for item in error.errors())
+        people_text = f"{text('error.validation_error')} ({messages})"
+        raise UiRequestError(400, "validation_error", people_text) from error
+    orchestrator = orchestrator_for(request)
+    job = await run_in_threadpool(orchestrator.version_action, job_id, action, version_request)
+    message_key = VERSION_ACTION_MESSAGES[action]
+    # "Voltando para a versão {version}": the version that is current now.
+    version = job.clip.version if job.clip is not None else None
+    return JSONResponse(
+        {"job": job.model_dump(mode="json"), "message": text(message_key, version=version)}
     )
 
 

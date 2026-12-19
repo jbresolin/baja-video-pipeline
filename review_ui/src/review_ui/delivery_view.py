@@ -42,8 +42,11 @@ def delivery_notes(job: Job) -> list[DeliveryNote]:
     if clip is None:
         return []
     notes = []
+    # Held for review or coming back from the archive (LIVESTACK-92): the
+    # studio is not the one keeping it waiting; versions_view.py says why.
+    waits_for_the_studio = job.held_version is None and job.kept_copy_return is None
     if clip.delivered_at is None:
-        if clip.in_outbox:
+        if clip.in_outbox and waits_for_the_studio:
             notes.append(DeliveryNote("warning", IN_OUTBOX_STUDIO_OFFLINE))
     else:
         route = ROUTE_TEXT[clip.route]

@@ -1,0 +1,24 @@
+{% import "macros.html" as m with context %}
+{# "Versões do clipe" (LIVESTACK-92): every rendering, newest first, and
+   "Voltar para a versão anterior" under it. Closed by default; opening it is
+   the reviewer's own click. #}
+{% if versions %}
+<details class="version-history" id="version-history">
+  <summary>{{ t("versions.history.title", count=versions|length) }}</summary>
+  <ol class="version-list">
+    {% for row in versions %}
+    <li class="version-row{% if row.is_current %} current{% endif %}" data-version="{{ row.version }}">
+      <strong>{{ t("versions.history.number", version=row.version) }}</strong>
+      {% if row.is_current %}<span class="badge">{{ t("versions.history.current") }}</span>{% endif %}
+      <span class="version-status">{{ row.status }}</span>
+      <span class="hint">{{ t("versions.history.rendered_at") }} {{ m.time(row.rendered_at) }}, {{ row.who }}</span>
+      {% for note in row.notes %}<span class="hint version-note">{{ note }}</span>{% endfor %}
+    </li>
+    {% endfor %}
+  </ol>
+  {% if roll_back %}
+  <button type="button" class="action subtle" data-version-action="roll-back-version" title="{{ t('versions.roll_back.title', version=roll_back.version) }}">{{ t("versions.roll_back", version=roll_back.version) }}</button>
+  {% if roll_back.review_note %}<p class="hint">{{ roll_back.review_note }}</p>{% endif %}
+  {% endif %}
+</details>
+{% endif %}

@@ -25,6 +25,12 @@ function numberOrNull(raw, parse) {
 // tests can run it in Node on a stand-in form (test_pass_result_toggle_js.py).
 export function collectReviewBody(form, version, action) {
   const body = { expected_version: version, action };
+  // "Marcar para revisão antes de publicar" (LIVESTACK-92): read with "Pronto"
+  // and "Salvar e reprocessar" only; any other action leaves the saved choice.
+  const holdForReview = form.elements.hold_for_review;
+  if (RENDERING_ACTIONS.includes(action) && holdForReview) {
+    body.hold_for_review = holdForReview.checked;
+  }
   const prova = form.elements.prova.value.trim();
   if (prova) body.prova = prova;
   // "Vídeo geral" (LIVESTACK-74): the box and its fields, and none of the
