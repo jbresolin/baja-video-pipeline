@@ -17,7 +17,7 @@
    The whole block is [data-official-only]: hidden while "Não concluiu" is
    ticked (LIVESTACK-91), when no result line is drawn. #}
 {% import "macros.html" as m with context %}
-<div class="pass-result" id="pass-result" data-official-only{% if pass_box.has_text %} data-has-text{% endif %}
+<div class="pass-result" data-official-only id="pass-result"{% if pass_box.has_text %} data-has-text{% endif %}
      {%- if pass_box.before_end_line %} data-result-seconds-before-end="{{ pass_box.seconds_before_end }}"{% endif %}>
   <label class="check"><input type="checkbox" name="show_pass_result" {% if pass_box.show %}checked{% endif %}>
     {{ t("pass_result.show") }}</label>

@@ -92,6 +92,10 @@ def test_a_prova_with_a_clock_answers_both_blocks_and_the_preview_texts(ui, fake
         "clock": {"official_units": 660, "decimals": 1, "unit": "s"},
         # Manobrabilidade has no speed under its clock (LIVESTACK-67).
         "speed": None,
+        # "Não concluiu" (LIVESTACK-91): this stand-in answer is from before
+        # it, so no abort text; the clock's format comes with any clock.
+        "abort_text": None,
+        "clock_format": {"decimals": 1, "unit": "s"},
     }
 
 
@@ -101,7 +105,14 @@ def test_a_prova_without_a_clock_answers_no_blocks(ui):
 
     assert answer["result_html"] is None
     assert answer["clock_html"] is None
-    assert answer["preview"] == {"result_text": None, "clock": None, "speed": None}
+    assert answer["preview"] == {
+        "result_text": None,
+        "clock": None,
+        "speed": None,
+        # Nor "Não concluiu" (LIVESTACK-91).
+        "abort_text": None,
+        "clock_format": None,
+    }
 
 
 def test_a_clock_without_a_result_line_says_the_fetch_status_itself(ui, fake_orchestrator):

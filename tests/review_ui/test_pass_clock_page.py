@@ -120,6 +120,10 @@ def test_the_preview_data_is_what_a_render_gets():
         "clock": {"official_units": 660, "decimals": 1, "unit": "s"},
         # No speed under this clock (LIVESTACK-67: only AVF has one).
         "speed": None,
+        # "Não concluiu" (LIVESTACK-91): not offered on this sample job; the
+        # clock's format comes with any clock.
+        "abort_text": None,
+        "clock_format": {"decimals": 1, "unit": "s"},
     }
     # A job without a clock or a result: just the names.
     plain = overlay_preview_data(make_job())

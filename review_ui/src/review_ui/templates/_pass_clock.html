@@ -49,11 +49,11 @@
   {% endif %}
   <label class="check"><input type="checkbox" name="show_clock" {% if clock_box.show %}checked{% endif %}>
     {{ t("pass_clock.show") }}</label>
-  <p class="hint warning-text" id="pass-clock-late" data-official-only hidden>{{ t("pass_clock.ends_before_freeze") }}</p>
-  <p class="hint" id="pass-clock-status" data-official-only>{{ clock_box.status }}
+  <p class="hint warning-text" data-official-only id="pass-clock-late" hidden>{{ t("pass_clock.ends_before_freeze") }}</p>
+  <p class="hint" data-official-only id="pass-clock-status">{{ clock_box.status }}
     {%- if clock_box.detail %} {{ m.english(clock_box.detail) }}{% endif %}</p>
   {% if clock_box.fetch_warning %}
-  <p class="hint warning-text" id="pass-clock-fetch" data-official-only>{{ clock_box.fetch_warning }}
+  <p class="hint warning-text" data-official-only id="pass-clock-fetch">{{ clock_box.fetch_warning }}
     {%- if clock_box.fetch_error %} {{ m.english(clock_box.fetch_error, class="small") }}{% endif %}</p>
   {% endif %}
   {% if clock_box.speed %}
