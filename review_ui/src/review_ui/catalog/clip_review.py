@@ -14,8 +14,7 @@ TEXT = {
     # Why there is no preview (tests check every ClipPreviewState).
     "clip_preview.state.ready": "Prévia pronta.",
     "clip_preview.state.making": (
-        "A prévia está sendo feita pelo PC que renderizou o clipe. Recarregue a página "
-        "em instantes."
+        "A prévia está sendo feita pelo PC que renderizou o clipe; ela aparece aqui quando chegar."
     ),
     "clip_preview.state.switched_off": (
         "Este clipe não tem prévia: “Gerar prévia dos clipes” estava desligado nas "
@@ -67,6 +66,9 @@ TEXT = {
         "Preparando o clipe… um PC da equipe está enviando ao servidor."
     ),
     "script.clip_download.ready": "Clipe pronto:",
+    "script.clip_preview.arrived": "Chegou a prévia da versão {version}.",
+    "script.clip_preview.changed": "A prévia deste clipe mudou.",
+    "script.clip_preview.show": "Mostrar",
     "script.clip_download.no_source": (
         "Nenhum PC que tem este clipe está ligado agora. Tente de novo mais tarde."
     ),

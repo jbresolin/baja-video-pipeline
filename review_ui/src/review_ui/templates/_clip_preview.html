@@ -1,14 +1,17 @@
 {# "Ver clipe" (LIVESTACK-52): the newest clip's 480p preview, or why there is none.
-   Closed by default; the video loads only when played (preload="none"). #}
+   Closed by default; the video loads only when played (preload="none").
+   The job page polls this box too (_job_panel.html): data-preview-key tells
+   js/clip_preview_refresh.js when it changed, and data-preview-note marks the
+   one line that may say so while the box is open. #}
 {% if job.clip_preview %}
 {% set preview = job.clip_preview %}
-<details class="clip-preview" id="clip-preview">
+<details class="clip-preview" id="clip-preview" data-preview-key="{{ preview.state }}:{{ preview.version }}" data-preview-state="{{ preview.state }}" data-preview-version="{{ preview.version }}">
   <summary title="{{ t('clip_preview.summary.title') }}">
     {%- if preview.version and preview.version > 1 %}{{ t("clip_preview.title.version", version=preview.version) }}{% else %}{{ t("clip_preview.title") }}{% endif -%}
   </summary>
   {% if preview.url %}
   <video controls preload="none" playsinline src="{{ media_url(preview.url) }}"></video>
-  <p class="hint">{{ t("clip_preview.small") }}</p>
+  <p class="hint" data-preview-note>{{ t("clip_preview.small") }}</p>
   {# "Ouvir: resultado / original" (LIVESTACK-87), for a clip whose music was
      reduced or removed: js/clip_listen.js mutes the preview and plays the
      review proxy's sound from the clip's cut-in instead. #}
@@ -22,7 +25,7 @@
   </fieldset>
   {% endif %}
   {% else %}
-  <p class="hint" data-preview-state="{{ preview.state }}">{{ t("clip_preview.state." ~ preview.state) }} {{ t("clip_preview.use_download") }}</p>
+  <p class="hint" data-preview-note>{{ t("clip_preview.state." ~ preview.state) }} {{ t("clip_preview.use_download") }}</p>
   {% endif %}
 </details>
 {% endif %}

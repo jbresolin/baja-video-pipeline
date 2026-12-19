@@ -1,3 +1,5 @@
-{# What the job page polls: both parts, swapped in by id (js/job.js). #}
+{# What the job page polls, swapped in by id (js/job.js): the status strip,
+   the event log, and "Ver clipe" (whose preview arrives after the clip). #}
 {% include "_job_status.html" %}
 {% include "_job_events.html" %}
+{% include "_clip_preview.html" %}

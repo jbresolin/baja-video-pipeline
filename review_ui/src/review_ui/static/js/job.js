@@ -18,6 +18,7 @@ import { setupMarkOutsideCut } from "./mark_outside_cut.js";
 import { setupSpeedOrder } from "./speed_order.js";
 import { t } from "./text.js";
 import { setupClipListen } from "./clip_listen.js";
+import { refreshClipPreview } from "./clip_preview_refresh.js";
 
 // Player keys that change the form (cut marks, the largada, the speed mark
 // and the result mark, and their nudges).
@@ -196,8 +197,10 @@ for (const button of document.querySelectorAll("[data-reload]")) {
   button.addEventListener("click", () => window.location.reload());
 }
 
-// Refresh the status strip and event log. The form is never touched, so a
-// refresh cannot overwrite what the reviewer is typing; if the job changed
+// Refresh the status strip and event log, and "Ver clipe" (its preview
+// arrives a little after the clip; js/clip_preview_refresh.js keeps the page
+// from moving under the reviewer). The form is never touched, so a refresh
+// cannot overwrite what the reviewer is typing; if the job changed
 // underneath them, a banner offers a reload instead.
 startPolling(document.getElementById("job-panel"), (html) => {
   const fragment = parseFragment(html);
@@ -205,6 +208,11 @@ startPolling(document.getElementById("job-panel"), (html) => {
     const fresh = fragment.getElementById(id);
     if (fresh) document.getElementById(id).replaceWith(fresh);
   }
+  refreshClipPreview(
+    document.getElementById("clip-preview"),
+    fragment.getElementById("clip-preview"),
+    setupClipListen,
+  );
   localizeTimes(document);
   const latestVersion = Number(document.getElementById("status-strip").dataset.version);
   document.getElementById("stale-banner").hidden = !(latestVersion > review.version());

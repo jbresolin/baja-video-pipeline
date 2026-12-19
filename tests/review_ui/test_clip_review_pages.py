@@ -32,7 +32,7 @@ def test_the_job_page_plays_the_clips_preview(fake_orchestrator, ui):
     html = ui.get("/review/jobs/job-previewed-1").text
 
     # A closed block: the video loads only when the reviewer plays it.
-    assert '<details class="clip-preview" id="clip-preview">' in html
+    assert '<details class="clip-preview" id="clip-preview" data-preview-key="ready:1"' in html
     preview_url = f"/previews/job-previewed-1.{'b' * 64}.mp4"
     assert f'<video controls preload="none" playsinline src="{preview_url}">' in html
     assert "Ver clipe" in html

@@ -90,6 +90,9 @@ def panel_context(job: Job, orchestrator: OrchestratorClient) -> dict:
         "music_wait": music_wait_note(job),
         # None means "could not load"; an empty list means "no events yet".
         "event_lines": event_lines_or_none(orchestrator, job.id, worker_names),
+        # "Ouvir: resultado / original" under "Ver clipe", which the page polls
+        # too (LIVESTACK-87), or None.
+        "listen": listen_switch(job),
     }
 
 
@@ -108,10 +111,9 @@ def job_page(request: Request, job_id: str) -> HTMLResponse:
         media=media_panel(job),
         # "Imagem e som": Girar, Enquadramento, Sem áudio (LIVESTACK-50).
         render_box=render_options_box(job),
-        # "Música de fundo" and, under "Ver clipe", "Ouvir: resultado / original"
-        # (LIVESTACK-87).
+        # "Música de fundo" (LIVESTACK-87); "Ouvir" under "Ver clipe" is in
+        # panel_context, since the page polls that box too.
         music_box=music_box(job),
-        listen=listen_switch(job),
         # "Mostrar resultado da passagem" and its status line (LIVESTACK-47),
         # or None when the job's prova shows no result.
         pass_box=pass_box,
@@ -210,7 +212,7 @@ def passagem_help_or_none(orchestrator: OrchestratorClient, job: Job) -> Passage
 
 @router.get("/review/jobs/{job_id}/panel", response_class=HTMLResponse)
 def job_panel_partial(request: Request, job_id: str) -> HTMLResponse:
-    """Status strip and event log only, refreshed by the page every few seconds."""
+    """Status strip, event log and "Ver clipe", refreshed by the page every few seconds."""
     orchestrator = orchestrator_for(request)
     job = orchestrator.get_job(job_id)
     return render_page(request, "_job_panel.html", panel_context(job, orchestrator))
