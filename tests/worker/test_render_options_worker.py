@@ -58,6 +58,9 @@ def test_every_heartbeat_declares_the_render_features(harness):
         # Installer 0.12.0, LIVESTACK-90: the studio's ability to take a
         # discarded video's clip out of its folder (declared by every role).
         "withdraw_clip",
+        # The installer after 0.13.1, LIVESTACK-91: a run that was not
+        # completed, its abort text in the clock's or the result's place.
+        "aborted_run",
     ]
     assert sent.render_features == DECLARED_RENDER_FEATURES
 

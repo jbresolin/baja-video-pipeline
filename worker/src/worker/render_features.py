@@ -53,4 +53,9 @@ DECLARED_RENDER_FEATURES = [
     # clip folder when the heartbeat answer lists it (worker.studio.withdrawal).
     # Every role declares it; the orchestrator only ever asks a studio.
     RenderFeature.WITHDRAW_CLIP.value,
+    # LIVESTACK-91 (the installer after 0.13.1): a run that was not
+    # completed. The clock stops at the abort mark and the prova's abort
+    # text takes its place, or the result line's place without a clock;
+    # drawn by the vendored layout from ProcessTask.pass_abort.
+    RenderFeature.ABORTED_RUN.value,
 ]
